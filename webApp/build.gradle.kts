@@ -16,6 +16,7 @@ kotlin {
 
     sourceSets {
         wasmJsMain.dependencies {
+            implementation(project(":core:designsystem"))
             implementation(project(":core:pdf-engine"))
             implementation(project(":feature:viewer"))
             implementation(libs.coroutines.core)
