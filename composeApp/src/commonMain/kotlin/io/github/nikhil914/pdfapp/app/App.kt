@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.designsystem.PdfAppTheme
 import io.github.nikhil914.pdfapp.library.LibraryScreen
+import io.github.nikhil914.pdfapp.organizer.OrganizerScreen
 import io.github.nikhil914.pdfapp.reader.ReaderScreen
 
 @Composable
@@ -58,14 +59,24 @@ fun App(
 ) {
     val state by store.state.collectAsState()
     val saved by library.data.collectAsState()
+    val organizers by store.organizers.state.collectAsState()
     PdfAppTheme {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(modifier.fillMaxSize()) {
                 if (state.tabs.isNotEmpty()) TabStrip(state, store)
                 if (state.opening) LinearProgressIndicator(Modifier.fillMaxWidth())
                 val active = state.active
-                if (active == null) {
-                    LibraryScreen(saved.recent, store::pick, { store.open(it.location) }, { store.forget(it.location) })
+                val organizer = organizers[active]
+                if (organizer != null) {
+                    key(organizer) { OrganizerScreen(organizer.store, organizer.title, { store.organizers.leave(active) }) }
+                } else if (active == null) {
+                    LibraryScreen(
+                        saved.recent,
+                        store::pick,
+                        { store.open(it.location) },
+                        { store.forget(it.location) },
+                        onCombine = { store.organizers.open(null) },
+                    )
                 } else {
                     key(active) {
                         val tab by active.state.collectAsState()

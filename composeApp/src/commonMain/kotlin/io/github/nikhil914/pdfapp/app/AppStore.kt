@@ -14,6 +14,7 @@ import io.github.nikhil914.pdfapp.engine.PdfDocumentHandle
 import io.github.nikhil914.pdfapp.engine.PdfEditException
 import io.github.nikhil914.pdfapp.engine.PdfEngine
 import io.github.nikhil914.pdfapp.engine.PdfOpenException
+import io.github.nikhil914.pdfapp.engine.PdfPageEditor
 import io.github.nikhil914.pdfapp.engine.PdfOpenException.Reason
 import io.github.nikhil914.pdfapp.reader.ReaderSession
 import io.github.nikhil914.pdfapp.reader.ReaderState
@@ -75,6 +76,7 @@ data class AppState(
 class AppStore(
     private val engine: PdfEngine,
     private val annotator: PdfAnnotator,
+    editor: PdfPageEditor,
     private val security: SecurityTools,
     private val library: Library,
     val files: Files,
@@ -83,7 +85,10 @@ class AppStore(
     private val scope: CoroutineScope,
     private val cacheBytes: Long,
     private val now: () -> Long,
+    today: () -> String,
 ) {
+    /** The page organizers that are open, over a document or for a new file. */
+    val organizers = Organizers(engine, editor, files, this, scope, today)
     private val mutableState = MutableStateFlow(AppState())
     private val watchers = HashMap<DocumentTab, Job>()
     private val questions = Mutex()
@@ -172,6 +177,7 @@ class AppStore(
     }
 
     fun undo(tab: DocumentTab) {
+        organizers.of(tab)?.let { return it.store.undo() }
         scope.launch {
             tab.commitPending()
             tab.editor.undo()
@@ -179,6 +185,7 @@ class AppStore(
     }
 
     fun redo(tab: DocumentTab) {
+        organizers.of(tab)?.let { return it.store.redo() }
         scope.launch {
             tab.commitPending()
             tab.editor.redo()
@@ -251,6 +258,11 @@ class AppStore(
 
     /** Asks about unsaved changes, then closes every tab. False when the user chose to stay. */
     suspend fun shutDown(): Boolean {
+        if (organizers.of(null)?.store?.state?.value?.isChanged == true) {
+            show(null)
+            fail("The new document is not saved yet. Save it or close it first.")
+            return false
+        }
         for (tab in state.value.tabs) if (!mayClose(tab)) return false
         for (tab in state.value.tabs) remove(tab)
         saveTools()
@@ -262,7 +274,7 @@ class AppStore(
     }
 
     private suspend fun mayClose(tab: DocumentTab): Boolean {
-        tab.commitPending()
+        if (!commit(tab)) return false
         if (!tab.editor.state.value.isModified) return true
         show(tab)
         return when (ask(tab.name, Question.Kind.UnsavedChanges)) {
@@ -282,8 +294,17 @@ class AppStore(
         }
     }
 
-    private suspend fun saveNow(tab: DocumentTab): Boolean {
+    private suspend fun commit(tab: DocumentTab): Boolean {
+        if (!organizers.commit(tab)) {
+            show(tab)
+            return false
+        }
         tab.commitPending()
+        return true
+    }
+
+    private suspend fun saveNow(tab: DocumentTab): Boolean {
+        if (!commit(tab)) return false
         if (!tab.editor.state.value.isModified) return true
         val onDisk = files.version(tab.location)
         if (onDisk != null && tab.version != null && onDisk != tab.version) {
@@ -297,7 +318,7 @@ class AppStore(
     }
 
     private suspend fun saveAsNow(tab: DocumentTab): Boolean {
-        tab.commitPending()
+        if (!commit(tab)) return false
         val location = files.pickSave(tab.name) ?: return false
         if (state.value.tabs.any { it !== tab && it.location == location }) {
             fail("That file is open in another tab. Close it first or choose another name.")
@@ -488,6 +509,7 @@ class AppStore(
         }
         // Null when it is already being closed.
         val watcher = watchers.remove(tab) ?: return
+        organizers.close(tab)
         watcher.cancelAndJoin()
         // By now the changes are saved, or were given up.
         attempt(DRAFT_UNREADABLE) { drafts.discard(tab.origin.value.first) }

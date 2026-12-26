@@ -66,23 +66,23 @@ class KiteSecurity(private val now: () -> Long = System::currentTimeMillis) : Pd
     override suspend fun fill(file: DocumentFile, values: Map<String, List<String>>): FilledForm = working {
         val document = open(file)
         document.require { canFillForms || canModifyAnnotations }
-        fillForm(document, document.editor(), values)
+        fillForm(document, document.securityEditor(), values)
     }
 
     override suspend fun reset(file: DocumentFile): ByteArray = working {
         val document = open(file)
         document.require { canFillForms || canModifyAnnotations }
         val changed = readForm(document).fields.filter { it.fillable && it.values != it.defaults }
-        fillForm(document, document.editor(), changed.associate { it.name to it.defaults }).bytes
+        fillForm(document, document.securityEditor(), changed.associate { it.name to it.defaults }).bytes
     }
 
     override suspend fun flatten(file: DocumentFile): ByteArray = working {
         val document = withoutXfa(file)
         document.require { canModifyContents }
-        val ready = drawMissingFields(document, document.editor())?.let { open(DocumentFile(it, file.password)) } ?: document
-        val flat = ready.editor().apply { flatten(FlattenMode.Display, widgetsOnly = true) }.saveRewritten()
+        val ready = drawMissingFields(document, document.securityEditor())?.let { open(DocumentFile(it, file.password)) } ?: document
+        val flat = ready.securityEditor().apply { flatten(FlattenMode.Display, widgetsOnly = true) }.saveRewritten()
         val rest = open(DocumentFile(flat, file.password))
-        rest.editor().apply { removeFields(rest, this) }.saveRewritten()
+        rest.securityEditor().apply { removeFields(rest, this) }.saveRewritten()
     }
 
     override suspend fun placeSignature(file: DocumentFile, placement: SignaturePlacement, art: SignatureArt): ByteArray = working {
@@ -91,7 +91,7 @@ class KiteSecurity(private val now: () -> Long = System::currentTimeMillis) : Pd
         val page = document.page(placement.page)
         val rect = placement.rect
         val drawing = SignatureDrawing(rect.width.toDouble(), rect.height.toDouble(), page.turn)
-        val editor = document.editor()
+        val editor = document.securityEditor()
         editor.stampPage(page) {
             transform(1.0, 0.0, 0.0, 1.0, rect.left.toDouble(), rect.bottom.toDouble())
             raw(drawing.art(art))
@@ -111,7 +111,7 @@ class KiteSecurity(private val now: () -> Long = System::currentTimeMillis) : Pd
         settings.problem?.let { throw IllegalArgumentException(it.name) }
         val document = open(file)
         document.requireFullAccess()
-        val editor = document.editor()
+        val editor = document.securityEditor()
         editor.encrypt(settings.openPassword, settings.fullAccessPassword, settings.permissions.toKite(), random = random)
         editor.saveRewritten()
     }
@@ -119,13 +119,13 @@ class KiteSecurity(private val now: () -> Long = System::currentTimeMillis) : Pd
     override suspend fun removeProtection(file: DocumentFile): ByteArray = working {
         val document = open(file)
         document.requireFullAccess()
-        document.editor().apply { removeEncryption() }.saveRewritten()
+        document.securityEditor().apply { removeEncryption() }.saveRewritten()
     }
 
     override suspend fun setProperties(file: DocumentFile, properties: DocumentProperties): ByteArray = working {
         val document = open(file)
         document.require { canModifyContents }
-        val editor = document.editor()
+        val editor = document.securityEditor()
         with(properties) { editor.setInfo(title, author, subject, keywords, creator, producer) }
         // Appending keeps signatures readable; rewriting also removes the old values.
         if (document.signatures.isEmpty()) editor.saveRewritten() else editor.saveIncremental()
@@ -134,13 +134,13 @@ class KiteSecurity(private val now: () -> Long = System::currentTimeMillis) : Pd
     override suspend fun removeHiddenData(file: DocumentFile): ByteArray = working {
         val document = open(file)
         document.require { canModifyContents }
-        document.editor().apply { stripHiddenData(document, this) }.saveRewritten()
+        document.securityEditor().apply { stripHiddenData(document, this) }.saveRewritten()
     }
 
     override suspend fun redact(file: DocumentFile, areas: List<RedactionArea>): RedactedFile = working {
         val document = withoutXfa(file)
         document.require { canModifyContents }
-        redactDocument(document, areas, reopen = { open(DocumentFile(it, file.password)) }, edit = { it.editor() })
+        redactDocument(document, areas, reopen = { open(DocumentFile(it, file.password)) }, edit = { it.securityEditor() })
     }
 
     /** An XFA form repeats every field value in a stream of its own, so it goes before the fields change. */
@@ -148,7 +148,7 @@ class KiteSecurity(private val now: () -> Long = System::currentTimeMillis) : Pd
         val document = open(file)
         if (document.acroForm?.hasXfa != true) return document
         document.require { canModifyContents }
-        val editor = document.editor()
+        val editor = document.securityEditor()
         dropXfa(document, editor)
         return open(DocumentFile(editor.saveRewritten(), file.password))
     }
@@ -179,7 +179,7 @@ internal fun open(file: DocumentFile): PdfDocument {
     }
 }
 
-private fun PdfDocument.editor(): PdfEditor = try {
+private fun PdfDocument.securityEditor(): PdfEditor = try {
     edit(random)
 } catch (failure: IllegalArgumentException) {
     throw PdfSecurityException(if (isEncrypted) Reason.OldEncryption else Reason.Failed, failure)

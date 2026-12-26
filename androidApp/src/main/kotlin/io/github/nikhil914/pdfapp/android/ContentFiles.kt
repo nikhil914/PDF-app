@@ -82,6 +82,8 @@ class ContentFiles(private val resolver: ContentResolver, private val dialogs: S
     /** Providers rarely know the type of these files, so any may be chosen. */
     override suspend fun pickOther(endings: List<String>): String? = dialogs.openOther()?.toString()
 
+    override suspend fun pickPictures(): List<String> = dialogs.openPictures().map(Uri::toString)
+
     override suspend fun pickSave(name: String): String? = dialogs.createDocument(name)?.also(::keepAccess)?.toString()
 
     override suspend fun pickFolder(): String? = dialogs.openFolder()?.toString()

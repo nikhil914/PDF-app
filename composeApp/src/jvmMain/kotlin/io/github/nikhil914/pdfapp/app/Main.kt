@@ -26,6 +26,7 @@ import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.editing.Drafts
 import io.github.nikhil914.pdfapp.editing.FileDraftStorage
 import io.github.nikhil914.pdfapp.engine.kite.KiteAnnotator
+import io.github.nikhil914.pdfapp.engine.kite.KitePageEditor
 import io.github.nikhil914.pdfapp.engine.kite.KiteSecurity
 import io.github.nikhil914.pdfapp.engine.kite.Pkcs12Reader
 import io.github.nikhil914.pdfapp.engine.pdfium.PdfiumEngine
@@ -54,6 +55,7 @@ fun main(args: Array<String>) {
     val store = AppStore(
         engine = PdfiumEngine(),
         annotator = KiteAnnotator(SystemFontOutliner),
+        editor = KitePageEditor(),
         security = SecurityTools(KiteSecurity(), Pkcs12Reader, SignatureBook(FileTextStorage(dataFolder().resolve("signatures.json")))),
         library = library,
         files = files,
@@ -67,6 +69,7 @@ fun main(args: Array<String>) {
         scope = scope,
         cacheBytes = CACHE_BYTES,
         now = System::currentTimeMillis,
+        today = { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date()) },
     )
 
     // macOS hands over double-clicked files as events rather than arguments.
@@ -106,22 +109,29 @@ private fun FrameWindowScope.AppMenu(store: AppStore, state: AppState) {
     val session = tab?.state?.collectAsState()?.value?.session
     val editor = tab?.editor?.state?.collectAsState()?.value
     val open = tab != null
+    val organizer = tab?.let { store.organizers.state.collectAsState().value[it] }
+    val pages = organizer?.store?.state?.collectAsState()?.value?.history
     MenuBar {
         Menu("File", mnemonic = 'F') {
             Item("Open…", shortcut = shortcut(Key.O), onClick = store::pick)
-            Item("Save", enabled = editor?.isModified == true, shortcut = shortcut(Key.S)) { tab?.let(store::save) }
+            Item("Combine files…") {
+                store.show(null)
+                store.organizers.open(null)
+            }
+            Item("Save", enabled = editor?.isModified == true || organizer != null, shortcut = shortcut(Key.S)) { tab?.let(store::save) }
             Item("Save as…", enabled = open, shortcut = shortcut(Key.S, shift = true)) { tab?.let(store::saveAs) }
             Item("Close tab", enabled = open, shortcut = shortcut(Key.W)) { tab?.let(store::close) }
         }
         Menu("Edit", mnemonic = 'E') {
-            Item(editor?.undoLabel?.let { "Undo: $it" } ?: "Undo", enabled = editor?.canUndo == true, shortcut = shortcut(Key.Z)) {
+            Item((if (pages != null) pages.undoLabel else editor?.undoLabel)?.let { "Undo: $it" } ?: "Undo", enabled = (pages?.canUndo ?: editor?.canUndo) == true, shortcut = shortcut(Key.Z)) {
                 tab?.let(store::undo)
             }
             Item(
-                editor?.redoLabel?.let { "Redo: $it" } ?: "Redo",
-                enabled = editor?.canRedo == true,
+                (if (pages != null) pages.redoLabel else editor?.redoLabel)?.let { "Redo: $it" } ?: "Redo",
+                enabled = (pages?.canRedo ?: editor?.canRedo) == true,
                 shortcut = shortcut(Key.Z, shift = true),
             ) { tab?.let(store::redo) }
+            Item("Organize pages…", enabled = editor?.canEdit == true) { store.organizers.open(tab) }
             Item("Copy", enabled = open, shortcut = shortcut(Key.C)) {
                 scope.launch { session?.let { copy(it.store.selectedText()) } }
             }

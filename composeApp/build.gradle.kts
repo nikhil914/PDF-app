@@ -32,6 +32,7 @@ kotlin {
             implementation(project(":core:designsystem"))
             implementation(project(":feature:annotator"))
             implementation(project(":feature:library"))
+            api(project(":feature:organizer"))
             implementation(project(":feature:reader"))
             implementation(libs.coroutines.core)
         }

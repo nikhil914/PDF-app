@@ -22,11 +22,15 @@ An offline PDF reader and editor for desktop and Android, built with Kotlin Mult
 - Comments panel with filter; comments import from XFDF and JSON, and export to those and Markdown
 - Undo and redo for every change, and saving that appends to the file and leaves what was there untouched
 - Unsaved changes are kept on the device and offered again after a crash
+- Page organizer: drag to reorder, rotate, duplicate, crop, delete, insert blank, lined or grid pages, all with undo
+- Merge PDFs and pictures, split by count, range or chapter, extract pages
+- Add text, pictures, watermarks, headers, footers, page numbers and Bates numbers, with a preview
+- Make files smaller
 - Recent files with the last page, stored only on the device
 
 ## Not there yet
 
-Page editing, printing, iOS and web. Files are read into memory in full, so 2 GB is the limit on desktop and less on phones.
+Printing, iOS and web. Files are read into memory in full, so 2 GB is the limit on desktop and less on phones.
 
 Limits of the annotation tools:
 
@@ -34,12 +38,20 @@ Limits of the annotation tools:
 - Stamps hold words, not pictures.
 - Android does not tell apps the user's name, so it has to be entered once in the comments panel.
 
+Limits of the page tools:
+
+- Text that is already on a page cannot be rewritten.
+- Cropping hides the edges of a page and does not remove what they hold.
+- Added text can be Latin, Greek or Cyrillic.
+- Changing the pages of a signed file ends the validity of its signatures.
+
 Limits of forms and security:
 
 - Scripts and calculations in forms are not run.
 - Documents with a password cannot be signed with a certificate.
 - Whether a certificate was revoked is not looked up, because the app works offline.
-- Files with the old RC4 protection open but cannot be changed.
+
+Files with the old RC4 protection open but cannot be changed.
 
 ## Build
 
@@ -58,7 +70,7 @@ Needs JDK 21 and, for Android, the Android SDK.
 | `core/editing` | Edits to an open document: undo, unsaved changes and drafts |
 | `core/data` | Recent files and settings |
 | `core/designsystem` | Theme |
-| `feature/library`, `feature/reader`, `feature/annotator`, `feature/security` | Screens |
+| `feature/library`, `feature/reader`, `feature/annotator`, `feature/organizer`, `feature/security` | Screens |
 | `composeApp` | Tabs and the desktop app |
 | `androidApp` | The Android app |
 

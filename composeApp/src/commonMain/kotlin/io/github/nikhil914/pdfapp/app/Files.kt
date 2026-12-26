@@ -27,6 +27,9 @@ interface Files : FilePicker {
     /** Asks for a file that is not a PDF, by its ending; null when cancelled. */
     suspend fun pickOther(endings: List<String>): String?
 
+    /** Asks for pictures; empty when cancelled. */
+    suspend fun pickPictures(): List<String>
+
     /** Asks where to save a file of the kind [name] ends in; null when cancelled. */
     suspend fun pickSave(name: String): String?
 

@@ -10,6 +10,8 @@ class SystemDialogs {
 
         fun openOther()
 
+        fun openPictures()
+
         fun createDocument(name: String)
 
         fun openFolder()
@@ -23,6 +25,8 @@ class SystemDialogs {
     suspend fun openDocuments(): List<Uri> = ask { openDocuments() }
 
     suspend fun openOther(): Uri? = ask { openOther() }.firstOrNull()
+
+    suspend fun openPictures(): List<Uri> = ask { openPictures() }
 
     suspend fun createDocument(name: String): Uri? = ask { createDocument(name) }.firstOrNull()
 

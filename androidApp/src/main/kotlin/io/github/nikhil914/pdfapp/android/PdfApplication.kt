@@ -9,6 +9,7 @@ import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.editing.Drafts
 import io.github.nikhil914.pdfapp.editing.FileDraftStorage
 import io.github.nikhil914.pdfapp.engine.kite.KiteAnnotator
+import io.github.nikhil914.pdfapp.engine.kite.KitePageEditor
 import io.github.nikhil914.pdfapp.engine.kite.KiteSecurity
 import io.github.nikhil914.pdfapp.engine.kite.Pkcs12Reader
 import io.github.nikhil914.pdfapp.engine.pdfium.PdfiumEngine
@@ -32,6 +33,7 @@ class PdfApplication : Application() {
         AppStore(
             engine = PdfiumEngine(),
             annotator = KiteAnnotator(PaintOutliner),
+            editor = KitePageEditor(),
             security = SecurityTools(KiteSecurity(), Pkcs12Reader, SignatureBook(FileTextStorage(filesDir.resolve("signatures.json")))),
             library = library,
             files = files,
@@ -46,6 +48,7 @@ class PdfApplication : Application() {
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
             cacheBytes = (memory / 3).coerceAtMost(128L shl 20),
             now = System::currentTimeMillis,
+            today = { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date()) },
         ).also { it.recover() }
     }
 }

@@ -30,6 +30,9 @@ class MainActivity : ComponentActivity(), SystemDialogs.Host {
     private val otherDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         app.dialogs.deliver(listOfNotNull(uri))
     }
+    private val pictures = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        app.dialogs.deliver(uris)
+    }
     private val newDocument = registerForActivityResult(ActivityResultContracts.CreateDocument("application/pdf"), ::created)
 
     // With a more exact type some providers would add an ending of their own to the name.
@@ -84,6 +87,8 @@ class MainActivity : ComponentActivity(), SystemDialogs.Host {
     override fun openDocuments() = documents.launch(arrayOf("application/pdf"))
 
     override fun openOther() = otherDocument.launch(arrayOf("*/*"))
+
+    override fun openPictures() = pictures.launch(arrayOf("image/jpeg", "image/png"))
 
     override fun createDocument(name: String) =
         (if (name.endsWith(".pdf", ignoreCase = true)) newDocument else newOther).launch(name)
