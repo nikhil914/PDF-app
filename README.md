@@ -85,7 +85,7 @@ For iOS, open `iosApp/xcode/PDFApp.xcodeproj` in Xcode 16 or newer.
 | `core/assist` | Interfaces for text recognition and AI helpers. No provider is included |
 | `core/desktop` | Printing and the single window on desktop |
 | `core/data` | Recent files and settings |
-| `core/designsystem` | Theme |
+| `core/designsystem` | Theme, font, icons and shared components |
 | `feature/library`, `feature/reader`, `feature/annotator`, `feature/organizer`, `feature/security` | Screens |
 | `feature/viewer` | The read-only app shared by the web and iOS |
 | `composeApp` | Tabs and the desktop app |
@@ -93,5 +93,7 @@ For iOS, open `iosApp/xcode/PDFApp.xcodeproj` in Xcode 16 or newer.
 | `webApp`, `iosApp` | The web page and the iOS app |
 
 PDF drawing uses [PDFium](https://pdfium.googlesource.com/pdfium/) through [Nucleus](https://github.com/NucleusFramework/Nucleus). Damaged files are rebuilt with [KitePDF](https://github.com/yuroyami/KitePDF).
+
+The app is set in [Manrope](https://github.com/googlefonts/manrope) under the SIL Open Font License; see `core/designsystem/manrope-license.txt`.
 
 Typed signatures use [Dancing Script](https://github.com/googlefonts/DancingScript) under the SIL Open Font License; see `feature/security/dancing-script-license.txt`.

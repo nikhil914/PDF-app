@@ -19,7 +19,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
@@ -29,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -59,6 +59,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.nikhil914.pdfapp.designsystem.AppIcons
+import io.github.nikhil914.pdfapp.designsystem.Banner
+import io.github.nikhil914.pdfapp.designsystem.EmptyState
+import io.github.nikhil914.pdfapp.designsystem.Tone
+import io.github.nikhil914.pdfapp.designsystem.ToolFamily
 import io.github.nikhil914.pdfapp.domain.PagePattern
 import io.github.nikhil914.pdfapp.engine.PlacedMark
 
@@ -170,7 +175,7 @@ private fun OpenTool(
 @Composable
 private fun TitleBar(store: OrganizerStore, state: OrganizerState, title: String, onLeave: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(4.dp, 4.dp, 12.dp, 0.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onLeave) { Icon(Icons.Default.Close, "Close the page organizer") }
+        IconButton(onLeave) { Icon(AppIcons.Close, "Close the page organizer") }
         Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
             Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
             Text(
@@ -283,31 +288,25 @@ private fun MenuButton(
 @Composable
 private fun Notices(state: OrganizerState) {
     val info = state.info ?: return
-    if (info.signed) Notice("This document is signed. Any change made here ends the validity of its signatures.")
+    if (info.signed) Banner("This document is signed. Any change made here ends the validity of its signatures.", tone = Tone.Warning)
     if (!info.mayArrange) {
-        Notice("The author of this document does not allow its pages to be rearranged. The owner password lifts this.")
+        Banner("The author of this document does not allow its pages to be rearranged. The owner password lifts this.")
     } else if (!info.mayModify) {
-        Notice("The author of this document does not allow anything to be added to its pages. The owner password lifts this.")
+        Banner("The author of this document does not allow anything to be added to its pages. The owner password lifts this.")
     }
 }
 
 @Composable
-private fun Notice(text: String) = Text(
-    text,
-    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).padding(16.dp, 8.dp),
-    style = MaterialTheme.typography.bodySmall,
-    color = MaterialTheme.colorScheme.onSecondaryContainer,
-)
-
-@Composable
 private fun EmptyPlan(store: OrganizerStore, modifier: Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Add PDFs or pictures, then put their pages in order.", Modifier.padding(16.dp))
-            Row {
-                TextButton({ store.insertFiles(FileKind.Pdf) }) { Text("Add PDFs") }
-                TextButton({ store.insertFiles(FileKind.Image) }) { Text("Add pictures") }
-            }
+        EmptyState(
+            AppIcons.Combine,
+            "Put a new PDF together",
+            "Add PDFs or pictures, then put their pages in order.",
+            family = ToolFamily.Organize,
+        ) {
+            Button({ store.insertFiles(FileKind.Pdf) }) { Text("Add PDFs") }
+            OutlinedButton({ store.insertFiles(FileKind.Image) }) { Text("Add pictures") }
         }
     }
 }

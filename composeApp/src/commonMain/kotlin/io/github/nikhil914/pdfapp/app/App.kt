@@ -14,9 +14,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,6 +41,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.nikhil914.pdfapp.data.Library
+import io.github.nikhil914.pdfapp.designsystem.AppIcons
 import io.github.nikhil914.pdfapp.designsystem.PdfAppTheme
 import io.github.nikhil914.pdfapp.library.LibraryScreen
 import io.github.nikhil914.pdfapp.organizer.OrganizerScreen
@@ -116,7 +114,7 @@ private fun TabStrip(state: AppState, store: AppStore) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ store.show(null) }) {
                 Icon(
-                    Icons.Default.Home,
+                    AppIcons.Home,
                     "Start page",
                     tint = if (state.active == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -140,7 +138,7 @@ private fun TabStrip(state: AppState, store: AppStore) {
                             overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.labelLarge,
                         )
-                        IconButton({ store.close(tab) }) { Icon(Icons.Default.Close, "Close ${shown.name}", Modifier.size(16.dp)) }
+                        IconButton({ store.close(tab) }) { Icon(AppIcons.Close, "Close ${shown.name}", Modifier.size(16.dp)) }
                     }
                 }
             }
