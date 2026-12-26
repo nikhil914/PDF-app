@@ -2,6 +2,7 @@ package io.github.nikhil914.pdfapp.app
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,11 +43,14 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.nikhil914.pdfapp.data.Library
+import io.github.nikhil914.pdfapp.data.LibraryData
+import io.github.nikhil914.pdfapp.data.RecentFile
 import io.github.nikhil914.pdfapp.designsystem.AppIcons
 import io.github.nikhil914.pdfapp.designsystem.BackStack
 import io.github.nikhil914.pdfapp.designsystem.LocalBackStack
 import io.github.nikhil914.pdfapp.designsystem.OnBack
 import io.github.nikhil914.pdfapp.designsystem.PdfAppTheme
+import io.github.nikhil914.pdfapp.library.LibraryActions
 import io.github.nikhil914.pdfapp.library.LibraryScreen
 import io.github.nikhil914.pdfapp.organizer.OrganizerScreen
 import io.github.nikhil914.pdfapp.reader.ReaderScreen
@@ -61,6 +65,7 @@ fun App(
     actions: List<TabAction> = emptyList(),
     /** Shown on the start page in place of recent files, where files cannot be opened again. */
     welcome: String? = null,
+    dark: Boolean = isSystemInDarkTheme(),
     /** Tells the system's back button what there is to close. */
     back: BackStack = remember { BackStack() },
 ) = CompositionLocalProvider(LocalBackStack provides back) {
@@ -69,7 +74,7 @@ fun App(
     val organizers by store.organizers.state.collectAsState()
     // The document stays open in its tab.
     OnBack(state.active != null) { store.show(null) }
-    PdfAppTheme {
+    PdfAppTheme(dark) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(modifier.fillMaxSize()) {
                 if (state.tabs.isNotEmpty()) TabStrip(state, store)
@@ -77,16 +82,9 @@ fun App(
                 val active = state.active
                 val organizer = organizers[active]
                 if (organizer != null) {
-                    key(organizer) { OrganizerScreen(organizer.store, organizer.title, { store.organizers.leave(active) }) }
+                    key(organizer) { OrganizerScreen(organizer.store, organizer.title, { store.organizers.leave(active) }, shrink = organizer.shrink) }
                 } else if (active == null) {
-                    LibraryScreen(
-                        if (welcome == null) saved.recent else null,
-                        store::pick,
-                        { store.open(it.location) },
-                        { store.forget(it.location) },
-                        onCombine = { store.organizers.open(null) },
-                        welcome = welcome,
-                    )
+                    if (state.ready) Home(store, saved, state.removed, welcome)
                 } else {
                     key(active) {
                         val tab by active.state.collectAsState()
@@ -110,6 +108,34 @@ fun App(
             )
         }
     }
+}
+
+@Composable
+private fun Home(store: AppStore, saved: LibraryData, removed: RecentFile?, welcome: String?) {
+    val previews = store.previews
+    LibraryScreen(
+        recent = if (welcome == null) saved.recent else null,
+        settings = saved.home,
+        introduced = saved.introduced || welcome != null,
+        removed = removed,
+        actions = remember(store) {
+            LibraryActions(
+                onPick = store::pick,
+                onOpen = { store.open(it.location) },
+                onTool = store::start,
+                onSample = store::openSample,
+                onFavourite = { file, favourite -> store.setFavourite(file.location, favourite) },
+                onRemove = { store.forget(it.location) },
+                onUndoRemoval = store::undoRemoval,
+                onRemovalSettled = store::settleRemoval,
+                onSettings = store::setHome,
+                onIntroduced = store::finishIntroduction,
+            )
+        },
+        preview = { previews?.find(it.location) },
+        previewVersion = previews?.version?.collectAsState()?.value ?: 0,
+        welcome = welcome,
+    )
 }
 
 /** A document must not be able to start other programs or open local files. */

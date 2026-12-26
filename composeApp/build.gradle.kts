@@ -26,6 +26,7 @@ kotlin {
         }
         minSdk = libs.versions.android.minSdk.get().toInt()
         compilerOptions { jvmTarget = JvmTarget.JVM_21 }
+        androidResources { enable = true }
     }
 
     sourceSets {
@@ -40,6 +41,7 @@ kotlin {
             implementation(project(":feature:library"))
             api(project(":feature:organizer"))
             implementation(project(":feature:reader"))
+            implementation(libs.compose.resources)
             implementation(libs.coroutines.core)
         }
         jvmMain.dependencies {
@@ -56,6 +58,10 @@ kotlin {
 
 tasks.withType<Test>().configureEach {
     testLogging { exceptionFormat = TestExceptionFormat.FULL }
+}
+
+compose.resources {
+    packageOfResClass = "io.github.nikhil914.pdfapp.app.resources"
 }
 
 compose.desktop {
