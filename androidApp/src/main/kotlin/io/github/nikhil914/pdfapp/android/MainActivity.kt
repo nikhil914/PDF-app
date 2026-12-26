@@ -22,6 +22,7 @@ import androidx.lifecycle.lifecycleScope
 import io.github.nikhil914.pdfapp.app.App
 import io.github.nikhil914.pdfapp.app.AppStore
 import io.github.nikhil914.pdfapp.app.TabAction
+import io.github.nikhil914.pdfapp.designsystem.AppIcons
 import io.github.nikhil914.pdfapp.designsystem.BackStack
 import kotlinx.coroutines.launch
 
@@ -77,8 +78,8 @@ class MainActivity : ComponentActivity(), SystemDialogs.Host {
                 modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
                 actions = remember {
                     listOf(
-                        TabAction("Share…") { tab -> lifecycleScope.launch { share(this@MainActivity, tab)?.let(store::fail) } },
-                        TabAction("Print…") { tab -> lifecycleScope.launch { print(this@MainActivity, tab)?.let(store::fail) } },
+                        TabAction("Share…", AppIcons.Share) { tab -> lifecycleScope.launch { share(this@MainActivity, tab)?.let(store::fail) } },
+                        TabAction("Print…", AppIcons.Print) { tab -> lifecycleScope.launch { print(this@MainActivity, tab)?.let(store::fail) } },
                     )
                 },
                 back = back,

@@ -29,6 +29,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import io.github.nikhil914.pdfapp.data.FileTextStorage
 import io.github.nikhil914.pdfapp.data.Library
+import io.github.nikhil914.pdfapp.designsystem.AppIcons
 import io.github.nikhil914.pdfapp.desktop.SingleInstance
 import io.github.nikhil914.pdfapp.editing.Drafts
 import io.github.nikhil914.pdfapp.editing.FileDraftStorage
@@ -126,7 +127,7 @@ fun main(args: Array<String>) {
                 ::browse,
                 ::copy,
                 Modifier.acceptPdfs { store.open(it.absolutePath) },
-                listOf(TabAction("Print…", print)),
+                listOf(TabAction("Print…", AppIcons.Print, print)),
             )
             PrintProgress(printing)
         }

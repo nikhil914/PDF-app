@@ -66,7 +66,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private class MemoryStorage(var text: String? = null) : TextStorage {
+internal class MemoryStorage(var text: String? = null) : TextStorage {
     override suspend fun read() = text
 
     override suspend fun write(text: String) {
@@ -74,7 +74,7 @@ private class MemoryStorage(var text: String? = null) : TextStorage {
     }
 }
 
-private class MemoryDrafts(val files: MutableMap<String, ByteArray> = HashMap()) : DraftStorage {
+internal class MemoryDrafts(val files: MutableMap<String, ByteArray> = HashMap()) : DraftStorage {
     override suspend fun names() = files.keys.toList()
 
     override suspend fun read(name: String) = files[name]
@@ -88,7 +88,7 @@ private class MemoryDrafts(val files: MutableMap<String, ByteArray> = HashMap())
     }
 }
 
-private class FakeFiles(private val files: MutableMap<String, ByteArray>, private val saveTargets: ArrayDeque<String>) : Files {
+internal class FakeFiles(private val files: MutableMap<String, ByteArray>, private val saveTargets: ArrayDeque<String>) : Files {
     override suspend fun read(location: String) =
         PdfFile(location, files[location] ?: throw FileAccessException("$location is no longer there."))
 
@@ -340,6 +340,7 @@ class AppTest {
         files["Survey.pdf"] = testPdf(20)
         open("Survey.pdf")
         session.viewport.goTo(1)
+        session.viewport.scrollBy(Offset(0f, 300f))
         val red = { r: Int, g: Int, b: Int -> abs(r - 0xE0) < 24 && abs(g - 0x40) < 40 && abs(b - 0x40) < 40 }
         val expected = capture("mode-light").count(red)
         assertTrue(expected > 500, "the picture is missing")

@@ -39,6 +39,7 @@ kotlin {
             implementation(project(":feature:library"))
             api(project(":feature:organizer"))
             implementation(project(":feature:reader"))
+            implementation(libs.compose.resources)
             implementation(libs.coroutines.core)
         }
         jvmMain.dependencies {
@@ -48,9 +49,14 @@ kotlin {
         }
         jvmTest.dependencies {
             implementation(kotlin("test"))
+            implementation(libs.compose.ui.test)
             implementation(libs.coroutines.test)
         }
     }
+}
+
+compose.resources {
+    packageOfResClass = "io.github.nikhil914.pdfapp.app.resources"
 }
 
 tasks.withType<Test>().configureEach {

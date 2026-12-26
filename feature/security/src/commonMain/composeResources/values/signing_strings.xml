@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu_redact">Redact: remove for good…</string>
+    <string name="menu_passwords">Passwords and permissions…</string>
+    <string name="menu_properties">Properties and hidden data…</string>
+    <string name="menu_certificate">Sign with a certificate…</string>
+    <string name="menu_reset_form">Empty the form…</string>
+    <string name="menu_flatten_form">Make form answers permanent…</string>
+</resources>
