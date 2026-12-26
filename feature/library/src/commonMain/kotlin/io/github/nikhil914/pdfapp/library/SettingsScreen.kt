@@ -338,6 +338,7 @@ private fun Licences() {
 /** Names of works and licences, which stay as they are in every language. */
 private val LICENCES = listOf(
     "PDFium" to "BSD 3-Clause, Apache License 2.0",
+    "Nucleus PDFium" to "MIT License",
     "KitePDF" to "Apache License 2.0",
     "Kotlin, kotlinx.coroutines, kotlinx.serialization" to "Apache License 2.0",
     "Compose Multiplatform, AndroidX" to "Apache License 2.0",
