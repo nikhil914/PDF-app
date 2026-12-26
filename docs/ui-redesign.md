@@ -77,9 +77,9 @@ From a cold start on a phone, with a file that was read before. Choosing in the 
 | Make a file smaller | 5 | 2 | 1 |
 | Protect with a password | 3 | 2 | 1 |
 | Sign, from the start page | 3 | 2 | 1 |
-| Highlight selected text | 2 | 1 | 1, with phase 3 |
+| Highlight selected text | 2 | 1 | 1 |
 | Find a word in an open document | 1 | 1 | 1 |
-| Sign an open document again | 5 | 3 | 3, with phase 4 |
+| Sign an open document again | 5 | 3 | 3 |
 | Share or print an open document | 2 | 2 | 2 |
 
 ## Phases
