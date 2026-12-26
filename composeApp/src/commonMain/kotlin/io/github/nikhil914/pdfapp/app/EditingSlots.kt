@@ -159,7 +159,7 @@ internal fun editingSlots(
             SignedNote(tab.security, { store.save(tab) }, Modifier.align(Alignment.BottomCenter).padding(bottom = covered))
         },
         pageOverlay = { page, mapper ->
-            if (narrator != null && isRead) SpokenMarks(narrator, tab.spoken, session, page, mapper)
+            if (narrator != null) SpokenMarks(narrator, tab.spoken, session, page, mapper)
             SecurityOverlay(tab.security, page, mapper)
         },
         footer = if (narrator?.isReading() == true) ({ PlayerOver(narrator, tab, session, store) }) else null,
