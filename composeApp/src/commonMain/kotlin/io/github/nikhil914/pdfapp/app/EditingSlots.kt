@@ -82,7 +82,7 @@ internal fun editingSlots(
             )
         },
         sidePanel = if (assistant.visible) {
-            { modifier -> TabAssistantPanel(tab, session, onCopy, onOpenUri, modifier) }
+            { modifier, coversPages -> TabAssistantPanel(tab, session, coversPages, onCopy, onOpenUri, modifier) }
         } else {
             null
         },

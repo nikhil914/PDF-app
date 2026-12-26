@@ -47,6 +47,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.nikhil914.pdfapp.ai.AiChoice
+import io.github.nikhil914.pdfapp.assist.AnswerPart
 
 /** Questions about the open document and their answers. */
 @Composable
@@ -189,6 +190,12 @@ private fun TurnRow(turn: Turn, working: Boolean, pageCount: Int, onPage: (Int) 
             if (turn.pages == null && turn.pagesRead.size < pageCount) {
                 Note("Only ${count(turn.pagesRead.size)} of $pageCount ${if (turn.pagesRead.size == 1) "was" else "were"} read, chosen by the words of the question.")
             }
+            if (turn.answer.none { it is AnswerPart.Source } && turn.pagesRead.size in 1..MAX_LINKS) {
+                // Small models often leave the page marks out.
+                val color = MaterialTheme.colorScheme.primary
+                val read = listOf(AnswerPart.Text("The answer names no pages. It was given")) + turn.pagesRead.map(AnswerPart::Source)
+                Text(answerText(read, color, onPage), style = MaterialTheme.typography.bodySmall)
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "AI can be wrong. Check the pages.",
@@ -201,6 +208,8 @@ private fun TurnRow(turn: Turn, working: Boolean, pageCount: Int, onPage: (Int) 
         }
     }
 }
+
+private const val MAX_LINKS = 10
 
 private fun count(pages: Int) = if (pages == 1) "1 page" else "$pages pages"
 

@@ -93,7 +93,7 @@ internal fun AssistantSetup(connections: AiConnections, onOpenUri: (String) -> U
                     when (choice.service) {
                         AiService.OnDevice -> "For a model you run yourself, with Ollama or LM Studio for example. Text stays on this computer."
                         AiService.Other -> "For any service that works like OpenAI's chat completions."
-                        else -> "You need an account with credit at ${choice.service.label}. A chat subscription does not include a key."
+                        else -> "You need a developer account with credit at ${choice.service.label}. A chat subscription does not include a key."
                     },
                 )
                 if (choice.service.hasOwnAddress) {
