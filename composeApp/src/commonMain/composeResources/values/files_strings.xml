@@ -16,13 +16,11 @@
     <string name="file_unreadable_named">%1$s could not be read.</string>
     <string name="file_moved">The file could not be read. It may have been moved or deleted.</string>
     <string name="file_access_ended">Access to this file has ended. Open it again from its folder.</string>
-    <string name="file_not_in_browser">The browser no longer has this file. Choose it again.</string>
     <string name="file_read_only">This file can only be read. Use Save as to keep your changes in another file.</string>
     <string name="file_read_only_named">%1$s is read-only. Use Save as to keep your changes in another file.</string>
     <string name="file_not_saved">The file could not be saved. Use Save as to keep your changes in another file.</string>
     <string name="file_not_saved_named">%1$s could not be saved. Another program may have it open, or the folder may be full or read-only.</string>
     <string name="file_save_incomplete">Saving failed and the file may be incomplete. Use Save as before you close it.</string>
-    <string name="file_save_refused">The browser did not let the app change this file. Save again and allow it, or use Save as.</string>
     <string name="file_no_room">The device has no room left.</string>
     <string name="file_not_created">%1$s could not be created in that folder.</string>
     <string name="file_not_shared">The file could not be shared. The device may be out of space.</string>

@@ -22,7 +22,6 @@ kotlin {
         wasmJsMain.dependencies {
             implementation(project(":composeApp"))
             implementation(project(":core:designsystem"))
-            implementation(libs.compose.resources)
             implementation(libs.coroutines.core)
             implementation(libs.kotlinx.browser)
         }
