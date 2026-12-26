@@ -28,6 +28,7 @@ kotlin {
             api(project(":core:editing"))
             api(project(":core:pdf-engine"))
             implementation(project(":core:designsystem"))
+            implementation(project(":feature:annotator"))
             implementation(project(":feature:library"))
             implementation(project(":feature:reader"))
             implementation(libs.coroutines.core)

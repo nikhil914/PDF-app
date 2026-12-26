@@ -1,6 +1,9 @@
 package io.github.nikhil914.pdfapp.reader
 
 import io.github.nikhil914.pdfapp.domain.LayoutOptions
+import io.github.nikhil914.pdfapp.domain.PageGeometry
+import io.github.nikhil914.pdfapp.domain.PageText
+import io.github.nikhil914.pdfapp.domain.PdfRect
 import io.github.nikhil914.pdfapp.domain.ReadingMode
 import io.github.nikhil914.pdfapp.domain.SearchQuery
 import io.github.nikhil914.pdfapp.domain.TextSearcher
@@ -17,6 +20,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+class SelectedLines(val page: Int, val geometry: PageGeometry, val rects: List<PdfRect>)
 
 /** The state of one open document. Actions are handled on [scope]'s thread, which must be a single one. */
 class ReaderStore(
@@ -77,6 +82,20 @@ class ReaderStore(
             selection.rangeOn(page, text.length)?.let { text.text.substring(it) }
         }.joinToString("\n").replace("\r\n", "\n").replace('\r', '\n')
     }
+
+    /** The boxes of the selected lines on each page. */
+    suspend fun selectedLines(): List<SelectedLines> {
+        val selection = state.value.selection ?: return emptyList()
+        return selection.pages.mapNotNull { page ->
+            val known = state.value.content[page]
+            val text = known?.text ?: attempt { document.text(page) } ?: return@mapNotNull null
+            val geometry = known?.geometry ?: attempt { document.geometry(page) } ?: return@mapNotNull null
+            selection.rangeOn(page, text.length)?.let { SelectedLines(page, geometry, text.rects(it)) }
+        }
+    }
+
+    /** The text of any page; null when it cannot be read. */
+    suspend fun pageText(page: Int): PageText? = state.value.content[page]?.text ?: attempt { document.text(page) }
 
     private fun load(page: Int) {
         if (page !in document.pageSizes.indices || page in state.value.content || !loading.add(page)) return

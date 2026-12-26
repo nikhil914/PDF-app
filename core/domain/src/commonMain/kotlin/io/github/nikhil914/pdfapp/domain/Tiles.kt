@@ -64,6 +64,8 @@ class ByteLruCache<K : Any, V : Any>(private val maxBytes: Long, private val siz
         }
     }
 
+    fun keysWhere(matches: (K) -> Boolean): Set<K> = entries.keys.filterTo(HashSet(), matches)
+
     fun clear() {
         entries.clear()
         bytes = 0L

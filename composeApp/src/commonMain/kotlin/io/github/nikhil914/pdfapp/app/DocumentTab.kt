@@ -1,6 +1,9 @@
 package io.github.nikhil914.pdfapp.app
 
 import io.github.nikhil914.pdfapp.editing.DocumentEditor
+import io.github.nikhil914.pdfapp.editing.DraftOrigin
+import io.github.nikhil914.pdfapp.editing.tools.AnnotationTools
+import io.github.nikhil914.pdfapp.engine.DocumentFile
 import io.github.nikhil914.pdfapp.reader.ReaderSession
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -15,9 +18,17 @@ data class TabState(
 )
 
 /** One open document. The tab stays the same object while its file, name and location change. */
-class DocumentTab internal constructor(initial: TabState, val editor: DocumentEditor, internal var version: String?) {
-    /** The version of the file that is on disk. Bookmarks are remembered only for that one. */
-    internal var savedFile = editor.state.value.file
+class DocumentTab internal constructor(
+    initial: TabState,
+    val editor: DocumentEditor,
+    val tools: AnnotationTools,
+    internal var version: String?,
+    /** The version of the file that is on disk, if it is a known one. Bookmarks are remembered only for that one. */
+    internal var savedFile: DocumentFile?,
+    /** What drafts are compared with when they are found again, and where. */
+    origin: Pair<String, DraftOrigin>,
+) {
+    internal val origin = MutableStateFlow(origin)
 
     internal val mutableState = MutableStateFlow(initial)
     val state: StateFlow<TabState> = mutableState.asStateFlow()

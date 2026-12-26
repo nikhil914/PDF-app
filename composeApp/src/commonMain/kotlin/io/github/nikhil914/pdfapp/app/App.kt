@@ -73,7 +73,7 @@ fun App(
                             session = tab.session,
                             onOpenUri = { if (isSafeLink(it)) onOpenUri(it) },
                             onCopy = onCopy,
-                            slots = editingSlots(active, store),
+                            slots = editingSlots(active, tab.session, store),
                         )
                     }
                 }

@@ -1,6 +1,7 @@
 package io.github.nikhil914.pdfapp.editing
 
 import io.github.nikhil914.pdfapp.domain.AnnotationChanges
+import io.github.nikhil914.pdfapp.domain.AnnotationSet
 import io.github.nikhil914.pdfapp.domain.AnnotationShape
 import io.github.nikhil914.pdfapp.domain.AnnotationStyle
 import io.github.nikhil914.pdfapp.domain.PageMap
@@ -26,11 +27,11 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-private class FakeAnnotator(var refusal: String? = null) : PdfAnnotator {
+private class FakeAnnotator(private val stored: AnnotationSet = AnnotationSet(), var refusal: String? = null) : PdfAnnotator {
     private val inside = HashMap<DocumentFile, FileAnnotations>()
 
     override suspend fun read(file: DocumentFile): FileAnnotations =
-        inside[file] ?: FileAnnotations(refusal = refusal)
+        inside[file] ?: FileAnnotations(stored, refusal = refusal)
 
     override suspend fun write(file: DocumentFile, changes: AnnotationChanges): DocumentFile {
         val next = DocumentFile(file.bytes + changes.added.joinToString("") { "+${it.id}" }.encodeToByteArray(), file.password)
@@ -176,9 +177,12 @@ class DocumentEditorTest {
         val drafts = Drafts(storage)
         val scope = scope.backgroundScope
         val failures = ArrayList<Exception>()
+        /** What the files say; one may be deleted between being listed and being read. */
+        fun texts() = files.mapNotNull { runCatching { it.readText() }.getOrNull() }
+
         val files get() = folder.listFiles()!!.filter { it.extension != "tmp" }
 
-        fun keep(file: DocumentFile, editor: DocumentEditor) = scope.launch { drafts.keep("here.pdf", file, editor, failures::add) }
+        fun keep(file: DocumentFile, editor: DocumentEditor) = scope.launch { drafts.keep("here.pdf", drafts.origin(file.bytes, file), editor, failures::add) }
 
         /** File access runs on real threads that the test clock does not wait for. */
         fun waitFor(what: String, condition: () -> Boolean) {
@@ -206,9 +210,31 @@ class DocumentEditorTest {
         assertEquals(listOf("kept"), draft.changes.added.map { it.contents })
         assertTrue(Drafts(desk.storage).find("here.pdf", "other".encodeToByteArray())!!.originChanged)
         assertNull(Drafts(desk.storage).find("there.pdf", file.bytes))
+        assertEquals(listOf("here.pdf"), Drafts(desk.storage).locations())
         editor.markSaved()
         desk.waitFor("the draft to go") { desk.files.isEmpty() }
         assertEquals(emptyList(), desk.failures)
+    }
+
+    @Test
+    fun aRestoredDraftIsOneStepThatCanBeUndone() = runTest {
+        val old = note("a", "old")
+        val stored = AnnotationSet(listOf(old, note("b", "second")))
+        val changes = AnnotationChanges(
+            added = listOf(note("c", "new"), note("d", "past the end").copy(page = 9)),
+            updated = listOf(old.copy(contents = "edited")),
+            removed = listOf("b"),
+        )
+        val editor = DocumentEditor(file, FakeAnnotator(stored)).also { it.load() }
+        assertTrue(editor.restore(RestoredDraft(null, changes, originChanged = false), pageCount = 5))
+        assertEquals(listOf("edited", "new"), editor.state.value.annotations.items.map { it.contents })
+        assertTrue(editor.state.value.isModified)
+        editor.undo()
+        assertEquals(stored, editor.state.value.annotations)
+        assertFalse(editor.state.value.isModified)
+        // The file on disk is another one now, so only what was added can be trusted.
+        assertTrue(editor.restore(RestoredDraft(null, changes, originChanged = true), pageCount = 5))
+        assertEquals(listOf("old", "second", "new"), editor.state.value.annotations.items.map { it.contents })
     }
 
     @Test
@@ -220,8 +246,8 @@ class DocumentEditorTest {
         desk.waitFor("the draft") { desk.files.size == 2 }
         assertEquals("private text", desk.drafts.find("here.pdf", file.bytes)!!.bytes!!.decodeToString())
         editor.replace("Redact", clearsHistory = true) { DocumentFile("clean".encodeToByteArray()) }
-        desk.waitFor("the new draft") { desk.files.any { it.extension == "pdf" && it.readText() == "clean" } }
-        assertTrue(desk.files.none { "private" in it.readText() })
+        desk.waitFor("the new draft") { desk.texts().singleOrNull { "{" !in it } == "clean" }
+        assertTrue(desk.texts().none { "private" in it })
     }
 
     @Test
@@ -230,7 +256,7 @@ class DocumentEditorTest {
         val locked = DocumentFile("locked".encodeToByteArray(), "secret")
         val editor = DocumentEditor(locked, annotator).also { it.load() }
         editor.execute(add(note("a", "private remark")))
-        desk.drafts.save("here.pdf", locked, editor)
+        desk.drafts.save("here.pdf", desk.drafts.origin(locked.bytes, locked), editor)
         assertTrue(desk.files.none { "private remark" in it.readText() || "secret" in it.readText() })
         assertEquals("locked+a", desk.drafts.find("here.pdf", locked.bytes)!!.bytes!!.decodeToString())
     }

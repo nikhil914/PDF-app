@@ -3,13 +3,18 @@ package io.github.nikhil914.pdfapp.android
 import android.app.ActivityManager
 import android.app.Application
 import io.github.nikhil914.pdfapp.app.AppStore
+import io.github.nikhil914.pdfapp.app.Toolbox
 import io.github.nikhil914.pdfapp.data.FileTextStorage
 import io.github.nikhil914.pdfapp.data.Library
+import io.github.nikhil914.pdfapp.editing.Drafts
+import io.github.nikhil914.pdfapp.editing.FileDraftStorage
 import io.github.nikhil914.pdfapp.engine.kite.KiteAnnotator
 import io.github.nikhil914.pdfapp.engine.pdfium.PdfiumEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import java.text.DateFormat
+import java.util.Date
 
 /** Holds the open documents, so they survive rotation and other activity restarts. */
 class PdfApplication : Application() {
@@ -22,12 +27,20 @@ class PdfApplication : Application() {
         val memory = getSystemService(ActivityManager::class.java).memoryClass.toLong() shl 20
         AppStore(
             engine = PdfiumEngine(),
-            annotator = KiteAnnotator(),
+            annotator = KiteAnnotator(PaintOutliner),
             library = library,
             files = files,
+            drafts = Drafts(FileDraftStorage(filesDir.resolve("drafts"))),
+            toolbox = Toolbox(
+                storage = FileTextStorage(filesDir.resolve("tools.json")),
+                // Android does not tell apps who is using it.
+                author = "",
+                now = System::currentTimeMillis,
+                formatDate = { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) },
+            ),
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
             cacheBytes = (memory / 3).coerceAtMost(128L shl 20),
             now = System::currentTimeMillis,
-        )
+        ).also { it.recover() }
     }
 }

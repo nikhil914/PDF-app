@@ -23,6 +23,8 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import io.github.nikhil914.pdfapp.data.FileTextStorage
 import io.github.nikhil914.pdfapp.data.Library
+import io.github.nikhil914.pdfapp.editing.Drafts
+import io.github.nikhil914.pdfapp.editing.FileDraftStorage
 import io.github.nikhil914.pdfapp.engine.kite.KiteAnnotator
 import io.github.nikhil914.pdfapp.engine.pdfium.PdfiumEngine
 import io.github.nikhil914.pdfapp.reader.FitMode
@@ -37,17 +39,36 @@ import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.StringSelection
 import java.io.File
+import java.text.DateFormat
+import java.util.Date
 
 fun main(args: Array<String>) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val library = Library(FileTextStorage(dataFolder().resolve("library.json")))
     val files = DesktopFiles()
-    val store = AppStore(PdfiumEngine(), KiteAnnotator(), library, files, scope, CACHE_BYTES, System::currentTimeMillis)
+    val dates = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+    val store = AppStore(
+        engine = PdfiumEngine(),
+        annotator = KiteAnnotator(SystemFontOutliner),
+        library = library,
+        files = files,
+        drafts = Drafts(FileDraftStorage(dataFolder().resolve("drafts"))),
+        toolbox = Toolbox(
+            storage = FileTextStorage(dataFolder().resolve("tools.json")),
+            author = System.getProperty("user.name").orEmpty(),
+            now = System::currentTimeMillis,
+            formatDate = { dates.format(Date(it)) },
+        ),
+        scope = scope,
+        cacheBytes = CACHE_BYTES,
+        now = System::currentTimeMillis,
+    )
 
     // macOS hands over double-clicked files as events rather than arguments.
     if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_OPEN_FILE)) {
         Desktop.getDesktop().setOpenFileHandler { event -> scope.launch { event.files.forEach { store.open(it.absolutePath) } } }
     }
+    store.recover()
     scope.launch { args.map(::File).filter(File::isFile).forEach { store.open(it.absolutePath) } }
 
     application {
