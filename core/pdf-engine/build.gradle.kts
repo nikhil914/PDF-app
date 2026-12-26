@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
 }
@@ -7,6 +9,8 @@ kotlin {
     // Android consumes this target too: the code uses no desktop API, and Gradle picks PDFium's
     // Android binaries when it resolves the app.
     jvm()
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs { browser() }
 
     sourceSets {
         commonMain.dependencies {

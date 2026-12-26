@@ -117,7 +117,7 @@ internal class KiteDocument(private val document: PdfDocument) : PdfDocumentHand
             val target = target(item.action, item.rawDestination)
             OutlineNode(item.title.trim(), (target as? LinkTarget.Page)?.index, convert(item.children))
         }
-        convert(document.outlines)
+        convert(document.bookmarks)
     }
 
     override suspend fun close() {
@@ -131,7 +131,14 @@ internal class KiteDocument(private val document: PdfDocument) : PdfDocumentHand
 
     private suspend fun <T> locked(block: () -> T): T = lock.withLock {
         if (closed) throw PdfClosedException()
-        withContext(Dispatchers.Default) { block() }
+        withContext(Dispatchers.Default) {
+            try {
+                block()
+            } catch (failure: RuntimeException) {
+                // Callers skip a page that cannot be read, whatever went wrong in it.
+                throw failure as? IllegalStateException ?: IllegalStateException(failure.message, failure)
+            }
+        }
     }
 
     private fun overlaps(a: PdfRect, b: PdfRect) =

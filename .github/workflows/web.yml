@@ -1,0 +1,47 @@
+name: Web
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Build
+        run: ./gradlew :webApp:wasmJsBrowserDistribution
+      - uses: actions/upload-artifact@v7
+        with:
+          name: web
+          path: webApp/build/dist/wasmJs/productionExecutable
+          if-no-files-found: error
+      - name: Open a PDF in Chrome
+        run: |
+          npm install --silent --prefix "$RUNNER_TEMP/browser" playwright-core@1
+          node packaging/check-web.mjs "$RUNNER_TEMP/browser"
+      - name: Show screenshots
+        if: always()
+        run: |
+          du -ah webApp/build/dist/wasmJs/productionExecutable | sort -h | tail
+          for image in build/check/*.png; do
+            [ -f "$image" ] || continue
+            echo "IMAGE $(basename "$image")"
+            base64 < "$image" | tr -d '\r\n' | fold -w 4000
+            echo; echo "END"
+          done
