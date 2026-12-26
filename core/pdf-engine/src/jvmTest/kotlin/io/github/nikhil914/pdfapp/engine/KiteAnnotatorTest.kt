@@ -170,4 +170,21 @@ class KiteAnnotatorTest {
         assertEquals(listOf("नमस्ते"), asked)
         assertTrue(image.near(2 * 40f, 2 * (600 - 420f), 0x000000))
     }
+
+    @Test
+    fun hiddenAnnotationsAreLeftOutUntilShownAgain() = runBlocking {
+        val file = annotator.write(sample, AnnotationChanges(added = everyShape))
+        val positions = annotator.read(file).positions.values.flatten().toSet()
+        val document = engine.open(file.bytes)
+        suspend fun draw() = document.render(0, 400, 600).rgba
+        val all = draw()
+        document.hideAnnotations(0, positions)
+        val none = draw()
+        val clean = engine.open(sample.bytes)
+        assertContentEquals(clean.render(0, 400, 600).rgba, none)
+        document.hideAnnotations(0, emptySet())
+        assertContentEquals(all, draw())
+        clean.close()
+        document.close()
+    }
 }

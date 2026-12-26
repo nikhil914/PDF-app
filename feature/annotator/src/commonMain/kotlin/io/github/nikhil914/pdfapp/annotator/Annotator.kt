@@ -1,0 +1,76 @@
+package io.github.nikhil914.pdfapp.annotator
+
+import io.github.nikhil914.pdfapp.domain.AnnotationShape
+import io.github.nikhil914.pdfapp.domain.CoordinateMapper
+import io.github.nikhil914.pdfapp.domain.MarkupKind
+import io.github.nikhil914.pdfapp.domain.PdfAnnotation
+import io.github.nikhil914.pdfapp.domain.frame
+import io.github.nikhil914.pdfapp.domain.under
+import io.github.nikhil914.pdfapp.editing.DocumentEditor
+import io.github.nikhil914.pdfapp.editing.exchange.AnnotationJson
+import io.github.nikhil914.pdfapp.editing.exchange.Xfdf
+import io.github.nikhil914.pdfapp.editing.exchange.markdownSummary
+import io.github.nikhil914.pdfapp.editing.exchange.readAnnotations
+import io.github.nikhil914.pdfapp.editing.tools.AnnotationTools
+import io.github.nikhil914.pdfapp.reader.ReaderAction
+import io.github.nikhil914.pdfapp.reader.ReaderSession
+
+enum class CommentFormat(val label: String, val extension: String) {
+    Xfdf("XFDF, for other PDF programs", "xfdf"),
+    Json("JSON, for this app", "json"),
+    Markdown("Markdown summary", "md"),
+}
+
+/** Annotating one open document: its edits, the tools, and the reader showing it. */
+class Annotator(
+    val editor: DocumentEditor,
+    val tools: AnnotationTools,
+    val reader: ReaderSession,
+    /** A moment as people here write it. */
+    val formatDate: (Long) -> String,
+    val undo: () -> Unit,
+    val redo: () -> Unit,
+) {
+    /** Marks the selected text and clears the selection. */
+    suspend fun markSelection(kind: MarkupKind) {
+        val lines = reader.store.selectedLines()
+        reader.store.dispatch(ReaderAction.Select(null))
+        tools.mark(kind, lines.map { Triple(it.page, it.geometry, it.rects) })
+    }
+
+    fun show(item: PdfAnnotation) {
+        tools.choose(null)
+        tools.select(item.id)
+        val geometry = reader.store.state.value.content[item.page]?.geometry
+        if (geometry == null) {
+            reader.viewport.goTo(item.page)
+        } else {
+            reader.viewport.reveal(item.page, CoordinateMapper(geometry, reader.viewport.scale).toView(item.frame))
+        }
+    }
+
+    suspend fun export(format: CommentFormat): String {
+        val items = editor.state.value.annotations.items
+        return when (format) {
+            CommentFormat.Xfdf -> Xfdf.write(items)
+            CommentFormat.Json -> AnnotationJson.write(items)
+            CommentFormat.Markdown -> {
+                val words = items.associate { it.id to markedText(it) }
+                markdownSummary(reader.store.state.value.title, items) { words[it.id] }
+            }
+        }
+    }
+
+    /** What to tell the user after reading a comment file. */
+    fun import(text: String): String {
+        val read = readAnnotations(text)
+        val added = tools.import(read.items, reader.viewport.pageCount)
+        val outcome = if (added) "Comments imported." else "There was nothing new to import."
+        return if (read.skipped == 0) outcome else "$outcome ${read.skipped} of a kind this app cannot place were left out."
+    }
+
+    suspend fun markedText(item: PdfAnnotation): String? {
+        val shape = item.shape as? AnnotationShape.Markup ?: return null
+        return reader.store.pageText(item.page)?.under(shape.quads)
+    }
+}

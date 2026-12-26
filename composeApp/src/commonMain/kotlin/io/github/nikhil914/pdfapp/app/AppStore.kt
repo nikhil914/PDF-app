@@ -4,7 +4,10 @@ import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.data.ReaderSettings
 import io.github.nikhil914.pdfapp.domain.LayoutOptions
 import io.github.nikhil914.pdfapp.editing.DocumentEditor
+import io.github.nikhil914.pdfapp.editing.Drafts
 import io.github.nikhil914.pdfapp.editing.PageShift
+import io.github.nikhil914.pdfapp.editing.RestoredDraft
+import io.github.nikhil914.pdfapp.editing.exchange.ExchangeException
 import io.github.nikhil914.pdfapp.engine.DocumentFile
 import io.github.nikhil914.pdfapp.engine.PdfAnnotator
 import io.github.nikhil914.pdfapp.engine.PdfDocumentHandle
@@ -29,6 +32,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -42,11 +46,11 @@ import kotlinx.coroutines.withContext
 
 data class PasswordRequest(val location: String, val name: String, val wrong: Boolean)
 
-enum class Answer { Save, SaveAs, Discard, Overwrite, Cancel }
+enum class Answer { Save, SaveAs, Discard, Overwrite, Restore, Cancel }
 
-/** A question that must be answered before saving or closing goes on. */
-class Question(val tab: DocumentTab, val kind: Kind) {
-    enum class Kind { UnsavedChanges, ChangedOnDisk }
+/** A question that must be answered before opening, saving or closing goes on. */
+class Question(val name: String, val kind: Kind) {
+    enum class Kind { UnsavedChanges, ChangedOnDisk, FoundDraft, FoundOldDraft }
 
     private val answer = CompletableDeferred<Answer>()
 
@@ -74,6 +78,8 @@ class AppStore(
     private val security: SecurityTools,
     private val library: Library,
     val files: Files,
+    private val drafts: Drafts,
+    val toolbox: Toolbox,
     private val scope: CoroutineScope,
     private val cacheBytes: Long,
     private val now: () -> Long,
@@ -81,11 +87,23 @@ class AppStore(
     private val mutableState = MutableStateFlow(AppState())
     private val watchers = HashMap<DocumentTab, Job>()
     private val questions = Mutex()
-    private val loaded = scope.launch { library.load() }
+    private val loaded = scope.launch {
+        library.load()
+        toolbox.load()
+    }
     private var openJob: Job? = null
-    private var locked: PdfFile? = null
+    private var locked: Opening? = null
+    private var draftsFailed = false
 
     val state: StateFlow<AppState> = mutableState.asStateFlow()
+
+    init {
+        scope.launch {
+            loaded.join()
+            @OptIn(FlowPreview::class)
+            toolbox.settings.drop(1).debounce(SAVE_PAUSE).collect { saveTools() }
+        }
+    }
 
     fun open(location: String) {
         state.value.tabs.find { it.location == location }?.let { return show(it) }
@@ -98,11 +116,36 @@ class AppStore(
             mutableState.update { it.copy(opening = true) }
             try {
                 val file = files.read(location)
-                openFile(location, file, null)
+                val draft = attempt(DRAFT_UNREADABLE) { drafts.find(location, file.bytes) }
+                if (draft != null) {
+                    val kind = if (draft.originChanged) Question.Kind.FoundOldDraft else Question.Kind.FoundDraft
+                    when (ask(file.name, kind)) {
+                        Answer.Restore -> return@launch openFile(Opening(location, file, draft), null)
+                        Answer.Discard -> attempt(DRAFT_UNREADABLE) { drafts.discard(location) }
+                        else -> return@launch
+                    }
+                }
+                openFile(Opening(location, file, null), null)
             } catch (failure: FileAccessException) {
-                fail(failure.message.orEmpty())
+                val kept = attempt(DRAFT_UNREADABLE) { location in drafts.locations() } == true
+                fail(failure.message.orEmpty() + if (kept) " Your unsaved changes to it are kept until you open it again." else "")
             } finally {
                 mutableState.update { it.copy(opening = false) }
+            }
+        }
+    }
+
+    /** Opens every document that was still unsaved when the app last stopped. */
+    fun recover() {
+        scope.launch { attempt(DRAFT_UNREADABLE) { drafts.locations() }?.forEach(::open) }
+    }
+
+    /** Backs up unsaved changes at once, for when the system may stop the app. */
+    fun keepDrafts() {
+        for (tab in state.value.tabs) {
+            scope.launch {
+                val (location, origin) = tab.origin.value
+                backUp { drafts.save(location, origin, tab.editor) }
             }
         }
     }
@@ -112,9 +155,8 @@ class AppStore(
     }
 
     fun submitPassword(password: String) {
-        val request = state.value.password ?: return
-        val file = locked ?: return
-        scope.launch { openFile(request.location, file, password) }
+        val opening = locked ?: return
+        scope.launch { openFile(opening, password) }
     }
 
     fun cancelPassword() {
@@ -172,7 +214,35 @@ class AppStore(
     }
 
     fun forget(location: String) {
-        scope.launch { library.forget(location) }
+        scope.launch {
+            library.forget(location)
+            if (state.value.tabs.none { it.location == location }) attempt(DRAFT_UNREADABLE) { drafts.discard(location) }
+        }
+    }
+
+    /** Asks where to save [text] and writes it there. */
+    fun exportText(name: String, text: String) {
+        scope.launch {
+            try {
+                files.pickSave(name)?.let { files.write(it, text.encodeToByteArray()) }
+            } catch (failure: FileAccessException) {
+                fail(failure.message.orEmpty())
+            }
+        }
+    }
+
+    /** Asks for a file and hands its text to [read], which returns what to tell the user. */
+    fun importText(endings: List<String>, read: (String) -> String) {
+        scope.launch {
+            try {
+                val location = files.pickOther(endings) ?: return@launch
+                fail(read(files.read(location).bytes.decodeToString()))
+            } catch (failure: FileAccessException) {
+                fail(failure.message.orEmpty())
+            } catch (failure: ExchangeException) {
+                fail(failure.message.orEmpty())
+            }
+        }
     }
 
     fun dismissError() = mutableState.update { it.copy(error = null) }
@@ -183,22 +253,27 @@ class AppStore(
     suspend fun shutDown(): Boolean {
         for (tab in state.value.tabs) if (!mayClose(tab)) return false
         for (tab in state.value.tabs) remove(tab)
+        saveTools()
         return true
+    }
+
+    private suspend fun saveTools() {
+        attempt("Your tool settings could not be saved") { toolbox.save(toolbox.settings.value) }
     }
 
     private suspend fun mayClose(tab: DocumentTab): Boolean {
         tab.commitPending()
         if (!tab.editor.state.value.isModified) return true
         show(tab)
-        return when (ask(tab, Question.Kind.UnsavedChanges)) {
+        return when (ask(tab.name, Question.Kind.UnsavedChanges)) {
             Answer.Save -> saveNow(tab)
             Answer.Discard -> true
             else -> false
         }
     }
 
-    private suspend fun ask(tab: DocumentTab, kind: Question.Kind): Answer = questions.withLock {
-        val question = Question(tab, kind)
+    private suspend fun ask(name: String, kind: Question.Kind): Answer = questions.withLock {
+        val question = Question(name, kind)
         mutableState.update { it.copy(question = question) }
         try {
             question.await()
@@ -212,7 +287,7 @@ class AppStore(
         if (!tab.editor.state.value.isModified) return true
         val onDisk = files.version(tab.location)
         if (onDisk != null && tab.version != null && onDisk != tab.version) {
-            when (ask(tab, Question.Kind.ChangedOnDisk)) {
+            when (ask(tab.name, Question.Kind.ChangedOnDisk)) {
                 Answer.Overwrite -> Unit
                 Answer.SaveAs -> return saveAsNow(tab)
                 else -> return false
@@ -231,7 +306,7 @@ class AppStore(
         if (!write(tab, location)) return false
         val name = files.name(location)
         tab.mutableState.update { it.copy(location = location, name = name) }
-        attempt { library.opened(location, name, tab.session.store.state.value.pageCount, now()) }
+        attempt(PLACE_UNSAVED) { library.opened(location, name, tab.session.store.state.value.pageCount, now()) }
         savePlace(tab)
         return true
     }
@@ -241,10 +316,14 @@ class AppStore(
         tab.mutableState.update { it.copy(saving = true) }
         try {
             val version = tab.editor.state.value
-            files.write(location, tab.editor.current().bytes)
+            val bytes = tab.editor.current().bytes
+            files.write(location, bytes)
             tab.version = files.version(location)
             tab.editor.markSaved(version)
             tab.savedFile = version.file
+            val (oldLocation) = tab.origin.value
+            tab.origin.value = location to drafts.origin(bytes, version.file)
+            if (oldLocation != location) attempt(DRAFT_UNREADABLE) { drafts.discard(oldLocation) }
         } catch (failure: FileAccessException) {
             fail(failure.message.orEmpty())
             return false
@@ -258,13 +337,20 @@ class AppStore(
         return true
     }
 
-    private suspend fun openFile(location: String, file: PdfFile, password: String?) {
+    /** @param file what is on disk now */
+    private class Opening(val location: String, val file: PdfFile, val draft: RestoredDraft?)
+
+    private suspend fun openFile(opening: Opening, password: String?) {
+        val location = opening.location
+        val file = opening.file
+        val draft = opening.draft
+        val content = DocumentFile(draft?.bytes ?: file.bytes, password)
         val document = try {
-            engine.open(file.bytes, password)
+            engine.open(content.bytes, password)
         } catch (failure: PdfOpenException) {
             when (failure.reason) {
                 Reason.PasswordRequired, Reason.WrongPassword -> {
-                    locked = file
+                    locked = opening
                     val request = PasswordRequest(location, file.name, wrong = password != null)
                     mutableState.update { it.copy(password = request) }
                 }
@@ -274,23 +360,31 @@ class AppStore(
             return
         }
         locked = null
-        attempt { library.opened(location, file.name, document.pageCount, now()) }
+        attempt(PLACE_UNSAVED) { library.opened(location, file.name, document.pageCount, now()) }
         val known = library.find(location)
         val settings = library.data.value.settings
         val session = session(
             document,
             file.name,
-            known?.page ?: 0,
+            (known?.page ?: 0).coerceIn(0, (document.pageCount - 1).coerceAtLeast(0)),
             LayoutOptions(settings.layoutMode, settings.coverAlone, settings.rightToLeft),
             settings,
-            known?.bookmarks.orEmpty(),
+            known?.bookmarks.orEmpty().filter { it < document.pageCount },
         )
-        val editor = DocumentEditor(DocumentFile(file.bytes, password), annotator)
-        val version = files.version(location)
-        val tools = SupervisorJob(scope.coroutineContext[Job])
-        val protection = security.storeFor(editor, CoroutineScope(scope.coroutineContext + tools))
-        val tab = DocumentTab(TabState(location, file.name, session), editor, protection, version)
-        watchers[tab] = scope.launch { watch(tab) }.apply { invokeOnCompletion { tools.cancel() } }
+        val changed = draft?.bytes != null
+        val editor = DocumentEditor(content, annotator, saved = !changed)
+        val securityJob = SupervisorJob(scope.coroutineContext[Job])
+        val tab = DocumentTab(
+            initial = TabState(location, file.name, session),
+            editor = editor,
+            tools = toolbox.tools(editor),
+            security = security.storeFor(editor, CoroutineScope(scope.coroutineContext + securityJob)),
+            // An edited copy of an older file must not replace the newer one without a question.
+            version = if (changed && draft.originChanged) OTHER_VERSION else files.version(location),
+            savedFile = content.takeUnless { changed },
+            origin = location to drafts.origin(file.bytes, content),
+        )
+        watchers[tab] = scope.launch { watch(tab, draft) }.apply { invokeOnCompletion { securityJob.cancel() } }
         mutableState.update { it.copy(tabs = it.tabs + tab, active = tab, password = null) }
     }
 
@@ -304,18 +398,47 @@ class AppStore(
     ) = ReaderSession(document, scope, name, page, layout, settings.readingMode, bookmarks, cacheBytes)
 
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
-    private suspend fun watch(tab: DocumentTab) = coroutineScope {
+    private suspend fun watch(tab: DocumentTab, draft: RestoredDraft?) = coroutineScope {
         val reader = tab.state.map { it.session }.distinctUntilChanged().flatMapLatest { it.store.state }
-        launch { tab.editor.load() }
+        launch {
+            tab.editor.load()
+            // Before drafts are kept again, or the one just found would be dropped as out of date.
+            if (draft != null) restore(tab, draft)
+            tab.origin.collectLatest { (location, origin) -> drafts.keep(location, origin, tab.editor, ::draftFailed) }
+        }
         launch { followFile(tab) }
         launch {
-            reader.map { it.settings() }.distinctUntilChanged().drop(1).collect { attempt { library.setSettings(it) } }
+            reader.map { it.settings() }.distinctUntilChanged().drop(1).collect { attempt(PLACE_UNSAVED) { library.setSettings(it) } }
         }
         launch {
             reader.map { it.currentPage to it.bookmarks }.distinctUntilChanged().drop(1).debounce(SAVE_PAUSE)
                 .collect { savePlace(tab) }
         }
         Unit
+    }
+
+    private fun restore(tab: DocumentTab, draft: RestoredDraft) {
+        val restored = tab.editor.restore(draft, tab.session.store.state.value.pageCount)
+        if (draft.bytes == null && !restored) {
+            fail("The unsaved changes were made to an earlier version of ${tab.name} and do not fit this one.")
+        }
+    }
+
+    /** Says it once, not at every change. */
+    private fun draftFailed(failure: Exception) {
+        if (draftsFailed) return
+        draftsFailed = true
+        fail("Unsaved changes cannot be backed up while you work, so save often. ${failure.message.orEmpty()}")
+    }
+
+    private suspend fun backUp(block: suspend () -> Unit) {
+        try {
+            block()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            draftFailed(failure)
+        }
     }
 
     /** Opens the file again whenever the editor swaps it. */
@@ -366,11 +489,13 @@ class AppStore(
         // Null when it is already being closed.
         val watcher = watchers.remove(tab) ?: return
         watcher.cancelAndJoin()
+        // By now the changes are saved, or were given up.
+        attempt(DRAFT_UNREADABLE) { drafts.discard(tab.origin.value.first) }
         savePlace(tab)
         tab.session.close()
     }
 
-    private suspend fun savePlace(tab: DocumentTab) = attempt {
+    private suspend fun savePlace(tab: DocumentTab) = attempt(PLACE_UNSAVED) {
         // A page number of an unsaved version can mean another page in the file on disk.
         if (tab.editor.state.value.file !== tab.savedFile) return@attempt
         val reader = tab.session.store.state.value
@@ -378,20 +503,23 @@ class AppStore(
         library.setBookmarks(tab.location, reader.bookmarks)
     }
 
-    /** A full disk loses the reading position; it must not stop the reading. */
-    private suspend fun attempt(block: suspend () -> Unit) {
+    /** A full disk loses what [block] keeps; it must not stop the reading. */
+    private suspend fun <T> attempt(problem: String, block: suspend () -> T): T? =
         try {
             block()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            fail("Your reading position could not be saved: ${failure.message}")
+            fail("$problem: ${failure.message}")
+            null
         }
-    }
 
     private fun ReaderState.settings() = ReaderSettings(readingMode, layout.mode, layout.coverAlone, layout.rightToLeft)
 
     private companion object {
         const val SAVE_PAUSE = 500L
+        const val OTHER_VERSION = "changed since the draft"
+        const val PLACE_UNSAVED = "Your reading position could not be saved"
+        const val DRAFT_UNREADABLE = "The backup of unsaved changes could not be used"
     }
 }

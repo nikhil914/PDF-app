@@ -155,3 +155,13 @@ internal fun segmentDistance(point: PdfPoint, from: PdfPoint, to: PdfPoint): Flo
 }
 
 private const val KNEE = 18f
+
+/** The words under a text markup, one line per marked run. */
+fun PageText.under(quads: List<PdfQuad>): String = quads.joinToString("\n") { quad ->
+    val area = boundsOf(quad.points, 0f)
+    val inside = text.indices.filter { index ->
+        val box = box(index) ?: return@filter false
+        PdfPoint((box.left + box.right) / 2, (box.bottom + box.top) / 2) in area
+    }
+    if (inside.isEmpty()) "" else text.substring(inside.first(), inside.last() + 1).replace(Regex("[\\r\\n]+"), " ")
+}.trim()

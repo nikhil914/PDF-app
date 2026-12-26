@@ -1,3 +1,4 @@
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -29,6 +30,7 @@ kotlin {
             api(project(":core:pdf-engine"))
             api(project(":feature:security"))
             implementation(project(":core:designsystem"))
+            implementation(project(":feature:annotator"))
             implementation(project(":feature:library"))
             implementation(project(":feature:reader"))
             implementation(libs.coroutines.core)
@@ -42,6 +44,10 @@ kotlin {
             implementation(libs.coroutines.test)
         }
     }
+}
+
+tasks.withType<Test>().configureEach {
+    testLogging { exceptionFormat = TestExceptionFormat.FULL }
 }
 
 compose.desktop {

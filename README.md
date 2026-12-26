@@ -1,6 +1,6 @@
 # PDF App
 
-An offline PDF reader and editor for desktop and Android, built with Kotlin Multiplatform and Compose Multiplatform. 
+An offline PDF reader and editor for desktop and Android, built with Kotlin Multiplatform and Compose Multiplatform.
 
 ## What works
 
@@ -15,13 +15,31 @@ An offline PDF reader and editor for desktop and Android, built with Kotlin Mult
 - Signatures drawn, typed or taken from a photo, kept on the device; digital signing with a certificate file (.p12, .pfx) and checks of existing digital signatures
 - Redaction that takes text, drawings and picture pixels out of the file, and lists where the same words are left
 - Passwords (AES-256), permissions, document properties and removal of hidden data
+- Highlight, underline, squiggly underline and strike through, each in any colour and opacity, following the lines of text
+- Pen with stylus pressure, highlighter, and an eraser for parts or whole strokes; once a stylus is used, hands only scroll
+- Lines, arrows, rectangles, ellipses, clouds, text boxes and callouts, which can be moved, resized and restyled
+- Notes with author, time and replies, and stamps of your own words with your name and the date
+- Comments panel with filter; comments import from XFDF and JSON, and export to those and Markdown
+- Undo and redo for every change, and saving that appends to the file and leaves what was there untouched
+- Unsaved changes are kept on the device and offered again after a crash
 - Recent files with the last page, stored only on the device
 
 ## Not there yet
 
-Annotations, page editing, printing, iOS and web. Files are read into memory in full, so 2 GB is the limit on desktop and less on phones.
+Page editing, printing, iOS and web. Files are read into memory in full, so 2 GB is the limit on desktop and less on phones.
 
-Forms: scripts and calculations are not run. Signing: documents with a password cannot be signed with a certificate, and whether a certificate was revoked is not looked up, because the app works offline. Files with the old RC4 protection open but cannot be changed.
+Limits of the annotation tools:
+
+- Kinds of annotation the app cannot draw, such as polygons from other programs, are shown but can only be commented on or deleted.
+- Stamps hold words, not pictures.
+- Android does not tell apps the user's name, so it has to be entered once in the comments panel.
+
+Limits of forms and security:
+
+- Scripts and calculations in forms are not run.
+- Documents with a password cannot be signed with a certificate.
+- Whether a certificate was revoked is not looked up, because the app works offline.
+- Files with the old RC4 protection open but cannot be changed.
 
 ## Build
 
@@ -40,7 +58,7 @@ Needs JDK 21 and, for Android, the Android SDK.
 | `core/editing` | Edits to an open document: undo, unsaved changes and drafts |
 | `core/data` | Recent files and settings |
 | `core/designsystem` | Theme |
-| `feature/library`, `feature/reader`, `feature/security` | Screens |
+| `feature/library`, `feature/reader`, `feature/annotator`, `feature/security` | Screens |
 | `composeApp` | Tabs and the desktop app |
 | `androidApp` | The Android app |
 

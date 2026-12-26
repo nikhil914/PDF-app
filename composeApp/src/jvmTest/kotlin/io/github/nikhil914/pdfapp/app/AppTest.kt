@@ -7,9 +7,14 @@ import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerButtons
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
+import io.github.nikhil914.pdfapp.annotator.Annotator
+import io.github.nikhil914.pdfapp.annotator.CommentFormat
 import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.data.TextStorage
+import io.github.nikhil914.pdfapp.domain.AnnotationShape
+import io.github.nikhil914.pdfapp.domain.BoxKind
 import io.github.nikhil914.pdfapp.domain.InkPoint
 import io.github.nikhil914.pdfapp.domain.LayoutMode
 import io.github.nikhil914.pdfapp.domain.PageMap
@@ -19,6 +24,11 @@ import io.github.nikhil914.pdfapp.domain.RedactionArea
 import io.github.nikhil914.pdfapp.domain.SearchQuery
 import io.github.nikhil914.pdfapp.domain.SignatureArt
 import io.github.nikhil914.pdfapp.domain.SignatureVerdict
+import io.github.nikhil914.pdfapp.domain.bounds
+import io.github.nikhil914.pdfapp.editing.DraftStorage
+import io.github.nikhil914.pdfapp.editing.Drafts
+import io.github.nikhil914.pdfapp.editing.tools.StampChoice
+import io.github.nikhil914.pdfapp.editing.tools.Tool
 import io.github.nikhil914.pdfapp.engine.DocumentFile
 import io.github.nikhil914.pdfapp.engine.kite.KiteAnnotator
 import io.github.nikhil914.pdfapp.engine.kite.KiteSecurity
@@ -43,6 +53,7 @@ import org.jetbrains.skia.Image
 import java.io.File
 import kotlin.coroutines.coroutineContext
 import kotlin.math.abs
+import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -55,6 +66,20 @@ private class MemoryStorage(var text: String? = null) : TextStorage {
 
     override suspend fun write(text: String) {
         this.text = text
+    }
+}
+
+private class MemoryDrafts(val files: MutableMap<String, ByteArray> = HashMap()) : DraftStorage {
+    override suspend fun names() = files.keys.toList()
+
+    override suspend fun read(name: String) = files[name]
+
+    override suspend fun write(name: String, bytes: ByteArray) {
+        files[name] = bytes
+    }
+
+    override suspend fun delete(name: String) {
+        files.remove(name)
     }
 }
 
@@ -73,6 +98,8 @@ private class FakeFiles(private val files: MutableMap<String, ByteArray>, privat
 
     override suspend fun pickDocuments() = emptyList<String>()
 
+    override suspend fun pickOther(endings: List<String>) = files.keys.find { it.substringAfterLast('.') in endings }
+
     override suspend fun pickSave(name: String) = saveTargets.removeFirstOrNull()
 
     override suspend fun pickFolder() = "folder"
@@ -89,7 +116,7 @@ private class FakeFiles(private val files: MutableMap<String, ByteArray>, privat
 /** Drives the real app and the real engine, drawing off screen. */
 @OptIn(ExperimentalComposeUiApi::class)
 class AppTest {
-    private class Harness(scope: CoroutineScope, storage: TextStorage, width: Int, height: Int, density: Float) {
+    private class Harness(scope: CoroutineScope, storage: TextStorage, val drafts: MemoryDrafts, width: Int, height: Int, density: Float) {
         val library = Library(storage)
         val files = HashMap<String, ByteArray>()
         val saveTargets = ArrayDeque<String>()
@@ -101,6 +128,8 @@ class AppTest {
             annotator = KiteAnnotator(),
             security = SecurityTools(KiteSecurity(), Pkcs12Reader, SignatureBook(MemoryStorage())),
             files = FakeFiles(files, saveTargets),
+            drafts = Drafts(drafts),
+            toolbox = Toolbox(MemoryStorage(), "Ada", { NOON }, { "26 Dec 2026, 12:00" }),
             scope = scope,
             cacheBytes = CACHE,
             now = { 1L },
@@ -167,10 +196,11 @@ class AppTest {
         width: Int = 1280,
         height: Int = 860,
         density: Float = 1f,
+        drafts: MemoryDrafts = MemoryDrafts(),
         block: suspend Harness.() -> Unit,
     ): Unit = runBlocking {
         val job = Job(coroutineContext[Job])
-        val harness = Harness(CoroutineScope(coroutineContext + job), storage, width, height, density)
+        val harness = Harness(CoroutineScope(coroutineContext + job), storage, drafts, width, height, density)
         try {
             harness.block()
             harness.store.state.value.tabs.forEach { it.editor.markSaved() }
@@ -462,6 +492,202 @@ class AppTest {
         until("the tab to close") { store.state.value.tabs.isEmpty() }
     }
 
+    private val Harness.tab get() = assertNotNull(store.state.value.active)
+
+    private val Harness.annotations get() = tab.editor.state.value.annotations.items
+
+    private suspend fun Harness.openToAnnotate(name: String = "Survey.pdf") {
+        open(name)
+        until("the document to be editable") { tab.editor.state.value.canEdit }
+        if (!store.toolbox.shown.value) store.toolbox.toggle()
+        session.viewport.fitTo(FitMode.Page)
+        settle()
+    }
+
+    /** Moves through points given in page points from the top left of the first page. */
+    private suspend fun Harness.drag(vararg points: Pair<Float, Float>, type: PointerType = PointerType.Mouse) {
+        fun send(kind: PointerEventType, point: Pair<Float, Float>, down: Boolean) = scene.sendPointerEvent(
+            eventType = kind,
+            position = onScreen(0, point.first, point.second),
+            type = type,
+            buttons = PointerButtons(isPrimaryPressed = down),
+            button = if (kind == PointerEventType.Move) null else PointerButton.Primary,
+        )
+        frame().close()
+        send(PointerEventType.Press, points.first(), true)
+        for (point in points.drop(1)) {
+            send(PointerEventType.Move, point, true)
+            frame().close()
+        }
+        send(PointerEventType.Release, points.last(), false)
+        frame().close()
+    }
+
+    private suspend fun Harness.annotateEverything() {
+        val tools = tab.tools
+        tools.choose(Tool.Highlight)
+        drag(74f to 148f, 200f to 148f, 560f to 148f)
+        until("the highlight") { annotations.size == 1 }
+        tools.choose(Tool.Squiggly)
+        drag(74f to 176f, 300f to 176f)
+        until("the underline") { annotations.size == 2 }
+        tools.choose(Tool.Pen)
+        val wave = (0..60).map { 90f + it * 3 to 330f + 30 * sin(it / 6f) }
+        drag(*wave.toTypedArray())
+        for ((index, tool) in listOf(Tool.Rectangle, Tool.Ellipse, Tool.Cloud, Tool.Arrow).withIndex()) {
+            tools.choose(tool)
+            val left = 80f + index * 110
+            drag(left to 400f, left + 40 to 430f, left + 90 to 460f)
+        }
+        tools.choose(Tool.Text)
+        drag(80f to 500f, 260f to 530f)
+        until("the text dialog") { tools.state.value.textRequest != null }
+        capture("annotate-text-dialog")
+        tools.submitText("Check the depth here.\nDôležité: žltý kôň, Ελλάδα")
+        // The dialog takes the pointer until it has faded out.
+        settle()
+        assertEquals(8, annotations.size)
+        tools.choose(Tool.Stamp)
+        tools.change(tools.state.value.settings.copy(stamp = StampChoice.Presets.first { it.signed }))
+        drag(420f to 560f, 420f to 560f)
+        assertEquals(9, annotations.size)
+        tools.choose(Tool.Note)
+        drag(500f to 330f, 500f to 330f)
+        until("the note dialog") { tools.state.value.textRequest != null }
+        tools.submitText("Is this still true?")
+        val note = annotations.last()
+        tools.reply(note.id, "Yes, checked today.")
+        tools.openComment(note.id)
+        capture("annotate-note")
+        tools.choose(null)
+        settle()
+        assertEquals(10, annotations.size)
+    }
+
+    @Test
+    fun annotationsAreDrawnSavedAndReadAgain() = run {
+        val original = testPdf(3)
+        files["Survey.pdf"] = original
+        openToAnnotate()
+        val plain = capture("annotate-tools")
+        annotateEverything()
+        assertEquals("Ada", annotations.first().author)
+        val yellow = { r: Int, g: Int, b: Int -> r > 220 && g > 190 && b < 130 }
+        session.store.dispatch(ReaderAction.ShowSidebar(SidebarTab.Annotations))
+        val drawn = capture("annotate-unsaved")
+        assertTrue(drawn.count(yellow) > plain.count(yellow) + 300, "the highlight is missing")
+        session.store.dispatch(ReaderAction.SetReadingMode(ReadingMode.Dark))
+        capture("annotate-dark")
+        session.store.dispatch(ReaderAction.SetReadingMode(ReadingMode.Light))
+
+        repeat(20) { if (tab.editor.state.value.canUndo) tab.editor.undo() }
+        assertEquals(0, annotations.size)
+        assertTrue(!tab.editor.state.value.isModified)
+        while (tab.editor.state.value.canRedo) tab.editor.redo()
+        assertEquals(10, annotations.size)
+
+        store.save(tab)
+        until("saving") { !tab.editor.state.value.isModified }
+        val saved = files.getValue("Survey.pdf")
+        assertContentEquals(original, saved.copyOf(original.size))
+        val before = annotations
+        store.close(tab)
+        until("the tab to close") { store.state.value.tabs.isEmpty() }
+        openToAnnotate()
+        assertEquals(before.map { it.contents to it.replies.map { reply -> reply.text } }, annotations.map { it.contents to it.replies.map { reply -> reply.text } })
+        val reopened = capture("annotate-reopened")
+        assertTrue(reopened.count(yellow) > plain.count(yellow) + 300, "the saved highlight is missing")
+
+        // Taking hold of the rectangle moves it, and the file's own copy must not show below it.
+        val box = annotations.first { (it.shape as? AnnotationShape.Box)?.kind == BoxKind.Rectangle }
+        drag(80f to 430f, 80f to 430f)
+        assertEquals(box.id, tab.tools.state.value.selected)
+        drag(80f to 430f, 80f to 500f, 80f to 630f)
+        assertEquals(box.bounds.bottom - 200, tab.editor.state.value.annotations[box.id]!!.bounds.bottom, 1f)
+        capture("annotate-moved")
+    }
+
+    @Test
+    fun aHandBesideThePenDoesNotDraw() = run {
+        files["Survey.pdf"] = testPdf(3)
+        openToAnnotate()
+        // Strokes that follow each other at once belong to one drawing.
+        fun strokes() = annotations.sumOf { (it.shape as AnnotationShape.Ink).strokes.size }
+        tab.tools.choose(Tool.Pen)
+        drag(100f to 330f, 150f to 340f, 200f to 330f, type = PointerType.Touch)
+        assertEquals(1, strokes())
+        drag(100f to 360f, 150f to 370f, 200f to 360f, type = PointerType.Stylus)
+        assertEquals(2, strokes())
+        assertTrue(tab.tools.state.value.settings.penOnly)
+        drag(100f to 390f, 150f to 400f, 200f to 390f, type = PointerType.Touch)
+        assertEquals(2, strokes())
+        drag(150f to 370f, 151f to 370f, type = PointerType.Eraser)
+        // Rubbing through the middle of a stroke leaves two.
+        assertEquals(3, strokes())
+        assertEquals("Erase", tab.editor.state.value.undoLabel)
+    }
+
+    @Test
+    fun unsavedAnnotationsSurviveACrash() {
+        val bytes = testPdf(3)
+        val drafts = MemoryDrafts()
+        val left = HashMap<String, ByteArray>()
+        run(drafts = drafts) {
+            files["Survey.pdf"] = bytes
+            openToAnnotate()
+            annotateEverything()
+            until("the draft") { drafts.files.isNotEmpty() }
+            store.keepDrafts()
+            delay(200)
+            left += drafts.files
+        }
+        assertEquals(emptySet(), drafts.files.keys, "a closed document left a draft")
+        run(drafts = MemoryDrafts(left)) {
+            files["Survey.pdf"] = bytes
+            store.recover()
+            until("the question") { store.state.value.question?.kind == Question.Kind.FoundDraft }
+            capture("draft-question")
+            store.state.value.question!!.answer(Answer.Restore)
+            until("the annotations") { store.state.value.active != null && annotations.size == 10 }
+            assertTrue(tab.editor.state.value.isModified)
+            capture("draft-restored")
+            tab.editor.undo()
+            assertEquals(0, annotations.size)
+        }
+    }
+
+    @Test
+    fun commentsTravelBetweenDocuments() = run {
+        files["Survey.pdf"] = testPdf(3)
+        files["Copy.pdf"] = testPdf(3)
+        openToAnnotate()
+        annotateEverything()
+        val annotator = Annotator(tab.editor, tab.tools, session, { "today" }, {}, {})
+        saveTargets += "notes.xfdf"
+        store.exportText("notes.xfdf", annotator.export(CommentFormat.Xfdf))
+        until("the export") { "notes.xfdf" in files }
+        assertTrue("The survey crew left the harbour" in annotator.export(CommentFormat.Markdown))
+        val before = annotations
+        openToAnnotate("Copy.pdf")
+        val target = Annotator(tab.editor, tab.tools, session, { "today" }, {}, {})
+        store.importText(listOf("xfdf"), target::import)
+        until("the answer") { store.state.value.error != null }
+        assertEquals("Comments imported.", store.state.value.error)
+        assertEquals(before.map { it.contents }, annotations.map { it.contents })
+        store.dismissError()
+    }
+
+    @Test
+    fun annotationToolsFitAPhone() = run(width = 1080, height = 2200, density = 2.6f) {
+        files["Survey.pdf"] = testPdf(3)
+        openToAnnotate()
+        tab.tools.choose(Tool.Pen)
+        drag(100f to 330f, 150f to 340f, 200f to 330f, type = PointerType.Touch)
+        capture("phone-annotate")
+        session.store.dispatch(ReaderAction.ShowSidebar(SidebarTab.Annotations))
+        capture("phone-comments")
+    }
+
     @Test
     fun exportsSeveralFilesWithoutOverwriting() = run {
         val part = testPdf(1)
@@ -648,5 +874,6 @@ class AppTest {
 
     private companion object {
         const val CACHE = 64L shl 20
+        const val NOON = 1_798_286_400_000L
     }
 }

@@ -107,16 +107,26 @@ class DesktopFiles : Files {
         }
     }
 
+    override suspend fun pickOther(endings: List<String>): String? {
+        val dialog = FileDialog(owner, "Open", FileDialog.LOAD)
+        dialog.setFilenameFilter { _, name -> File(name).extension.lowercase() in endings }
+        if (isWindows) dialog.file = endings.joinToString(";") { "*.$it" }
+        dialog.isVisible = true
+        return dialog.files.firstOrNull()?.absolutePath
+    }
+
     override suspend fun pickSave(name: String): String? {
-        val dialog = FileDialog(owner, "Save PDF", FileDialog.SAVE)
+        val ending = File(name).extension
+        val title = "Save ${ending.uppercase()}"
+        val dialog = FileDialog(owner, title, FileDialog.SAVE)
         dialog.file = name
         dialog.isVisible = true
         val chosen = dialog.files.firstOrNull() ?: return null
-        if (chosen.extension.equals("pdf", ignoreCase = true)) return chosen.absolutePath
-        val file = File(chosen.path + ".pdf")
+        if (chosen.extension.equals(ending, ignoreCase = true)) return chosen.absolutePath
+        val file = File(chosen.path + ".$ending")
         // The dialog asked about replacing the name without the ending, not this one.
         if (file.exists()) {
-            val choice = JOptionPane.showConfirmDialog(owner, "${file.name} already exists. Replace it?", "Save PDF", JOptionPane.YES_NO_OPTION)
+            val choice = JOptionPane.showConfirmDialog(owner, "${file.name} already exists. Replace it?", title, JOptionPane.YES_NO_OPTION)
             if (choice != JOptionPane.YES_OPTION) return null
         }
         return file.absolutePath

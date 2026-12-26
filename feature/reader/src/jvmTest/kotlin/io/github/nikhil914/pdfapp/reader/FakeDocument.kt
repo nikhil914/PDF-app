@@ -35,5 +35,7 @@ internal class FakeDocument(private val pages: List<String>, private val broken:
 
     override suspend fun outline(): List<OutlineNode> = emptyList()
 
+    override suspend fun hideAnnotations(page: Int, positions: Set<Int>) = Unit
+
     override suspend fun close() = Unit
 }

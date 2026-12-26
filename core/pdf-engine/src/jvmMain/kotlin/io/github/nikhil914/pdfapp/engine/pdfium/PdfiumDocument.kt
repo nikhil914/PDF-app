@@ -33,6 +33,9 @@ internal class PdfiumDocument(
     /** Loading a page parses its content, so the last few stay open. Eldest first. */
     private val pages = LinkedHashMap<Int, Page>()
 
+    /** Flags of hidden annotations as the file has them, by page and position. */
+    private val hidden = HashMap<Int, Map<Int, Int>>()
+
     override val pageSizes: List<PdfPageSize> = List(FPDF_GetPageCount(document).coerceAtLeast(0)) { index ->
         PdfiumMemory.withAlloc(2 * FLOAT) { size ->
             if (FPDF_GetPageSizeByIndexF(document, index, size) == 0) {
@@ -235,6 +238,20 @@ internal class PdfiumDocument(
             return nodes
         }
         level(0L, 0)
+    }
+
+    override suspend fun hideAnnotations(page: Int, positions: Set<Int>) = onPage<Unit>(page, RenderPriority.Visible) { loaded ->
+        val before = hidden[page].orEmpty()
+        val flags = HashMap<Int, Int>()
+        for (position in before.keys + positions) {
+            val annotation = FPDFPage_GetAnnot(loaded.handle, position)
+            if (annotation == 0L) continue
+            val original = before[position] ?: FPDFAnnot_GetFlags(annotation)
+            if (position in positions) flags[position] = original
+            FPDFAnnot_SetFlags(annotation, if (position in positions) original or FPDF_ANNOT_FLAG_HIDDEN else original)
+            FPDFPage_CloseAnnot(annotation)
+        }
+        if (flags.isEmpty()) hidden.remove(page) else hidden[page] = flags
     }
 
     override suspend fun close() {

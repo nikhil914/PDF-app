@@ -66,6 +66,17 @@ class ReaderSession(
             )
         }
 
+    private var hidden = emptyMap<Int, Set<Int>>()
+
+    /** Leaves these stored annotations out of the pages, given by page and position, and shows all others. */
+    suspend fun hideAnnotations(positions: Map<Int, Set<Int>>) {
+        val changed = (hidden.keys + positions.keys).filterTo(HashSet()) { hidden[it].orEmpty() != positions[it].orEmpty() }
+        if (changed.isEmpty()) return
+        hidden = positions
+        for (page in changed) document.hideAnnotations(page, positions[page].orEmpty())
+        images.refresh(changed)
+    }
+
     /** Stops all work on the document before freeing it. */
     suspend fun close() {
         job.cancelAndJoin()
