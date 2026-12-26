@@ -17,9 +17,11 @@ import io.github.nikhil914.pdfapp.ai.SecretStore
 import io.github.nikhil914.pdfapp.annotator.Annotator
 import io.github.nikhil914.pdfapp.annotator.CommentFormat
 import io.github.nikhil914.pdfapp.assist.AnswerPart
+import io.github.nikhil914.pdfapp.data.Appearance
 import io.github.nikhil914.pdfapp.data.HomeSettings
 import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.data.TextStorage
+import io.github.nikhil914.pdfapp.data.ThemeChoice
 import io.github.nikhil914.pdfapp.designsystem.BackStack
 import io.github.nikhil914.pdfapp.domain.AnnotationShape
 import io.github.nikhil914.pdfapp.domain.BoxKind
@@ -407,6 +409,73 @@ class AppTest {
                 capture("home-desktop-list-$theme")
             }
         }
+    }
+
+    @Test
+    fun settingsReachWhatIsOpenAndWhatIsOpenedNext() = run(width = 1080, height = 2340, density = 2.625f) {
+        files["Survey.pdf"] = testPdf(6)
+        files["Other.pdf"] = testPdf(2)
+        open("Survey.pdf")
+        val first = tab
+        until("the picture of the file") { pictures.files.size == 1 }
+        store.showSettings()
+        assertNull(store.state.value.active)
+        capture("settings-phone-light")
+        store.setAppearance(Appearance(ThemeChoice.Dark, reduceMotion = true))
+        store.setReadingMode(ReadingMode.Sepia)
+        store.changeTools { it.copy(author = "Grace", penOnly = true) }
+        until("the settings to be kept") { library.data.value.settings.readingMode == ReadingMode.Sepia }
+        val dark = capture("settings-phone-dark")
+        assertTrue(dark.count { r, g, b -> r + g + b < 150 } > dark.width * dark.height / 8, "the app did not turn dark")
+        store.clearPreviews()
+        until("the pictures to go") { pictures.files.isEmpty() }
+
+        assertEquals("Grace", first.tools.state.value.settings.author)
+        assertTrue(first.tools.state.value.settings.penOnly)
+        assertEquals(ReadingMode.Light, first.session.store.state.value.readingMode)
+        goBack("the settings") { !store.state.value.settings }
+        open("Other.pdf")
+        assertEquals(ReadingMode.Sepia, session.store.state.value.readingMode)
+        assertEquals("Grace", tab.tools.state.value.settings.author)
+    }
+
+    @Test
+    fun problemsComeWithTheStepThatHelps() = run {
+        files["Survey.pdf"] = testPdf(3)
+        open("Survey.pdf")
+        store.close(tab)
+        until("the start page") { store.state.value.tabs.isEmpty() }
+        files.remove("Survey.pdf")
+        store.open("Survey.pdf")
+        until("the problem") { store.state.value.problem != null }
+        capture("problem-gone")
+        val gone = store.state.value.problem!!
+        assertEquals("Remove from the list", gone.action)
+        store.dismissError()
+        gone.onAction()
+        until("the file to leave the list") { library.data.value.recent.isEmpty() }
+
+        files["Locked.pdf"] = testPdf(3)
+        open("Locked.pdf")
+        dropTwoPages(3)
+        saveTargets += "Copy.pdf"
+        store.save(tab)
+        until("the problem") { store.state.value.problem != null }
+        capture("problem-not-saved")
+        val unsaved = store.state.value.problem!!
+        assertEquals("Not saved", unsaved.title)
+        store.dismissError()
+        unsaved.onAction()
+        until("the copy") { files["Copy.pdf"] != null && !tab.editor.state.value.isModified }
+    }
+
+    @Test
+    fun protectingAsksForOnePasswordFirst() = run(width = 1080, height = 2340, density = 2.625f) {
+        files["Survey.pdf"] = testPdf(3)
+        open("Survey.pdf")
+        until("the document to be editable") { tab.editor.state.value.canEdit }
+        tab.security.show(SecurityDialog.Protection)
+        capture("protect-phone")
     }
 
     @Test

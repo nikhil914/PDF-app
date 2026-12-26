@@ -324,7 +324,7 @@ private fun Licences() {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Label(stringResource(Res.string.licences), stringResource(Res.string.licences_text), Modifier.weight(1f))
-        Icon(AppIcons.Forward, null, Modifier.rotate(if (open) 90f else 0f), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(AppIcons.ChevronRight, null, Modifier.rotate(if (open) 90f else 0f), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (!open) return
     for ((name, licence) in LICENCES) {

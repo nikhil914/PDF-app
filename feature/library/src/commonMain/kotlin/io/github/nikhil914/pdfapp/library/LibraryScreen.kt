@@ -93,6 +93,7 @@ import io.github.nikhil914.pdfapp.library.resources.open_pdf
 import io.github.nikhil914.pdfapp.library.resources.page_of
 import io.github.nikhil914.pdfapp.library.resources.recent_files
 import io.github.nikhil914.pdfapp.library.resources.search_files
+import io.github.nikhil914.pdfapp.library.resources.settings
 import io.github.nikhil914.pdfapp.library.resources.show_all
 import io.github.nikhil914.pdfapp.library.resources.show_grid
 import io.github.nikhil914.pdfapp.library.resources.show_list
@@ -117,6 +118,7 @@ class LibraryActions(
     val onRemovalSettled: () -> Unit,
     val onSettings: (HomeSettings) -> Unit,
     val onIntroduced: () -> Unit,
+    val onOpenSettings: () -> Unit,
 )
 
 /**
@@ -169,7 +171,7 @@ fun LibraryScreen(
             horizontalArrangement = Arrangement.spacedBy(Space.Medium),
             verticalArrangement = Arrangement.spacedBy(if (settings.asList) Space.XSmall else Space.Medium),
         ) {
-            wide("header") { Header(withButton = files.isNotEmpty(), actions.onPick) }
+            wide("header") { Header(withButton = files.isNotEmpty(), actions) }
             if (files.isEmpty()) {
                 wide("empty") { NoFiles(welcome, actions, withSample = welcome == null) }
                 wide("tools") { ToolGrid(actions.onTool, columns = if (compact) 3 else 6) }
@@ -244,14 +246,15 @@ private fun RemovalNotice(removed: RecentFile?, snackbars: SnackbarHostState, ac
 }
 
 @Composable
-private fun Header(withButton: Boolean, onPick: () -> Unit) {
+private fun Header(withButton: Boolean, actions: LibraryActions) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             stringResource(Res.string.app_name),
             Modifier.weight(1f).semantics { heading() },
             style = MaterialTheme.typography.headlineMedium,
         )
-        if (withButton) OpenButton(onPick)
+        IconAction(AppIcons.Settings, stringResource(Res.string.settings), actions.onOpenSettings, Modifier.padding(end = Space.XSmall))
+        if (withButton) OpenButton(actions.onPick)
     }
 }
 
