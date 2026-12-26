@@ -65,6 +65,20 @@ class Previews(private val storage: DraftStorage) {
         }
     }
 
+    /** How many bytes the pictures take on this device. */
+    suspend fun size(): Long = quietly { lock.withLock { storage.names().sumOf { storage.read(it)?.size?.toLong() ?: 0L } } } ?: 0L
+
+    /** Drops every picture. A file gets a new one when it is opened next. */
+    suspend fun clear() {
+        quietly {
+            lock.withLock {
+                memory.clear()
+                for (name in storage.names()) storage.delete(name)
+            }
+        }
+        mutableVersion.update { it + 1 }
+    }
+
     /** Drops the pictures of all other files. */
     suspend fun keepOnly(locations: Collection<String>) {
         val wanted = locations.mapTo(HashSet(), ::nameOf)

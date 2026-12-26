@@ -27,6 +27,7 @@ An offline PDF reader and editor for desktop, Android and the web, built with Ko
 - Add text, pictures, watermarks, headers, footers, page numbers and Bates numbers, with a preview
 - Make files smaller
 - A start page with the last file to go on with, recent files with previews, search and favourites, and tools that ask for a file and open straight into the task. All of it stays on the device
+- Settings for light, dark or the colours of the device, page colours, your name on comments, stylus, less motion and stored previews
 - A sample document to practise on
 - Printing on desktop and Android, and sharing on Android
 - Summaries and answers about the open document from an AI model of your choice, with links to the pages they rest on

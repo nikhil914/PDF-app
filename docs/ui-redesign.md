@@ -21,7 +21,7 @@ The reader, the mark-up tools and signing have an audit of their own with the ph
 | G3 | Everywhere | Filled Material icons beside thin line icons of our own | One line icon set, `AppIcons` | 1 |
 | G4 | Everywhere | Dialogs and menus are a pinkish grey that looks disabled | Raised surfaces are white by day and a lighter grey by night | 1 |
 | G5 | Everywhere | One accent for everything, so tools are hard to tell apart | A quiet colour for each family: mark up, sign, organize, protect. Always with a label | 1 |
-| G6 | Everywhere | Texts are written in the code and cannot be translated | Compose resources, moved screen by screen | 1 to 5 |
+| G6 | Everywhere | Texts are written in the code and cannot be translated | Compose resources. Done for the start page, settings and shared parts; the other screens follow | 1 to 7 |
 | H1 | Home | A plain text list: no previews, search, sort or favourites | Cards or a list with first pages, search, two orders and favourites | 2 |
 | H2 | Home | Only "Open PDF" and "Combine files" show. Signing, pictures to PDF, making smaller and protecting are found only inside a document | Six tools. Each asks for a file and opens straight into the tool | 2 |
 | H3 | Home | The empty page is one line of text | An introduction of three panels, a sample to practise on, and an empty state with two buttons | 2 |
@@ -55,7 +55,7 @@ The reader, the mark-up tools and signing have an audit of their own with the ph
 
 From a cold start on a phone, with a file that was read before. Choosing in the system's file dialog is not counted.
 
-| Task | Before | Target | With phase 2 |
+| Task | Before | Target | Now |
 | --- | --- | --- | --- |
 | Continue the last file | 1 | 1 | 1 |
 | Open another file | 1 | 2 | 1 |
@@ -77,6 +77,10 @@ From a cold start on a phone, with a file that was read before. Choosing in the 
 5. Pages, protect and redact, settings, dialogs, tabs and error states.
 6. App icon, illustrations and motion.
 7. Accessibility, performance, screenshots and the README.
+
+## Problems and one step
+
+A dialog that reports a problem has a title that says what did not work, one sentence on why, and a button for the step that helps: choose another file, take a missing file off the list, or save under another name. A message without such a step keeps a plain "OK".
 
 Until phase 6, simple drawings made in code stand where illustrations will go.
 
