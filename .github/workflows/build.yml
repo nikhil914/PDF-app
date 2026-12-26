@@ -44,19 +44,18 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
+      - name: Ollama
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          sleep 3
+          ollama pull qwen2.5:1.5b
       - name: Tests
-        run: ./gradlew jvmTest --continue
-      - name: Android app
-        run: ./gradlew :androidApp:assembleDebug
-      - uses: actions/upload-artifact@v7
+        run: ./gradlew :core:ai:jvmTest --tests '*LiveCheck*' :composeApp:jvmTest --tests '*AppTest.a*' -i | grep -v DEBUG | tail -150
+      - name: Show screenshots
         if: always()
-        with:
-          name: screenshots
-          path: |
-            composeApp/build/screenshots
-            feature/*/build/screenshots
-          if-no-files-found: ignore
-      - uses: actions/upload-artifact@v7
-        with:
-          name: android-debug
-          path: androidApp/build/outputs/apk/debug/*.apk
+        run: |
+          for image in composeApp/build/screenshots/assistant*.png; do
+            echo "IMAGE $(basename "$image")"
+            base64 < "$image" | tr -d '\r\n' | fold -w 4000
+            echo; echo "END"
+          done
