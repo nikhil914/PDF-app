@@ -141,8 +141,6 @@ private fun RedactionTools(
     working: Boolean,
 ) {
     val scope = rememberCoroutineScope()
-    val unreadable = stringResource(Res.string.redact_unreadable)
-    val tooMany = stringResource(Res.string.redact_too_many)
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         FlowRow(
             Modifier.fillMaxWidth().padding(16.dp, 4.dp),
@@ -163,14 +161,14 @@ private fun RedactionTools(
                 TextButton({
                     scope.launch {
                         val areas = selection()
-                        if (areas == null) store.tell(unreadable) else store.mark(areas)
+                        if (areas == null) store.tell(Res.string.redact_unreadable) else store.mark(areas)
                     }
                 }) { Text(stringResource(Res.string.redact_selection)) }
             }
             if (found.isNotEmpty()) {
                 TextButton({
                     store.mark(found)
-                    if (!foundEverywhere) store.tell(tooMany)
+                    if (!foundEverywhere) store.tell(Res.string.redact_too_many)
                 }) { Text(stringResource(Res.string.redact_results)) }
             }
             if (areas.isNotEmpty()) TextButton(store::clearMarks) { Text(stringResource(Res.string.redact_clear)) }

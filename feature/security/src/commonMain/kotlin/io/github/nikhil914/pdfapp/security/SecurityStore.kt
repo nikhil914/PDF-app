@@ -22,6 +22,10 @@ import io.github.nikhil914.pdfapp.engine.PdfSecurityException.Reason
 import io.github.nikhil914.pdfapp.engine.SigningIdentity
 import io.github.nikhil914.pdfapp.engine.SigningIdentityReader
 import io.github.nikhil914.pdfapp.engine.SigningRequest
+import io.github.nikhil914.pdfapp.security.resources.Res
+import io.github.nikhil914.pdfapp.security.resources.told_letters_missing
+import io.github.nikhil914.pdfapp.security.resources.told_not_remembered
+import io.github.nikhil914.pdfapp.security.resources.told_value_not_stored
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -38,6 +42,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.jetbrains.compose.resources.StringResource
 
 /** What the forms, signatures and redaction of every document share. */
 class SecurityTools(
@@ -113,9 +118,14 @@ class SecurityStore(
 
     fun show(dialog: SecurityDialog?) = mutableState.update { it.copy(dialog = dialog, signing = null) }
 
-    fun dismissMessage() = mutableState.update { it.copy(message = null) }
+    fun dismissMessage() = mutableState.update { it.copy(sentence = null, message = null) }
 
-    internal fun tell(message: String) = mutableState.update { it.copy(message = message) }
+    /** Tells the user [sentence] with [detail] in its gap, if it has one. */
+    internal fun tell(sentence: StringResource, detail: String = "") =
+        mutableState.update { it.copy(sentence = sentence, message = detail) }
+
+    /** For words that come ready to show. */
+    private fun tell(message: String) = mutableState.update { it.copy(sentence = null, message = message) }
 
     // Forms
 
@@ -142,7 +152,7 @@ class SecurityStore(
         pause?.cancel()
         storeForm()
         val left = state.value.let { state -> state.form.fields.filter { state.problemOf(it) != null } }
-        if (left.isNotEmpty()) tell("Not stored, because the value does not fit the field: ${left.joinToString { it.label }}.")
+        if (left.isNotEmpty()) tell(Res.string.told_value_not_stored, left.joinToString { it.label })
     }
 
     private suspend fun storeForm() = storing.withLock {
@@ -164,9 +174,7 @@ class SecurityStore(
             val rest = state.draft.changes.filter { (name, values) -> ready[name] != values }
             state.copy(form = state.form.copy(fields = fields), draft = FormDraft(rest))
         }
-        if (unsupported.isNotEmpty()) {
-            tell("Some letters may show as question marks in other apps, because the font of the form does not have them: ${unsupported.joinToString()}.")
-        }
+        if (unsupported.isNotEmpty()) tell(Res.string.told_letters_missing, unsupported.joinToString())
     }
 
     fun resetForm() {
@@ -230,7 +238,7 @@ class SecurityStore(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                tell("This could not be stored on the device: ${failure.message}")
+                tell(Res.string.told_not_remembered, "${failure.message}")
             }
         }
     }
