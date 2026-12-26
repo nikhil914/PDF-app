@@ -178,10 +178,10 @@ class AppStore(
                 }
                 openFile(Opening(location, file, null), null)
             } catch (failure: FileAccessException) {
-                val kept = attempt(DRAFT_UNREADABLE) { location in drafts.locations() } == true
-                val text = failure.message.orEmpty() + if (kept) " Your unsaved changes to it are kept until you open it again." else ""
-                // Taking it off the list would give up its unsaved changes too.
-                if (!kept && library.find(location) != null) {
+                val kept = attempt(DRAFT_UNREADABLE) { location in drafts.locations() }
+                val text = failure.message.orEmpty() + if (kept == true) " Your unsaved changes to it are kept until you open it again." else ""
+                // Taking it off the list would give up its unsaved changes too, so it must be certain that there are none.
+                if (kept == false && library.find(location) != null) {
                     report(Problem(text, CANNOT_OPEN, "Remove from the list") { forget(location) })
                 } else {
                     report(Problem(text, CANNOT_OPEN, CHOOSE_ANOTHER, ::pick))
