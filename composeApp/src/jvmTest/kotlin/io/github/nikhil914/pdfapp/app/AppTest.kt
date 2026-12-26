@@ -18,6 +18,7 @@ import io.github.nikhil914.pdfapp.domain.BoxKind
 import io.github.nikhil914.pdfapp.domain.InkPoint
 import io.github.nikhil914.pdfapp.domain.LayoutMode
 import io.github.nikhil914.pdfapp.domain.PageMap
+import io.github.nikhil914.pdfapp.domain.PagePattern
 import io.github.nikhil914.pdfapp.domain.ProtectionSettings
 import io.github.nikhil914.pdfapp.domain.ReadingMode
 import io.github.nikhil914.pdfapp.domain.RedactionArea
@@ -878,6 +879,60 @@ class AppTest {
         until("the password question") { store.state.value.password != null }
         store.submitPassword("open")
         until("the document") { store.state.value.active != null }
+    }
+
+    /** Annotations, a form, page changes and a password on one file, each through its own tool. */
+    @Test
+    fun allToolsShareOneDocument() = run(height = 1300) {
+        val tab = openForm()
+        val pages = session.store.state.value.pageCount
+        fun annotations() = tab.editor.state.value.annotations.items
+        store.toolbox.toggle()
+        settle()
+        tab.tools.choose(Tool.Rectangle)
+        drag(listOf(onScreen(0, 400f, 60f), onScreen(0, 450f, 90f), onScreen(0, 500f, 110f)))
+        until("the rectangle") { annotations().size == 1 }
+
+        // While areas are marked for redaction, the page belongs to that tool alone.
+        tab.security.startRedacting()
+        settle()
+        assertNull(tab.tools.state.value.tool)
+        drag(listOf(onScreen(0, 295f, 842f - 525f), onScreen(0, 340f, 842f - 510f), onScreen(0, 385f, 842f - 495f)))
+        until("the mark") { tab.security.state.value.areas.size == 1 }
+        assertEquals(1, annotations().size)
+        tab.security.stopRedacting()
+        settle()
+
+        // The value is still on its way when the organizer opens.
+        val born = tab.security.state.value.form.fields.first { it.name == "born" }
+        tab.security.setField(born, listOf("28/02/2000"))
+        store.organizers.open(tab)
+        until("the organizer") { store.organizers.of(tab).let { it != null && it.store.state.value.busy == null } }
+        store.organizers.of(tab)!!.store.insertBlank(PagePattern.Lined)
+        store.save(tab)
+        until("saving") { !tab.editor.state.value.isModified && !tab.state.value.saving && store.organizers.of(tab) == null }
+        until("the longer document") { session.store.state.value.pageCount == pages + 1 }
+
+        until("the security tools") { tab.security.state.value.details != null && tab.editor.state.value.canEdit }
+        tab.security.protect(ProtectionSettings("open", "owner"))
+        until("the password") { tab.editor.state.value.file.password == "owner" }
+        store.save(tab)
+        until("saving") { !tab.editor.state.value.isModified }
+        capture("all-tools")
+
+        val saved = DocumentFile(files.getValue("Form.pdf"), "open")
+        assertEquals(1, KiteAnnotator().read(saved).annotations.items.size)
+        assertEquals(listOf("28/02/2000"), KiteSecurity().form(saved).fields.first { it.name == "born" }.values)
+        assertEquals(pages + 1, PdfiumEngine().open(saved.bytes, saved.password).also { it.close() }.pageCount)
+    }
+
+    @Test
+    fun allToolsFitAPhone() = run(width = 1080, height = 2200, density = 2.6f) {
+        val tab = openForm()
+        store.toolbox.toggle()
+        capture("phone-all-tools")
+        tab.security.startRedacting()
+        capture("phone-redacting")
     }
 
     @Test
