@@ -9,7 +9,9 @@ import androidx.compose.runtime.getValue
 import io.github.nikhil914.pdfapp.designsystem.PdfAppTheme
 import io.github.nikhil914.pdfapp.desktop.DocumentPrinter
 import io.github.nikhil914.pdfapp.desktop.PrintFailedException
-import io.github.nikhil914.pdfapp.engine.PdfDocumentHandle
+import io.github.nikhil914.pdfapp.engine.PdfEditException
+import io.github.nikhil914.pdfapp.engine.PdfEngine
+import io.github.nikhil914.pdfapp.engine.PdfOpenException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,19 +21,35 @@ import kotlinx.coroutines.launch
 import java.awt.Window
 
 /** One print job at a time. [scope] must run on the UI thread. */
-internal class PrintController(private val scope: CoroutineScope, private val onFailure: (String) -> Unit) {
+internal class PrintController(
+    private val engine: PdfEngine,
+    private val scope: CoroutineScope,
+    private val onFailure: (String) -> Unit,
+) {
     private val mutablePage = MutableStateFlow<Int?>(null)
     private var job: Job? = null
 
     /** The page being sent, or null when nothing is printing. */
     val page: StateFlow<Int?> = mutablePage.asStateFlow()
 
-    fun print(document: PdfDocumentHandle, name: String, owner: Window) {
+    /** Prints [tab] as it is now, unsaved changes included. */
+    fun print(tab: DocumentTab, owner: Window) {
         if (job?.isActive == true) return
         job = scope.launch {
             try {
-                val printer = DocumentPrinter(document, name)
-                if (printer.askUser(owner)) printer.print { mutablePage.value = it }
+                val file = tab.currentFile()
+                // A copy of its own, so the tab can change or close meanwhile.
+                val document = engine.open(file.bytes, file.password)
+                try {
+                    val printer = DocumentPrinter(document, tab.name)
+                    if (printer.askUser(owner)) printer.print { mutablePage.value = it }
+                } finally {
+                    document.close()
+                }
+            } catch (failure: PdfEditException) {
+                onFailure(failure.message.orEmpty())
+            } catch (_: PdfOpenException) {
+                onFailure("${tab.name} could not be prepared for printing.")
             } catch (failure: PrintFailedException) {
                 onFailure(failure.message.orEmpty())
             } finally {

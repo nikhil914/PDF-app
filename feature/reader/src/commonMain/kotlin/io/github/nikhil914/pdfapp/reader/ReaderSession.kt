@@ -1,16 +1,20 @@
 package io.github.nikhil914.pdfapp.reader
 
+import androidx.compose.ui.geometry.Offset
+import io.github.nikhil914.pdfapp.domain.CoordinateMapper
 import io.github.nikhil914.pdfapp.domain.LayoutOptions
 import io.github.nikhil914.pdfapp.domain.ReadingMode
+import io.github.nikhil914.pdfapp.domain.ViewPoint
 import io.github.nikhil914.pdfapp.engine.PdfDocumentHandle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Everything belonging to one open tab. It outlives the screen, so switching tabs keeps its place. */
 class ReaderSession(
-    val document: PdfDocumentHandle,
+    private val document: PdfDocumentHandle,
     parent: CoroutineScope,
     name: String,
     initialPage: Int = 0,
@@ -26,9 +30,50 @@ class ReaderSession(
     val viewport = Viewport(document.pageSizes, store.state.value.currentPage, layout)
     val images = PageImages(document, scope, cacheBytes)
 
+    /**
+     * Takes over the place, zoom, panel and search of [previous], a version of the same document,
+     * and draws what will be on screen so that swapping the two does not flash.
+     */
+    suspend fun continueFrom(previous: ReaderSession, page: Int) {
+        val state = previous.store.state.value
+        viewport.changeLayout(state.layout)
+        viewport.continueFrom(previous.viewport, page)
+        store.dispatch(ReaderAction.ShowSidebar(state.sidebar))
+        if (state.search.query.text.isNotEmpty()) store.dispatch(ReaderAction.Search(state.search.query))
+        val (tiles, pages) = wanted(viewport)
+        store.dispatch(ReaderAction.NeedContent(pages))
+        images.show(tiles, pages)
+        withTimeoutOrNull(WARM_UP) { images.awaitTiles() }
+    }
+
+    /** The page at or nearest to [position], in canvas pixels; null until its content has loaded. */
+    fun hitTest(position: Offset): PageHit? = hitTest(viewport, store.state.value, position)
+
+    /** Pages on screen whose content has loaded, in page order. Reading this while drawing follows every scroll. */
+    fun visiblePages(state: ReaderState = store.state.value): List<VisiblePage> =
+        viewport.layout.visible(viewport.visibleRect).sortedBy { it.page }.mapNotNull { placement ->
+            val content = state.content[placement.page] ?: return@mapNotNull null
+            VisiblePage(
+                placement.page,
+                content,
+                CoordinateMapper(content.geometry, placement.rect.width / content.geometry.displaySize.width),
+                Offset(placement.rect.left, placement.rect.top) - viewport.offset,
+            )
+        }
+
     /** Stops all work on the document before freeing it. */
     suspend fun close() {
         job.cancelAndJoin()
         document.close()
     }
+
+    private companion object {
+        const val WARM_UP = 500L
+    }
 }
+
+/** A page on screen. [mapper] gives positions from the page's corner, which is at [corner] on the canvas. */
+class VisiblePage(val page: Int, val content: PageContent, val mapper: CoordinateMapper, val corner: Offset)
+
+/** A canvas position as seen by a page. [point] is in pixels from the page's corner and may lie outside it. */
+class PageHit(val page: Int, val content: PageContent, val mapper: CoordinateMapper, val point: ViewPoint)

@@ -30,7 +30,8 @@ Needs JDK 21 and, for Android, the Android SDK.
 | Module | Holds |
 | --- | --- |
 | `core/domain` | Geometry, layout, search, selection and undo models |
-| `core/pdf-engine` | The engine interface and its PDFium implementation |
+| `core/pdf-engine` | The engine interfaces, PDFium for drawing and KitePDF for changing files |
+| `core/editing` | Edits to an open document: undo, unsaved changes and drafts |
 | `core/data` | Recent files and settings |
 | `core/designsystem` | Theme |
 | `feature/library`, `feature/reader` | Screens |

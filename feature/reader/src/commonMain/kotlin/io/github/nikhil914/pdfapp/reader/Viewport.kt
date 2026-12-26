@@ -66,6 +66,18 @@ class Viewport(private val sizes: List<PdfPageSize>, initialPage: Int, options: 
         restore(page, within)
     }
 
+    /** Takes over the zoom and place of [previous], whose page there is [page] here. */
+    fun continueFrom(previous: Viewport, page: Int) {
+        size = previous.size
+        density = previous.density
+        fit = previous.fit
+        customZoom = previous.customZoom
+        val target = page.coerceIn(0, (sizes.size - 1).coerceAtLeast(0))
+        anchorPage = target
+        restore(target, previous.fractionInto(previous.currentPage))
+        offset = clamp(Offset(previous.offset.x, offset.y))
+    }
+
     fun changeLayout(options: LayoutOptions) {
         if (options == this.options) return
         val page = currentPage

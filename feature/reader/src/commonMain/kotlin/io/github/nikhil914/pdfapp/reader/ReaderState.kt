@@ -12,7 +12,7 @@ import io.github.nikhil914.pdfapp.domain.SearchHit
 import io.github.nikhil914.pdfapp.domain.SearchQuery
 import io.github.nikhil914.pdfapp.domain.TextSelection
 
-enum class SidebarTab(val label: String) { Outline("Contents"), Pages("Pages"), Bookmarks("Bookmarks"), Search("Search") }
+enum class SidebarTab(val label: String) { Outline("Contents"), Pages("Pages"), Bookmarks("Bookmarks"), Search("Search"), Annotations("Comments") }
 
 data class PageContent(
     val geometry: PageGeometry,

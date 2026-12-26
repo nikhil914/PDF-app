@@ -3,6 +3,7 @@ package io.github.nikhil914.pdfapp.android
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -16,21 +17,35 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.core.content.IntentCompat
+import androidx.lifecycle.lifecycleScope
 import io.github.nikhil914.pdfapp.app.App
 import io.github.nikhil914.pdfapp.app.AppStore
+import io.github.nikhil914.pdfapp.app.TabAction
+import kotlinx.coroutines.launch
 
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity(), SystemDialogs.Host {
     private val app get() = application as PdfApplication
     private val store: AppStore get() = app.store
 
-    private val picker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        uris.forEach(::open)
+    private val documents = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (!app.dialogs.deliver(uris)) uris.forEach(::open)
+    }
+    private val newDocument = registerForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        if (!app.dialogs.deliver(listOfNotNull(uri)) && uri != null) {
+            store.fail("The app was restarted before the file could be saved, so the new file is empty.")
+        }
+    }
+    private val folder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        app.dialogs.deliver(listOfNotNull(uri))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        app.dialogs.host = this
         if (savedInstanceState == null) {
             openFrom(intent)
         } else if (store.state.value.tabs.isEmpty()) {
@@ -43,13 +58,29 @@ class MainActivity : ComponentActivity() {
             App(
                 store = store,
                 library = app.library,
-                onPick = { picker.launch(arrayOf("application/pdf")) },
                 onOpenUri = ::browse,
                 onCopy = ::copy,
                 modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
+                actions = remember {
+                    listOf(
+                        TabAction("Share…") { tab -> lifecycleScope.launch { share(this@MainActivity, tab)?.let(store::fail) } },
+                        TabAction("Print…") { tab -> lifecycleScope.launch { print(this@MainActivity, tab)?.let(store::fail) } },
+                    )
+                },
             )
         }
     }
+
+    override fun onDestroy() {
+        if (app.dialogs.host === this) app.dialogs.host = null
+        super.onDestroy()
+    }
+
+    override fun openDocuments() = documents.launch(arrayOf("application/pdf"))
+
+    override fun createDocument(name: String) = newDocument.launch(name)
+
+    override fun openFolder() = folder.launch(null)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -62,15 +93,20 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openFrom(intent: Intent) {
-        if (intent.action == Intent.ACTION_VIEW) intent.data?.let(::open)
+        val uris = when (intent.action) {
+            Intent.ACTION_VIEW -> listOfNotNull(intent.data)
+            Intent.ACTION_SEND ->
+                listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+            Intent.ACTION_SEND_MULTIPLE ->
+                IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+            else -> emptyList()
+        }
+        // Another app must not be able to point this one at its own private files.
+        uris.filter { it.scheme == ContentResolver.SCHEME_CONTENT && it.authority != "$packageName.files" }.forEach(::open)
     }
 
     private fun open(uri: Uri) {
-        try {
-            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        } catch (_: SecurityException) {
-            // Files shared by other apps are readable only while this app stays open.
-        }
+        app.files.keepAccess(uri)
         store.open(uri.toString())
     }
 

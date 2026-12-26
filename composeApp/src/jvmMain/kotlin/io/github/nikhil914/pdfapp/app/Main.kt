@@ -3,6 +3,7 @@ package io.github.nikhil914.pdfapp.app
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -26,6 +27,7 @@ import androidx.compose.ui.window.rememberWindowState
 import io.github.nikhil914.pdfapp.data.FileTextStorage
 import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.desktop.SingleInstance
+import io.github.nikhil914.pdfapp.engine.kite.KiteAnnotator
 import io.github.nikhil914.pdfapp.engine.pdfium.PdfiumEngine
 import io.github.nikhil914.pdfapp.reader.FitMode
 import io.github.nikhil914.pdfapp.reader.ReaderAction
@@ -44,17 +46,20 @@ import java.awt.datatransfer.StringSelection
 import java.io.File
 
 fun main(args: Array<String>) {
-    val files = args.map { File(it).absoluteFile }.filter(File::isFile).map(File::getPath)
-    val instance = SingleInstance.claim(dataFolder(), files) ?: return
+    val opened = args.map { File(it).absoluteFile }.filter(File::isFile).map(File::getPath)
+    val instance = SingleInstance.claim(dataFolder(), opened) ?: return
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val library = Library(FileTextStorage(dataFolder().resolve("library.json")))
-    val store = AppStore(PdfiumEngine(), library, DesktopFileReader, scope, CACHE_BYTES, System::currentTimeMillis)
+    val files = DesktopFiles()
+    val engine = PdfiumEngine()
+    val store = AppStore(engine, KiteAnnotator(), library, files, scope, CACHE_BYTES, System::currentTimeMillis)
+    val printing = PrintController(engine, scope, store::fail)
 
     // macOS hands over double-clicked files as events rather than arguments.
     if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_OPEN_FILE)) {
         Desktop.getDesktop().setOpenFileHandler { event -> scope.launch { event.files.forEach { store.open(it.absolutePath) } } }
     }
-    scope.launch { files.forEach(store::open) }
+    scope.launch { opened.forEach(store::open) }
     val reopened = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     instance.listen { more ->
         scope.launch {
@@ -68,20 +73,27 @@ fun main(args: Array<String>) {
         val state by store.state.collectAsState()
         Window(
             onCloseRequest = {
-                scope.launch {
-                    store.shutDown()
-                    exitApplication()
-                }
+                scope.launch { if (store.shutDown()) exitApplication() }
             },
-            title = state.active?.let { "${it.name} - PDF App" } ?: "PDF App",
+            title = state.active?.state?.collectAsState()?.let { "${it.value.name} - PDF App" } ?: "PDF App",
             icon = appIcon,
             state = rememberWindowState(width = 1200.dp, height = 860.dp),
         ) {
+            DisposableEffect(window) {
+                files.owner = window
+                onDispose { files.owner = null }
+            }
             LaunchedEffect(Unit) { reopened.collect { window.bringForward() } }
-            val printing = remember { PrintController(scope, store::fail) }
-            val pick = { pickPdfs(window).forEach { store.open(it.absolutePath) } }
-            AppMenu(store, state, pick) { tab -> printing.print(tab.session.document, tab.name, window) }
-            App(store, library, pick, ::browse, ::copy, Modifier.acceptPdfs { store.open(it.absolutePath) })
+            val print = { tab: DocumentTab -> printing.print(tab, window) }
+            AppMenu(store, state, print)
+            App(
+                store,
+                library,
+                ::browse,
+                ::copy,
+                Modifier.acceptPdfs { store.open(it.absolutePath) },
+                listOf(TabAction("Print…", print)),
+            )
             PrintProgress(printing)
         }
     }
@@ -104,23 +116,29 @@ private fun copy(text: String) {
 }
 
 @Composable
-private fun FrameWindowScope.AppMenu(
-    store: AppStore,
-    state: AppState,
-    onPick: () -> Unit,
-    onPrint: (DocumentTab) -> Unit,
-) {
+private fun FrameWindowScope.AppMenu(store: AppStore, state: AppState, onPrint: (DocumentTab) -> Unit) {
     val scope = rememberCoroutineScope()
     val tab = state.active
-    val session = tab?.session
+    val session = tab?.state?.collectAsState()?.value?.session
+    val editor = tab?.editor?.state?.collectAsState()?.value
     val open = tab != null
     MenuBar {
         Menu("File", mnemonic = 'F') {
-            Item("Open…", shortcut = shortcut(Key.O), onClick = onPick)
+            Item("Open…", shortcut = shortcut(Key.O), onClick = store::pick)
+            Item("Save", enabled = editor?.isModified == true, shortcut = shortcut(Key.S)) { tab?.let(store::save) }
+            Item("Save as…", enabled = open, shortcut = shortcut(Key.S, shift = true)) { tab?.let(store::saveAs) }
             Item("Print…", enabled = open, shortcut = shortcut(Key.P)) { tab?.let(onPrint) }
             Item("Close tab", enabled = open, shortcut = shortcut(Key.W)) { tab?.let(store::close) }
         }
         Menu("Edit", mnemonic = 'E') {
+            Item(editor?.undoLabel?.let { "Undo: $it" } ?: "Undo", enabled = editor?.canUndo == true, shortcut = shortcut(Key.Z)) {
+                tab?.let(store::undo)
+            }
+            Item(
+                editor?.redoLabel?.let { "Redo: $it" } ?: "Redo",
+                enabled = editor?.canRedo == true,
+                shortcut = shortcut(Key.Z, shift = true),
+            ) { tab?.let(store::redo) }
             Item("Copy", enabled = open, shortcut = shortcut(Key.C)) {
                 scope.launch { session?.let { copy(it.store.selectedText()) } }
             }
@@ -138,7 +156,7 @@ private fun FrameWindowScope.AppMenu(
     }
 }
 
-private fun shortcut(key: Key) = KeyShortcut(key, ctrl = !isMac, meta = isMac)
+private fun shortcut(key: Key, shift: Boolean = false) = KeyShortcut(key, ctrl = !isMac, meta = isMac, shift = shift)
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
 @Composable

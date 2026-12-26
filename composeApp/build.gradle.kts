@@ -25,6 +25,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":core:data"))
+            api(project(":core:editing"))
             api(project(":core:pdf-engine"))
             implementation(project(":core:designsystem"))
             implementation(project(":feature:library"))

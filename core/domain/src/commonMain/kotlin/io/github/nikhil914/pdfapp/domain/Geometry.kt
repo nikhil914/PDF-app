@@ -1,9 +1,13 @@
 package io.github.nikhil914.pdfapp.domain
 
+import kotlinx.serialization.Serializable
+
 /** A point in PDF user space: points, origin bottom-left, unrotated. */
+@Serializable
 data class PdfPoint(val x: Float, val y: Float)
 
 /** A rectangle in PDF user space. [bottom] is below [top]. */
+@Serializable
 data class PdfRect(val left: Float, val bottom: Float, val right: Float, val top: Float) {
     val width: Float get() = right - left
     val height: Float get() = top - bottom
