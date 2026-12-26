@@ -21,7 +21,11 @@ xcrun simctl launch "$phone" "$id"
 shot ios-start 15
 data=$(xcrun simctl get_app_container "$phone" "$id" data)
 cp core/pdf-engine/src/jvmTest/resources/sample.pdf "$data/Documents/"
+xcrun simctl terminate "$phone" "$id"
+SIMCTL_CHILD_CHECK_FILE="$data/Documents/sample.pdf" xcrun simctl launch "$phone" "$id"
+shot ios-read 15
+xcrun simctl terminate "$phone" "$id"
+xcrun simctl uninstall "$phone" com.apple.Preview || echo 'Preview stays'
 xcrun simctl openurl "$phone" "file://$data/Documents/sample.pdf" || echo 'openurl failed'
-shot ios-open 12
+shot ios-handed-over 15
 xcrun simctl spawn "$phone" launchctl list | grep "$id" || echo 'The app is not running'
-xcrun simctl spawn "$phone" log show --last 2m --style compact --predicate 'process == "PDFApp"' | grep -iE 'exception|fault|kotlin' | head -30 || true

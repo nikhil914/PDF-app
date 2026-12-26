@@ -10,6 +10,9 @@ struct PDFApp: App {
             Reader(controller: app.controller)
                 .ignoresSafeArea()
                 .onOpenURL { app.open(url: $0) }
+                .onAppear {
+                    if let path = ProcessInfo.processInfo.environment["CHECK_FILE"] { app.open(url: URL(fileURLWithPath: path)) }
+                }
         }
     }
 }
