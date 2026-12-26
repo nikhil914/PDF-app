@@ -44,6 +44,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -150,6 +151,7 @@ private fun PageCell(
             .fillMaxWidth()
             .alpha(if (dragged) 0.35f else 1f)
             .background(if (selected) colors.primaryContainer else colors.background, RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
             .semantics {
                 contentDescription = "Page $number"

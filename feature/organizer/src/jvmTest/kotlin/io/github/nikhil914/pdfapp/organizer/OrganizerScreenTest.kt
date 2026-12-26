@@ -150,6 +150,9 @@ class OrganizerScreenTest {
         assertEquals(listOf(2, 1, 3, 4), order())
         page(2).performClick()
         capture("organizer-phone")
+        tap("Rotate right")
+        test.waitForIdle()
+        assertEquals(1, state.plan.pages[1].quarterTurns)
     }
 
     @Test

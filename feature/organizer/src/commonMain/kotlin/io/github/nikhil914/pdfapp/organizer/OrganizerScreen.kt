@@ -6,6 +6,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -88,7 +89,8 @@ fun OrganizerScreen(store: OrganizerStore, title: String, onClose: () -> Unit, m
     LaunchedEffect(tool) { if (tool == null) focus.requestFocus() }
 
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Box {
+        BoxWithConstraints {
+            val compact = maxWidth < COMPACT_WIDTH
             Column(
                 Modifier
                     .fillMaxSize()
@@ -97,7 +99,7 @@ fun OrganizerScreen(store: OrganizerStore, title: String, onClose: () -> Unit, m
                     .focusable(),
             ) {
                 TitleBar(store, state, title, leave)
-                ActionBar(store, state) { tool = it }
+                ActionBar(store, state, withSelection = !compact) { tool = it }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Notices(state)
                 if (state.plan.size == 0) {
@@ -105,6 +107,7 @@ fun OrganizerScreen(store: OrganizerStore, title: String, onClose: () -> Unit, m
                 } else {
                     PageGrid(store, state, thumbnails, grid, Modifier.weight(1f).fillMaxWidth())
                 }
+                if (compact && state.selection.isNotEmpty()) SelectionBar(store, state) { tool = it }
             }
             tool?.let { OpenTool(it, store, state, thumbnails) { next -> tool = next } }
             state.busy?.let { Busy(it) }
@@ -183,10 +186,9 @@ private fun TitleBar(store: OrganizerStore, state: OrganizerState, title: String
 }
 
 @Composable
-private fun ActionBar(store: OrganizerStore, state: OrganizerState, onTool: (Tool) -> Unit) {
+private fun ActionBar(store: OrganizerStore, state: OrganizerState, withSelection: Boolean, onTool: (Tool) -> Unit) {
     val mayArrange = store.isNewFile || state.info?.mayArrange == true
     val mayMark = state.info?.mayModify == true
-    val selected = state.selection.isNotEmpty()
     Row(
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -219,18 +221,34 @@ private fun ActionBar(store: OrganizerStore, state: OrganizerState, onTool: (Too
             entry("Split into files…") { onTool(Tool.Split) }
             if (!store.isNewFile && mayMark) entry("Make the file smaller…") { onTool(Tool.Compress) }
         }
-        if (selected) {
+        if (withSelection && state.selection.isNotEmpty()) {
             Separator()
-            Text("${state.selection.size} selected", Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.labelLarge)
-            TextButton({ store.rotate(-1) }, enabled = mayArrange) { Text("Rotate left") }
-            TextButton({ store.rotate(1) }, enabled = mayArrange) { Text("Rotate right") }
-            TextButton(store::duplicate, enabled = mayArrange) { Text("Duplicate") }
-            TextButton({ onTool(Tool.Crop) }, enabled = mayArrange) { Text("Crop") }
-            TextButton(store::extract, enabled = mayArrange) { Text("Extract") }
-            TextButton(store::delete, enabled = mayArrange) { Text("Delete") }
-            TextButton(store::clearSelection) { Text("Clear") }
+            SelectionActions(store, state, mayArrange, onTool)
         }
     }
+}
+
+/** What can be done with the selected pages, for screens too narrow to hold it all in [ActionBar]. */
+@Composable
+private fun SelectionBar(store: OrganizerStore, state: OrganizerState, onTool: (Tool) -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) { SelectionActions(store, state, store.isNewFile || state.info?.mayArrange == true, onTool) }
+    }
+}
+
+@Composable
+private fun SelectionActions(store: OrganizerStore, state: OrganizerState, mayArrange: Boolean, onTool: (Tool) -> Unit) {
+    Text("${state.selection.size} selected", Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.labelLarge)
+    TextButton({ store.rotate(-1) }, enabled = mayArrange) { Text("Rotate left") }
+    TextButton({ store.rotate(1) }, enabled = mayArrange) { Text("Rotate right") }
+    TextButton(store::delete, enabled = mayArrange) { Text("Delete") }
+    TextButton(store::duplicate, enabled = mayArrange) { Text("Duplicate") }
+    TextButton({ onTool(Tool.Crop) }, enabled = mayArrange) { Text("Crop") }
+    TextButton(store::extract, enabled = mayArrange) { Text("Extract") }
+    TextButton(store::clearSelection) { Text("Clear") }
 }
 
 @Composable
@@ -338,3 +356,5 @@ private fun PasswordDialog(prompt: PasswordPrompt, onAnswer: (String?) -> Unit) 
 }
 
 internal fun pageCount(count: Int) = if (count == 1) "1 page" else "$count pages"
+
+private val COMPACT_WIDTH = 720.dp

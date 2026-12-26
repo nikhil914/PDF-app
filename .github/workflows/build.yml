@@ -28,11 +28,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - name: Tests
         run: ./gradlew jvmTest --continue
-      - if: always()
-        run: |
-          for f in feature/organizer/build/screenshots/*.png composeApp/build/screenshots/{app-organizer,library}.png; do
-            echo "SHOT $(basename "$f" .png)"; base64 -w 4000 "$f" | sed "s,^,B64 ,"
-          done
+      - name: Android app
+        run: ./gradlew :androidApp:assembleDebug
       - uses: actions/upload-artifact@v7
         if: always()
         with:
