@@ -33,6 +33,7 @@ kotlin {
             implementation(libs.serialization.json)
         }
         jvmTest.dependencies {
+            implementation(compose.desktop.currentOs)
             implementation(kotlin("test"))
             implementation(libs.coroutines.test)
         }

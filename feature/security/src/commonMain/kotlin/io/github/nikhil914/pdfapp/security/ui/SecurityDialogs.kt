@@ -246,11 +246,14 @@ private fun SignatureDetails(store: SecurityStore, report: SignatureReport) {
 @Composable
 private fun ProtectionDialog(store: SecurityStore, state: SecurityState) {
     var open by remember { mutableStateOf("") }
+    var repeated by remember { mutableStateOf("") }
     var owner by remember { mutableStateOf("") }
     var visible by remember { mutableStateOf(false) }
     var allowed by remember { mutableStateOf(DocumentPermissions()) }
     val settings = ProtectionSettings(open, owner, allowed)
     val problem = settings.problem
+    // A slip that nobody sees would lock the user out.
+    val mistyped = !visible && open != repeated
     val encrypted = state.details?.encrypted == true
 
     AlertDialog(
@@ -263,6 +266,7 @@ private fun ProtectionDialog(store: SecurityStore, state: SecurityState) {
                     TextButton(store::removeProtection) { Text("Remove the password") }
                 }
                 PasswordField(open, "Password to open the document", visible) { open = it }
+                if (!visible && open.isNotEmpty()) PasswordField(repeated, "The same password again", visible = false) { repeated = it }
                 PasswordField(owner, "Owner password, for full access", visible) { owner = it }
                 Tick("Show passwords", visible) { visible = it }
                 Text("Without the owner password, allow", style = MaterialTheme.typography.labelLarge)
@@ -273,6 +277,7 @@ private fun ProtectionDialog(store: SecurityStore, state: SecurityState) {
                 Tick("Changing the content", allowed.changeContent) { allowed = allowed.copy(changeContent = it) }
                 Tick("Adding, removing and turning pages", allowed.organizePages) { allowed = allowed.copy(organizePages = it) }
                 if (problem != null && problem != ProtectionProblem.NoPassword) Text(problem.explanation, color = MaterialTheme.colorScheme.error)
+                if (mistyped && repeated.isNotEmpty()) Text("The passwords to open do not match.", color = MaterialTheme.colorScheme.error)
                 Text(
                     "The document is encrypted with AES-256. A forgotten password cannot be recovered. Limits are a request that other apps may ignore; " +
                         "only the password to open really locks the document. Earlier steps can no longer be undone after this." +
@@ -281,7 +286,7 @@ private fun ProtectionDialog(store: SecurityStore, state: SecurityState) {
                 )
             }
         },
-        confirmButton = { Button({ store.protect(settings) }, enabled = problem == null) { Text("Protect") } },
+        confirmButton = { Button({ store.protect(settings) }, enabled = problem == null && !mistyped) { Text("Protect") } },
         dismissButton = { TextButton({ store.show(null) }) { Text("Cancel") } },
     )
 }

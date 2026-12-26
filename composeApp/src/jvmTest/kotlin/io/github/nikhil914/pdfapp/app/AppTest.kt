@@ -18,6 +18,7 @@ import io.github.nikhil914.pdfapp.domain.ReadingMode
 import io.github.nikhil914.pdfapp.domain.RedactionArea
 import io.github.nikhil914.pdfapp.domain.SearchQuery
 import io.github.nikhil914.pdfapp.domain.SignatureArt
+import io.github.nikhil914.pdfapp.domain.SignatureVerdict
 import io.github.nikhil914.pdfapp.engine.DocumentFile
 import io.github.nikhil914.pdfapp.engine.kite.KiteAnnotator
 import io.github.nikhil914.pdfapp.engine.kite.KiteSecurity
@@ -29,6 +30,7 @@ import io.github.nikhil914.pdfapp.reader.SidebarTab
 import io.github.nikhil914.pdfapp.security.SecurityDialog
 import io.github.nikhil914.pdfapp.security.SecurityTools
 import io.github.nikhil914.pdfapp.security.SignatureBook
+import io.github.nikhil914.pdfapp.security.SigningDetails
 import io.github.nikhil914.pdfapp.security.ui.FileKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -536,6 +538,36 @@ class AppTest {
         until("the signature") { session !== shown }
         capture("signature-placed")
         assertEquals("Add signature", tab.editor.state.value.undoLabel)
+    }
+
+    /** A throwaway key and certificate, made with the keytool that comes with Java. */
+    private fun signer(): ByteArray {
+        val file = File.createTempFile("signer", ".p12").apply { delete() }
+        val process = ProcessBuilder(
+            File(System.getProperty("java.home"), "bin/keytool").path, "-genkeypair", "-alias", "signer", "-keyalg", "RSA",
+            "-dname", "CN=Test Signer", "-storetype", "PKCS12", "-keystore", file.path, "-storepass", "secret",
+        ).redirectErrorStream(true).start()
+        val output = process.inputStream.bufferedReader().readText()
+        check(process.waitFor() == 0) { output }
+        return file.readBytes().also { file.delete() }
+    }
+
+    @Test
+    fun signsAndShowsWhoSigned() = run {
+        val tab = openForm()
+        val identity = tab.security.openIdentity(signer(), "secret")
+        tab.security.signInvisibly(SigningDetails(identity, "Approval", ""))
+        until("the signature") { tab.security.state.value.verdict == SignatureVerdict.UnknownSigner }
+        capture("signed")
+        tab.security.show(SecurityDialog.SignatureDetails)
+        capture("signed-details")
+        tab.security.trust(identity.certificate)
+        until("trust") { tab.security.state.value.verdict == SignatureVerdict.Trusted }
+        tab.security.show(null)
+        store.save(tab)
+        until("saving") { !tab.editor.state.value.isModified }
+        assertContentEquals(tab.editor.state.value.file.bytes, files["Form.pdf"])
+        capture("signed-trusted")
     }
 
     @Test

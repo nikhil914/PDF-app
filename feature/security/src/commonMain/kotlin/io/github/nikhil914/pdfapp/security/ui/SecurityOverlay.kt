@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -101,7 +102,8 @@ private fun RedactionLayer(store: SecurityStore, state: SecurityState, page: Int
                 Icon(
                     Icons.Default.Close,
                     "Remove this mark",
-                    Modifier.align(Alignment.TopEnd).size(18.dp).background(edge, CircleShape).clickable { store.unmark(area) },
+                    // Beside the corner, so that it does not hide a short line.
+                    Modifier.align(Alignment.TopEnd).offset(9.dp, (-9).dp).size(18.dp).background(edge, CircleShape).clickable { store.unmark(area) },
                     tint = Color.White,
                 )
             }
