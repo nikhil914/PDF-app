@@ -9,7 +9,7 @@
     <string name="comment">Comment</string>
     <string name="edit_text">Edit text</string>
     <string name="delete">Delete</string>
-    <string name="more_tools">More tools</string>
+    <string name="more_tools">All tools</string>
     <string name="pick_a_tool">Pick a tool, or tap a mark to change it.</string>
     <string name="style">Style</string>
     <string name="stamp_now">Stamp: %1$s</string>

@@ -115,7 +115,7 @@ try {
         await page.keyboard.type('Paid on Friday');
         await shot('typing');
         await press('Add');
-        await press('More tools');
+        await press('All tools');
         await press('Box');
         await draw([[650, 620], [900, 700]]);
         await shot('marked');
@@ -165,7 +165,7 @@ try {
         await page.keyboard.press('Control+o');
         await title('chosen.pdf');
         await page.waitForTimeout(3000);
-        if (!(await shown()).includes('More tools')) await press('Mark up');
+        if (!(await shown()).includes('All tools')) await press('Mark up');
         await press('Pen');
         await draw([[650, 620], [900, 700]]);
         await page.keyboard.press('Control+s');

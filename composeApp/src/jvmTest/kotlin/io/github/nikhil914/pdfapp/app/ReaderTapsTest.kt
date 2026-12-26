@@ -253,7 +253,7 @@ class ReaderTapsTest {
     @Test
     fun markingUpKeepsTheMainToolsInReach() = phone {
         tap("Mark up")
-        for (name in listOf("Highlight", "Pen", "Eraser", "Text", "Note", "More tools", "Undo", "Redo", "Done")) assertTrue(shows(name), "$name is missing")
+        for (name in listOf("Highlight", "Pen", "Eraser", "Text", "Note", "All tools", "Undo", "Redo", "Done")) assertTrue(shows(name), "$name is missing")
         capture("mark-phone")
         tap("Pen")
         tap("Red")
@@ -269,7 +269,7 @@ class ReaderTapsTest {
         assertTrue(shows("Purple"), "the colour used last is not beside the tools")
         tap("Undo: Add drawing")
         until("the undo") { tab.editor.state.value.annotations.items.isEmpty() }
-        tap("More tools")
+        tap("All tools")
         capture("mark-phone-tools")
         tap("Arrow")
         assertEquals(Tool.Arrow, tab.tools.state.value.tool)
@@ -331,7 +331,7 @@ class ReaderTapsTest {
         tap("Pink")
         test.onAllNodes(isRoot()).onFirst().performTouchInput { click(Offset(5f, height - 5f)) }
         test.waitForIdle()
-        tap("More tools")
+        tap("All tools")
         capture("mark-window-tools")
         tap("Box")
         tap("Done")
@@ -355,7 +355,7 @@ class ReaderTapsTest {
         for (name in listOf("Contents", "Find", "Mark up", "Sign", "Pages", "Display", "More")) assertTrue(shows(name), "$name is missing")
         tap("Mark up")
         capture("mark-tablet")
-        for (name in listOf("Highlight", "Pen", "Eraser", "Text", "Note", "More tools", "Undo", "Redo", "Done")) assertTrue(shows(name), "$name is missing")
+        for (name in listOf("Highlight", "Pen", "Eraser", "Text", "Note", "All tools", "Undo", "Redo", "Done")) assertTrue(shows(name), "$name is missing")
     }
 
     @Test
