@@ -67,6 +67,8 @@ class ContentFiles(private val resolver: ContentResolver, private val dialogs: S
 
     override suspend fun pickDocuments(): List<String> = dialogs.openDocuments().onEach(::keepAccess).map(Uri::toString)
 
+    override suspend fun pickPictures(): List<String> = dialogs.openPictures().map(Uri::toString)
+
     override suspend fun pickSave(name: String): String? = dialogs.createDocument(name)?.also(::keepAccess)?.toString()
 
     override suspend fun pickFolder(): String? = dialogs.openFolder()?.toString()

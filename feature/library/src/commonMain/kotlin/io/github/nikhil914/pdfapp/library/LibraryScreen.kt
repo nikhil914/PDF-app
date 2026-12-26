@@ -20,6 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,6 +34,7 @@ fun LibraryScreen(
     onPick: () -> Unit,
     onOpen: (RecentFile) -> Unit,
     onForget: (RecentFile) -> Unit,
+    onCombine: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -46,7 +48,8 @@ fun LibraryScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Recent files", style = MaterialTheme.typography.headlineSmall)
+                    Text("Recent files", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                    TextButton(onClick = onCombine) { Text("Combine files") }
                     Button(onClick = onPick) { Text("Open PDF") }
                 }
             }

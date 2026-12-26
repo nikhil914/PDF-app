@@ -8,6 +8,8 @@ class SystemDialogs {
     interface Host {
         fun openDocuments()
 
+        fun openPictures()
+
         fun createDocument(name: String)
 
         fun openFolder()
@@ -17,6 +19,8 @@ class SystemDialogs {
     private var waiting: CompletableDeferred<List<Uri>>? = null
 
     suspend fun openDocuments(): List<Uri> = ask { openDocuments() }
+
+    suspend fun openPictures(): List<Uri> = ask { openPictures() }
 
     suspend fun createDocument(name: String): Uri? = ask { createDocument(name) }.firstOrNull()
 

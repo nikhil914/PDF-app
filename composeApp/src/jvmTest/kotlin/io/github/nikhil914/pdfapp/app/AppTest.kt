@@ -16,6 +16,7 @@ import io.github.nikhil914.pdfapp.domain.ReadingMode
 import io.github.nikhil914.pdfapp.domain.SearchQuery
 import io.github.nikhil914.pdfapp.engine.DocumentFile
 import io.github.nikhil914.pdfapp.engine.kite.KiteAnnotator
+import io.github.nikhil914.pdfapp.engine.kite.KitePageEditor
 import io.github.nikhil914.pdfapp.engine.pdfium.PdfiumEngine
 import io.github.nikhil914.pdfapp.reader.ReaderAction
 import io.github.nikhil914.pdfapp.reader.SidebarTab
@@ -60,6 +61,8 @@ private class FakeFiles(private val files: MutableMap<String, ByteArray>, privat
 
     override suspend fun pickDocuments() = emptyList<String>()
 
+    override suspend fun pickPictures() = emptyList<String>()
+
     override suspend fun pickSave(name: String) = saveTargets.removeFirstOrNull()
 
     override suspend fun pickFolder() = "folder"
@@ -84,10 +87,12 @@ class AppTest {
             engine = PdfiumEngine(),
             library = library,
             annotator = KiteAnnotator(),
+            editor = KitePageEditor(),
             files = FakeFiles(files, saveTargets),
             scope = scope,
             cacheBytes = CACHE,
             now = { 1L },
+            today = { "26 Dec 2026" },
         )
         val scene = ImageComposeScene(width, height, Density(density), scope.coroutineContext) {
             App(store, library, onOpenUri = opened::add, onCopy = copied::add)
@@ -330,6 +335,41 @@ class AppTest {
             assertEquals(listOf(7), state.bookmarks)
             assertEquals(ReadingMode.Sepia, state.readingMode)
         }
+    }
+
+    @Test
+    fun organizesPagesThenSavesAndUndoes() = run {
+        files["Survey.pdf"] = testPdf(6)
+        open("Survey.pdf")
+        val tab = assertNotNull(store.state.value.active)
+        until("the editor") { tab.editor.state.value.canEdit }
+        session.viewport.goTo(4)
+        until("page 5") { session.store.state.value.currentPage == 4 }
+        session.store.dispatch(ReaderAction.ToggleBookmark)
+
+        store.organizers.open(tab)
+        until("the organizer") { store.organizers.of(tab)?.store?.state?.value?.busy == null && store.organizers.of(tab) != null }
+        val organizer = store.organizers.of(tab)!!.store
+        organizer.toggle(organizer.state.value.plan.pages[0].id)
+        organizer.delete()
+        assertEquals(5, organizer.state.value.plan.size)
+        store.undo(tab)
+        assertEquals(6, organizer.state.value.plan.size)
+        store.redo(tab)
+        capture("app-organizer")
+
+        // Saving writes the page changes first and leaves the organizer.
+        val shown = session
+        store.save(tab)
+        until("saving") { session !== shown && !tab.editor.state.value.isModified && !tab.state.value.saving }
+        assertNull(store.organizers.of(tab))
+        assertEquals(5, session.store.state.value.pageCount)
+        assertEquals(listOf(3), session.store.state.value.bookmarks)
+        assertEquals(5, PdfiumEngine().open(files.getValue("Survey.pdf")).also { it.close() }.pageCount)
+
+        store.undo(tab)
+        until("the page to come back") { session.store.state.value.pageCount == 6 }
+        assertTrue(tab.editor.state.value.isModified)
     }
 
     @Test

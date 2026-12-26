@@ -33,6 +33,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,21 +80,12 @@ internal fun PageGrid(
     LaunchedEffect(thumbnails) {
         snapshotFlow { grid.layoutInfo.visibleItemsInfo.mapNotNull { pages.getOrNull(it.index) } }.collect { thumbnails.show(it) }
     }
-    LaunchedEffect(drag != null) {
-        while (drag != null) {
+    val scrolling by remember { derivedStateOf { drag?.let { grid.edgeSpeed(it.position) } ?: 0f } }
+    LaunchedEffect(scrolling != 0f) {
+        while (scrolling != 0f) {
             withFrameNanos { }
-            val current = drag ?: break
-            val height = grid.layoutInfo.viewportSize.height
-            val edge = height * AUTO_SCROLL_EDGE
-            val speed = when {
-                current.position.y < edge -> (current.position.y - edge) / edge
-                current.position.y > height - edge -> (current.position.y - height + edge) / edge
-                else -> 0f
-            }
-            if (speed != 0f) {
-                grid.scrollBy(speed.coerceIn(-1f, 1f) * AUTO_SCROLL_STEP)
-                drag = current.copy(target = grid.targetAt(current.position, pages.size))
-            }
+            grid.scrollBy(scrolling * AUTO_SCROLL_STEP)
+            drag = drag?.let { it.copy(target = grid.targetAt(it.position, pages.size)) }
         }
     }
 
@@ -242,6 +234,19 @@ private fun LazyGridState.itemAt(position: Offset): LazyGridItemInfo? {
     return layoutInfo.visibleItemsInfo.find {
         x >= it.offset.x && x < it.offset.x + it.size.width && y >= it.offset.y && y < it.offset.y + it.size.height
     }
+}
+
+/** How fast to scroll while pages are held at [position], from -1 near the top to 1 near the bottom. */
+private fun LazyGridState.edgeSpeed(position: Offset): Float {
+    val height = layoutInfo.viewportSize.height
+    val edge = height * AUTO_SCROLL_EDGE
+    val speed = when {
+        edge <= 0f -> 0f
+        position.y < edge -> (position.y - edge) / edge
+        position.y > height - edge -> (position.y - height + edge) / edge
+        else -> 0f
+    }
+    return speed.coerceIn(-1f, 1f)
 }
 
 /** The position between pages that is nearest to a pointer. */

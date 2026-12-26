@@ -58,7 +58,7 @@ internal fun rememberThumbnails(sources: Map<SourceId, PdfDocumentHandle>): Thum
     val scope = rememberCoroutineScope()
     val images = remember { HashMap<SourceId, PageImages>() }
     val thumbnails = remember(sources) {
-        for ((id, document) in sources) images.getOrPut(id) { PageImages(document, scope, CACHE_BYTES) }
+        for ((id, document) in sources) if (id !in images) images[id] = PageImages(document, scope, CACHE_BYTES)
         Thumbnails(images.toMap())
     }
     val latest by rememberUpdatedState(thumbnails)

@@ -27,6 +27,9 @@ class MainActivity : ComponentActivity(), SystemDialogs.Host {
     private val documents = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (!app.dialogs.deliver(uris)) uris.forEach(::open)
     }
+    private val pictures = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        app.dialogs.deliver(uris)
+    }
     private val newDocument = registerForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (!app.dialogs.deliver(listOfNotNull(uri)) && uri != null) {
             store.fail("The app was restarted before the file could be saved, so the new file is empty.")
@@ -65,6 +68,8 @@ class MainActivity : ComponentActivity(), SystemDialogs.Host {
     }
 
     override fun openDocuments() = documents.launch(arrayOf("application/pdf"))
+
+    override fun openPictures() = pictures.launch(arrayOf("image/jpeg", "image/png"))
 
     override fun createDocument(name: String) = newDocument.launch(name)
 

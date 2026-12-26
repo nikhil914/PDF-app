@@ -22,6 +22,9 @@ interface Files {
     /** Asks for PDFs to open; empty when cancelled. */
     suspend fun pickDocuments(): List<String>
 
+    /** Asks for pictures; empty when cancelled. */
+    suspend fun pickPictures(): List<String>
+
     /** Asks where to save; null when cancelled. */
     suspend fun pickSave(name: String): String?
 

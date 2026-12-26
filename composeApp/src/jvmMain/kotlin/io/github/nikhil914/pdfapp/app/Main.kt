@@ -24,6 +24,7 @@ import androidx.compose.ui.window.rememberWindowState
 import io.github.nikhil914.pdfapp.data.FileTextStorage
 import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.engine.kite.KiteAnnotator
+import io.github.nikhil914.pdfapp.engine.kite.KitePageEditor
 import io.github.nikhil914.pdfapp.engine.pdfium.PdfiumEngine
 import io.github.nikhil914.pdfapp.reader.FitMode
 import io.github.nikhil914.pdfapp.reader.ReaderAction
@@ -37,12 +38,24 @@ import java.awt.Toolkit
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.StringSelection
 import java.io.File
+import java.text.DateFormat
+import java.util.Date
 
 fun main(args: Array<String>) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val library = Library(FileTextStorage(dataFolder().resolve("library.json")))
     val files = DesktopFiles()
-    val store = AppStore(PdfiumEngine(), KiteAnnotator(), library, files, scope, CACHE_BYTES, System::currentTimeMillis)
+    val store = AppStore(
+        engine = PdfiumEngine(),
+        annotator = KiteAnnotator(),
+        editor = KitePageEditor(),
+        library = library,
+        files = files,
+        scope = scope,
+        cacheBytes = CACHE_BYTES,
+        now = System::currentTimeMillis,
+        today = { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date()) },
+    )
 
     // macOS hands over double-clicked files as events rather than arguments.
     if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_OPEN_FILE)) {
@@ -80,22 +93,29 @@ private fun FrameWindowScope.AppMenu(store: AppStore, state: AppState) {
     val session = tab?.state?.collectAsState()?.value?.session
     val editor = tab?.editor?.state?.collectAsState()?.value
     val open = tab != null
+    val organizer = tab?.let { store.organizers.state.collectAsState().value[it] }
+    val pages = organizer?.store?.state?.collectAsState()?.value?.history
     MenuBar {
         Menu("File", mnemonic = 'F') {
             Item("Open…", shortcut = shortcut(Key.O), onClick = store::pick)
-            Item("Save", enabled = editor?.isModified == true, shortcut = shortcut(Key.S)) { tab?.let(store::save) }
+            Item("Combine files…") {
+                store.show(null)
+                store.organizers.open(null)
+            }
+            Item("Save", enabled = editor?.isModified == true || organizer != null, shortcut = shortcut(Key.S)) { tab?.let(store::save) }
             Item("Save as…", enabled = open, shortcut = shortcut(Key.S, shift = true)) { tab?.let(store::saveAs) }
             Item("Close tab", enabled = open, shortcut = shortcut(Key.W)) { tab?.let(store::close) }
         }
         Menu("Edit", mnemonic = 'E') {
-            Item(editor?.undoLabel?.let { "Undo: $it" } ?: "Undo", enabled = editor?.canUndo == true, shortcut = shortcut(Key.Z)) {
+            Item((if (pages != null) pages.undoLabel else editor?.undoLabel)?.let { "Undo: $it" } ?: "Undo", enabled = (pages?.canUndo ?: editor?.canUndo) == true, shortcut = shortcut(Key.Z)) {
                 tab?.let(store::undo)
             }
             Item(
-                editor?.redoLabel?.let { "Redo: $it" } ?: "Redo",
-                enabled = editor?.canRedo == true,
+                (if (pages != null) pages.redoLabel else editor?.redoLabel)?.let { "Redo: $it" } ?: "Redo",
+                enabled = (pages?.canRedo ?: editor?.canRedo) == true,
                 shortcut = shortcut(Key.Z, shift = true),
             ) { tab?.let(store::redo) }
+            Item("Organize pages…", enabled = editor?.canEdit == true) { store.organizers.open(tab) }
             Item("Copy", enabled = open, shortcut = shortcut(Key.C)) {
                 scope.launch { session?.let { copy(it.store.selectedText()) } }
             }

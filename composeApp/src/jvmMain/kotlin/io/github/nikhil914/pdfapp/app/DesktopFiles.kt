@@ -76,12 +76,16 @@ class DesktopFiles : Files {
 
     override suspend fun name(location: String): String = File(location).name
 
-    override suspend fun pickDocuments(): List<String> {
-        val dialog = FileDialog(owner, "Open PDF", FileDialog.LOAD)
+    override suspend fun pickDocuments(): List<String> = pick("Open PDF", listOf("pdf"))
+
+    override suspend fun pickPictures(): List<String> = pick("Choose pictures", listOf("jpg", "jpeg", "png"))
+
+    private fun pick(title: String, endings: List<String>): List<String> {
+        val dialog = FileDialog(owner, title, FileDialog.LOAD)
         dialog.isMultipleMode = true
         // Windows ignores the filter and reads the pattern instead.
-        dialog.setFilenameFilter { _, name -> name.endsWith(".pdf", ignoreCase = true) }
-        if (isWindows) dialog.file = "*.pdf"
+        dialog.setFilenameFilter { _, name -> name.substringAfterLast('.').lowercase() in endings }
+        if (isWindows) dialog.file = endings.joinToString(";") { "*.$it" }
         dialog.isVisible = true
         return dialog.files.map { it.absolutePath }
     }

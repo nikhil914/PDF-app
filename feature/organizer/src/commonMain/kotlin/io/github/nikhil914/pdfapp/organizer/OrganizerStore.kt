@@ -18,6 +18,7 @@ import io.github.nikhil914.pdfapp.engine.Compression
 import io.github.nikhil914.pdfapp.engine.EditInfo
 import io.github.nikhil914.pdfapp.engine.PdfDocumentHandle
 import io.github.nikhil914.pdfapp.engine.PageEditException
+import io.github.nikhil914.pdfapp.engine.PdfEditException
 import io.github.nikhil914.pdfapp.engine.PdfEngine
 import io.github.nikhil914.pdfapp.engine.PdfOpenException
 import io.github.nikhil914.pdfapp.engine.PdfPageEditor
@@ -174,6 +175,18 @@ class OrganizerStore(
 
     fun answerPassword(password: String?) {
         passwordAnswer?.complete(password)
+    }
+
+    /**
+     * Writes any page changes into the document now, before it is saved or closed. False when that
+     * failed and the changes are still here.
+     */
+    suspend fun commit(): Boolean {
+        work?.join()
+        if (isNewFile || state.value.finished || !state.value.isChanged) return true
+        apply()
+        work?.join()
+        return state.value.finished
     }
 
     /** Writes the planned pages into the document, or into a new file. */
@@ -401,6 +414,8 @@ class OrganizerStore(
                 block()
             } catch (failure: PageEditException) {
                 say(failure.explain())
+            } catch (failure: PdfEditException) {
+                say(failure.message.orEmpty())
             } finally {
                 mutableState.update { it.copy(busy = null) }
             }

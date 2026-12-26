@@ -29,6 +29,7 @@ private fun FileMenu(tab: DocumentTab, store: AppStore, onClose: () -> Unit) {
             onClose()
         },
     )
+    entry("Organize pages…", editor.canEdit) { store.organizers.open(it) }
     entry("Save", editor.isModified, store::save)
     entry("Save as…", true, store::saveAs)
     entry(editor.undoLabel?.let { "Undo: $it" } ?: "Undo", editor.canUndo, store::undo)
