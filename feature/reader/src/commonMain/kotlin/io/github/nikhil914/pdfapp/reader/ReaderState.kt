@@ -28,6 +28,8 @@ data class SearchState(
     val scannedPages: Int = 0,
     val running: Boolean = false,
     val invalid: Boolean = false,
+    /** The active hit still has to be scrolled to. */
+    val revealing: Boolean = false,
 ) {
     val activeHit: SearchHit? get() = hits.getOrNull(active)
 }
@@ -61,11 +63,14 @@ sealed interface ReaderAction {
 
     data object ToggleBookmark : ReaderAction
 
-    data class Search(val query: SearchQuery) : ReaderAction
+    /** Finds [query], and goes to the first hit when [reveal] is set. */
+    data class Search(val query: SearchQuery, val reveal: Boolean = true) : ReaderAction
 
     data class StepSearch(val forward: Boolean) : ReaderAction
 
     data class SelectHit(val index: Int) : ReaderAction
+
+    data object HitRevealed : ReaderAction
 
     data class Select(val selection: TextSelection?) : ReaderAction
 

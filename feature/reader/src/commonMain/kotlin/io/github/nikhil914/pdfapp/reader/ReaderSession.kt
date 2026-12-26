@@ -40,7 +40,7 @@ class ReaderSession(
         viewport.changeLayout(state.layout)
         viewport.continueFrom(previous.viewport, page)
         store.dispatch(ReaderAction.ShowSidebar(state.sidebar))
-        if (state.search.query.text.isNotEmpty()) store.dispatch(ReaderAction.Search(state.search.query))
+        if (state.search.query.text.isNotEmpty()) store.dispatch(ReaderAction.Search(state.search.query, reveal = false))
         val (tiles, pages) = wanted(viewport)
         store.dispatch(ReaderAction.NeedContent(pages))
         images.show(tiles, pages)
