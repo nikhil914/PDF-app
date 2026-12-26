@@ -34,7 +34,7 @@ An offline PDF reader and editor for desktop and Android, built with Kotlin Mult
 
 This is the only part of the app that uses the internet, and it is off until you set it up under "Ask AI". You bring your own key for Claude, OpenAI, Gemini or another service that works like OpenAI's chat completions, and pay that service. On desktop you can also use a model on your own computer, through Ollama or LM Studio, and then nothing leaves it.
 
-- The app asks before it sends the text of a document. It sends the question and the text of the pages it needs, never the file.
+- The app asks before it sends the text of a document. If you let it send without asking, the AI settings can take that back. It sends the question and the text of the pages it needs, never the file.
 - Keys are encrypted by Windows, or kept in the macOS keychain, the Linux password store (needs `secret-tool`) or the Android keystore. Without such a place the key is forgotten when the app closes.
 - Conversations are not stored.
 - Long documents are summed up in parts, which takes several requests. For a question, the app picks the pages that share words with it and says how many it read, so an answer can miss something that is worded differently.

@@ -80,7 +80,8 @@ class AssistantStore(
     fun agree(always: Boolean) {
         val choice = state.value.consent ?: return
         val turn = state.value.turns.lastOrNull() ?: return
-        allowed += choice.host
+        // Kept apart, so that taking back the lasting permission counts for this document too.
+        if (!always) allowed += choice.host
         mutableState.update { it.copy(consent = null) }
         run(turn, choice, trust = always)
     }

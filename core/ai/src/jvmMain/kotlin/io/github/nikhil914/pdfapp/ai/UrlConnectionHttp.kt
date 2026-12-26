@@ -90,7 +90,8 @@ class UrlConnectionHttp(private val readTimeout: Int = READ_TIMEOUT) : AiHttp {
         block()
     } catch (failure: IOException) {
         throw HttpFailure(null, cause = failure)
-    } catch (failure: IllegalArgumentException) {
+    } catch (failure: RuntimeException) {
+        // For a bad address, and for connections that are closed while they are read.
         throw HttpFailure(null, cause = failure)
     }
 

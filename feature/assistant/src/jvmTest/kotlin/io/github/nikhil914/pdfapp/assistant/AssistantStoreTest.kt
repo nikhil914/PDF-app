@@ -71,6 +71,26 @@ class AssistantStoreTest {
     }
 
     @Test
+    fun lastingConsentCanBeTakenBack() = runTest {
+        val store = store("https://example.com/v1")
+        store.ask("Why?")
+        store.agree(always = true)
+        testScheduler.runCurrent()
+        store.stop()
+        store.ask("And then?")
+        assertNull(store.state.value.consent)
+        testScheduler.runCurrent()
+        store.stop()
+        assertEquals(2, http.asked)
+
+        store.connections.askAgain("example.com")
+        store.ask("Really?")
+        assertEquals("example.com", store.state.value.consent?.host)
+        testScheduler.runCurrent()
+        assertEquals(2, http.asked)
+    }
+
+    @Test
     fun aModelOnThisComputerNeedsNoConsentAndCanBeStopped() = runTest {
         val store = store("http://localhost:11434/v1")
         store.summarize(0..2)

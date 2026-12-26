@@ -89,6 +89,13 @@ class AiConnections(
     suspend fun trust(host: String) = update { it.copy(trustedHosts = it.trustedHosts + host) }
 
     /**
+     * Takes back what [trust] allowed.
+     *
+     * @throws AssistException when this cannot be stored
+     */
+    suspend fun askAgain(host: String) = update { it.copy(trustedHosts = it.trustedHosts - host) }
+
+    /**
      * Removes the key of [choice] and the permission to send text there without asking.
      *
      * @throws AssistException when the system keeps the key

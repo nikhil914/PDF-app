@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,6 +53,7 @@ internal fun AssistantSetup(connections: AiConnections, onOpenUri: (String) -> U
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var warned by remember { mutableStateOf(false) }
+    val settings by connections.settings.collectAsState()
     val contextTokens = context.toIntOrNull()?.takeIf { it in 2_000..2_000_000 }
 
     LaunchedEffect(choice.host) { stored = connections.hasKey(choice) }
@@ -121,7 +123,7 @@ internal fun AssistantSetup(connections: AiConnections, onOpenUri: (String) -> U
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 )
-                Row {
+                FlowRow {
                     choice.service.keyPage?.let { page -> TextButton({ onOpenUri(page) }) { Text("Get a key") } }
                     if (stored) {
                         TextButton(
@@ -134,6 +136,9 @@ internal fun AssistantSetup(connections: AiConnections, onOpenUri: (String) -> U
                             },
                             enabled = !busy,
                         ) { Text("Remove key") }
+                    }
+                    if (choice.host in settings.trustedHosts) {
+                        TextButton({ work { connections.askAgain(choice.host) } }, enabled = !busy) { Text("Ask before sending again") }
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
