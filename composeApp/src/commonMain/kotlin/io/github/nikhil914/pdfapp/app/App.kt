@@ -56,6 +56,7 @@ fun App(
     onOpenUri: (String) -> Unit,
     onCopy: (String) -> Unit,
     modifier: Modifier = Modifier,
+    actions: List<TabAction> = emptyList(),
 ) {
     val state by store.state.collectAsState()
     val saved by library.data.collectAsState()
@@ -84,7 +85,7 @@ fun App(
                             session = tab.session,
                             onOpenUri = { if (isSafeLink(it)) onOpenUri(it) },
                             onCopy = onCopy,
-                            slots = editingSlots(active, tab.session, store),
+                            slots = editingSlots(active, tab.session, store, actions),
                         )
                     }
                 }

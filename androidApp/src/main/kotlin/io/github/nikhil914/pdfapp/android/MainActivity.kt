@@ -3,6 +3,7 @@ package io.github.nikhil914.pdfapp.android
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -16,9 +17,14 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.core.content.IntentCompat
+import androidx.lifecycle.lifecycleScope
 import io.github.nikhil914.pdfapp.app.App
 import io.github.nikhil914.pdfapp.app.AppStore
+import io.github.nikhil914.pdfapp.app.TabAction
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity(), SystemDialogs.Host {
     private val app get() = application as PdfApplication
@@ -70,6 +76,12 @@ class MainActivity : ComponentActivity(), SystemDialogs.Host {
                 onOpenUri = ::browse,
                 onCopy = ::copy,
                 modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
+                actions = remember {
+                    listOf(
+                        TabAction("Share…") { tab -> lifecycleScope.launch { share(this@MainActivity, tab)?.let(store::fail) } },
+                        TabAction("Print…") { tab -> lifecycleScope.launch { print(this@MainActivity, tab)?.let(store::fail) } },
+                    )
+                },
             )
         }
     }
@@ -108,7 +120,16 @@ class MainActivity : ComponentActivity(), SystemDialogs.Host {
     }
 
     private fun openFrom(intent: Intent) {
-        if (intent.action == Intent.ACTION_VIEW) intent.data?.let(::open)
+        val uris = when (intent.action) {
+            Intent.ACTION_VIEW -> listOfNotNull(intent.data)
+            Intent.ACTION_SEND ->
+                listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+            Intent.ACTION_SEND_MULTIPLE ->
+                IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+            else -> emptyList()
+        }
+        // Another app must not be able to point this one at its own private files.
+        uris.filter { it.scheme == ContentResolver.SCHEME_CONTENT && it.authority != "$packageName.files" }.forEach(::open)
     }
 
     private fun open(uri: Uri) {

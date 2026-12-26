@@ -7,16 +7,34 @@ on:
   pull_request:
     paths-ignore: ["docs/**", "**/*.md"]
   workflow_dispatch:
+    inputs:
+      installers:
+        description: Build the installers instead
+        type: boolean
+        default: false
+      web:
+        description: Build the web version instead
+        type: boolean
+        default: false
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.installers }}-${{ inputs.web }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
+  installers:
+    if: ${{ inputs.installers }}
+    uses: ./.github/workflows/installers.yml
+
+  web:
+    if: ${{ inputs.web }}
+    uses: ./.github/workflows/web.yml
+
   build:
+    if: ${{ !inputs.installers && !inputs.web }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

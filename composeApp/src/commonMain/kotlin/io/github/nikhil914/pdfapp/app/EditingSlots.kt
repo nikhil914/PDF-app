@@ -30,7 +30,7 @@ import io.github.nikhil914.pdfapp.security.ui.SecurityStrip
 
 /** The editing tools of [tab], placed into the reader. */
 @Composable
-internal fun editingSlots(tab: DocumentTab, session: ReaderSession, store: AppStore): ReaderSlots {
+internal fun editingSlots(tab: DocumentTab, session: ReaderSession, store: AppStore, actions: List<TabAction>): ReaderSlots {
     val toolbox = store.toolbox
     val annotating by toolbox.shown.collectAsState()
     val annotator = remember(tab, session) {
@@ -54,7 +54,7 @@ internal fun editingSlots(tab: DocumentTab, session: ReaderSession, store: AppSt
             ) { Icon(Icons.Default.Edit, "Annotation tools") }
             SecurityMenu(tab.security)
         },
-        menu = { close -> FileMenu(tab, store, close) },
+        menu = { close -> FileMenu(tab, store, actions, close) },
         toolRow = {
             if (annotating && !securing) AnnotationToolbar(annotator)
             SecurityRow(tab)
@@ -98,7 +98,7 @@ private fun SecurityRow(tab: DocumentTab) {
 }
 
 @Composable
-private fun FileMenu(tab: DocumentTab, store: AppStore, onClose: () -> Unit) {
+private fun FileMenu(tab: DocumentTab, store: AppStore, actions: List<TabAction>, onClose: () -> Unit) {
     val editor by tab.editor.state.collectAsState()
 
     @Composable
@@ -113,6 +113,7 @@ private fun FileMenu(tab: DocumentTab, store: AppStore, onClose: () -> Unit) {
     entry("Organize pages…", editor.canEdit) { store.organizers.open(it) }
     entry("Save", editor.isModified, store::save)
     entry("Save as…", true, store::saveAs)
+    for (action in actions) entry(action.label, true, action.run)
     entry(editor.undoLabel?.let { "Undo: $it" } ?: "Undo", editor.canUndo, store::undo)
     entry(editor.redoLabel?.let { "Redo: $it" } ?: "Redo", editor.canRedo, store::redo)
 }
