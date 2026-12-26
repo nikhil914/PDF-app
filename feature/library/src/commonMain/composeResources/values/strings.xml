@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PDF App</string>
+    <string name="open_pdf">Open PDF</string>
+    <string name="try_sample">Try the sample</string>
+
+    <string name="continue_reading">Continue reading</string>
+    <string name="page_of">Page %1$d of %2$d</string>
+
+    <string name="tools">Tools</string>
+    <string name="tool_sign">Sign</string>
+    <string name="tool_combine">Combine files</string>
+    <string name="tool_pictures">Pictures to PDF</string>
+    <string name="tool_organize">Organize pages</string>
+    <string name="tool_shrink">Make smaller</string>
+    <string name="tool_protect">Add a password</string>
+
+    <string name="recent_files">Recent files</string>
+    <string name="search_files">Search by name</string>
+    <string name="clear_search">Clear the search</string>
+    <string name="favourites">Favourites</string>
+    <string name="sort">Sort files</string>
+    <string name="sort_opened">Last opened</string>
+    <string name="sort_name">Name</string>
+    <string name="show_list">Show as a list</string>
+    <string name="show_grid">Show as cards</string>
+
+    <string name="file_menu">More for %1$s</string>
+    <string name="file_open">Open</string>
+    <string name="file_favourite">Add to favourites</string>
+    <string name="file_unfavourite">Remove from favourites</string>
+    <string name="file_remove">Remove from this list</string>
+    <string name="file_removed">%1$s is off this list. The file itself was not deleted.</string>
+    <string name="undo">Undo</string>
+
+    <string name="no_files_title">Your PDFs will wait here</string>
+    <string name="no_files_text">Open one and it stays on this page, at the place where you stopped reading.</string>
+    <string name="nothing_found_title">Nothing found</string>
+    <string name="nothing_found_text">No recent file has “%1$s” in its name.</string>
+    <string name="no_favourites_title">No favourites yet</string>
+    <string name="no_favourites_text">Open the menu of a file and add it to your favourites to find it here.</string>
+    <string name="show_all">Show all files</string>
+
+    <string name="skip">Skip</string>
+    <string name="next">Next</string>
+    <string name="intro_step">Step %1$d of %2$d</string>
+    <string name="intro_read_title">Pick up where you stopped</string>
+    <string name="intro_read_text">Every PDF opens at the page you left it on. Read it in light, sepia or dark colours.</string>
+    <string name="intro_mark_title">Mark it up, sign it</string>
+    <string name="intro_mark_text">Highlight, draw and write on any page, then add your signature. Undo is always one tap away.</string>
+    <string name="intro_private_title">Works on its own</string>
+    <string name="intro_private_text">No account and no internet needed. Your files stay where you keep them.</string>
+</resources>

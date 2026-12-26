@@ -153,14 +153,14 @@ class Drafts(private val storage: DraftStorage) {
 
     private suspend fun fingerprint(bytes: ByteArray) = withContext(Dispatchers.Default) { "${bytes.size}-${hash(bytes)}" }
 
-    /** FNV-1a over 64 bits: tells files apart, but is no protection against forgery. */
-    private fun hash(bytes: ByteArray): String {
-        var value = -0x340d631b7bdddcdbL
-        for (byte in bytes) value = (value xor (byte.toLong() and 255)) * 0x100000001b3L
-        return value.toULong().toString(16).padStart(16, '0')
-    }
-
     private companion object {
         const val PAUSE = 800L
     }
+}
+
+/** FNV-1a over 64 bits: tells files apart, but is no protection against forgery. */
+fun hash(bytes: ByteArray): String {
+    var value = -0x340d631b7bdddcdbL
+    for (byte in bytes) value = (value xor (byte.toLong() and 255)) * 0x100000001b3L
+    return value.toULong().toString(16).padStart(16, '0')
 }

@@ -38,6 +38,19 @@ The reader, the mark-up tools and signing have an audit of their own with the ph
 | E2 | Tabs | The close buttons have a 16 dp cross, and the open tab is hard to see | Clearer tabs, larger targets | 5 |
 | I1 | App icon | A flat sheet of paper that looks like a placeholder | A mark of its own | 6 |
 
+### Reader
+
+| Id | Problem | Fix | Phase |
+| --- | --- | --- | --- |
+| R1 | Five icons without labels at the top of a phone, out of reach of the thumb | A bar at the bottom with icons and labels: Contents, Mark up, Sign, Pages, Display | 3 |
+| R2 | Tabs, toolbar and tools take a fifth of a phone screen, always | One bar at the top, one at the bottom. Both leave while reading on and return with a tap or by scrolling back | 3 |
+| R3 | Page colour, layout and zoom are one long menu of words, mixed with saving and printing | A Display sheet with small pictures of each choice | 3 |
+| R4 | The panel has five text tabs, and two are cut off | Four icons with a title that names the open one. Search has a place of its own | 3 |
+| R5 | Searching covers the page with a list | A search bar with the count and arrows. The page stays in view and the list is one tap away | 3 |
+| R6 | Selected text offers only "Copy", in the toolbar | A small bar beside the selection: four colours, underline, note and copy | 3 |
+| R7 | Long documents have no quick way through | A handle at the edge with the page number and a preview | 3 |
+| R8 | Nothing says that there are changes to save | "Not saved" beside the page number | 3 |
+
 ## Taps
 
 From a cold start on a phone, with a file that was read before. Choosing in the system's file dialog is not counted.
@@ -51,7 +64,7 @@ From a cold start on a phone, with a file that was read before. Choosing in the 
 | Make a file smaller | 5 | 2 | 1 |
 | Protect with a password | 3 | 2 | 1 |
 | Sign, from the start page | 3 | 2 | 1 |
-| Highlight selected text | 2 | 1 | phase 3 |
+| Highlight selected text | 2 | 1 | 1, with phase 3 |
 | Find a word in an open document | 1 | 1 | 1 |
 | Share or print an open document | 2 | 2 | 2 |
 
