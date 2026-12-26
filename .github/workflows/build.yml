@@ -16,6 +16,9 @@ on:
         description: Build the web version instead
         type: boolean
         default: false
+      ios:
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.installers }}-${{ inputs.web }}
@@ -33,8 +36,30 @@ jobs:
     if: ${{ inputs.web }}
     uses: ./.github/workflows/web.yml
 
+  ios:
+    if: ${{ inputs.ios && !github.event.repository.private }}
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      - run: packaging/check-ios.sh
+      - name: Show screenshots
+        if: always()
+        run: |
+          for image in build/check/*.png; do
+            [ -f "$image" ] || continue
+            echo "IMAGE $(basename "$image")"
+            base64 < "$image" | tr -d '\r\n' | fold -w 4000
+            echo; echo "END"
+          done
+
   build:
-    if: ${{ !inputs.installers && !inputs.web }}
+    if: ${{ !inputs.installers && !inputs.web && !inputs.ios }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
