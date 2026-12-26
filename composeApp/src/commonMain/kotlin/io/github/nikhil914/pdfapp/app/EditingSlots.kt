@@ -30,7 +30,14 @@ import io.github.nikhil914.pdfapp.security.ui.SecurityStrip
 
 /** The editing tools of [tab], placed into the reader. */
 @Composable
-internal fun editingSlots(tab: DocumentTab, session: ReaderSession, store: AppStore, actions: List<TabAction>): ReaderSlots {
+internal fun editingSlots(
+    tab: DocumentTab,
+    session: ReaderSession,
+    store: AppStore,
+    actions: List<TabAction>,
+    onCopy: (String) -> Unit,
+    onOpenUri: (String) -> Unit,
+): ReaderSlots {
     val toolbox = store.toolbox
     val annotating by toolbox.shown.collectAsState()
     val annotator = remember(tab, session) {
@@ -38,6 +45,7 @@ internal fun editingSlots(tab: DocumentTab, session: ReaderSession, store: AppSt
     }
     // Another tab may have changed them since this one was last on screen.
     LaunchedEffect(tab) { tab.tools.change(toolbox.settings.value) }
+    val assistant by tab.assistant.state.collectAsState()
     val security by tab.security.state.collectAsState()
     // Marking areas and placing a signature need the pointer for themselves.
     val securing = security.redacting || security.placing != null
@@ -54,6 +62,7 @@ internal fun editingSlots(tab: DocumentTab, session: ReaderSession, store: AppSt
             ) { Icon(Icons.Default.Edit, "Annotation tools") }
             SecurityMenu(tab.security)
         },
+        wideActions = { TextButton(tab.assistant::toggle) { Text("Ask AI") } },
         menu = { close -> FileMenu(tab, store, actions, close) },
         toolRow = {
             if (annotating && !securing) AnnotationToolbar(annotator)
@@ -71,6 +80,11 @@ internal fun editingSlots(tab: DocumentTab, session: ReaderSession, store: AppSt
                 },
                 onImport = { store.importText(COMMENT_FILES, annotator::import) },
             )
+        },
+        sidePanel = if (assistant.visible) {
+            { modifier -> TabAssistantPanel(tab, session, onCopy, onOpenUri, modifier) }
+        } else {
+            null
         },
     )
 }
@@ -110,6 +124,7 @@ private fun FileMenu(tab: DocumentTab, store: AppStore, actions: List<TabAction>
             onClose()
         },
     )
+    entry("Ask AI…", true) { it.assistant.toggle() }
     entry("Organize pages…", editor.canEdit) { store.organizers.open(it) }
     entry("Save", editor.isModified, store::save)
     entry("Save as…", true, store::saveAs)

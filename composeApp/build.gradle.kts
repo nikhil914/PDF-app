@@ -28,6 +28,7 @@ kotlin {
             api(project(":core:data"))
             api(project(":core:editing"))
             api(project(":core:pdf-engine"))
+            api(project(":feature:assistant"))
             api(project(":feature:security"))
             implementation(project(":core:designsystem"))
             implementation(project(":feature:annotator"))
@@ -62,7 +63,8 @@ compose.desktop {
             description = "PDF reader"
             vendor = "nikhil914"
             // Screen readers on Windows need the accessibility bridge.
-            modules("jdk.accessibility", "jdk.unsupported")
+            // Secure connections to most servers need the elliptic curve module.
+            modules("jdk.accessibility", "jdk.crypto.ec", "jdk.unsupported")
             fileAssociation(mimeType = "application/pdf", extension = "pdf", description = "PDF document")
             windows {
                 iconFile = file("icons/app.ico")

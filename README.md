@@ -28,6 +28,17 @@ An offline PDF reader and editor for desktop and Android, built with Kotlin Mult
 - Make files smaller
 - Recent files with the last page, stored only on the device
 - Printing on desktop and Android, and sharing on Android
+- Summaries and answers about the open document from an AI model of your choice, with links to the pages they rest on
+
+## AI questions
+
+This is the only part of the app that uses the internet, and it is off until you set it up under "Ask AI". You bring your own key for Claude, OpenAI, Gemini or another service that works like OpenAI's chat completions, and pay that service. On desktop you can also use a model on your own computer, through Ollama or LM Studio, and then nothing leaves it.
+
+- The app asks before it sends the text of a document. It sends the question and the text of the pages it needs, never the file.
+- Keys are encrypted by Windows, or kept in the macOS keychain, the Linux password store (needs `secret-tool`) or the Android keystore. Without such a place the key is forgotten when the app closes.
+- Conversations are not stored.
+- Long documents are summed up in parts, which takes several requests. For a question, the app picks the pages that share words with it and says how many it read, so an answer can miss something that is worded differently.
+- Pages without text, such as scans, cannot be read yet.
 
 ## Platforms
 
@@ -82,11 +93,12 @@ For iOS, open `iosApp/xcode/PDFApp.xcodeproj` in Xcode 16 or newer.
 | `core/domain` | Geometry, layout, search, selection and undo models |
 | `core/pdf-engine` | The engine interfaces, PDFium for drawing and KitePDF for changing files |
 | `core/editing` | Edits to an open document: undo, unsaved changes and drafts |
-| `core/assist` | Interfaces for text recognition and AI helpers. No provider is included |
+| `core/assist` | Interfaces for text recognition and AI helpers |
+| `core/ai` | The AI helper: services, keys, choosing pages, page links |
 | `core/desktop` | Printing and the single window on desktop |
 | `core/data` | Recent files and settings |
 | `core/designsystem` | Theme |
-| `feature/library`, `feature/reader`, `feature/annotator`, `feature/organizer`, `feature/security` | Screens |
+| `feature/library`, `feature/reader`, `feature/assistant`, `feature/annotator`, `feature/organizer`, `feature/security` | Screens |
 | `feature/viewer` | The read-only app shared by the web and iOS |
 | `composeApp` | Tabs and the desktop app |
 | `androidApp` | The Android app |
