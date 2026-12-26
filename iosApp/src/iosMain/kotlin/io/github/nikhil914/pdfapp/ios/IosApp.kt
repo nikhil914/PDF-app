@@ -5,6 +5,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.window.ComposeUIViewController
 import io.github.nikhil914.pdfapp.app.App
 import io.github.nikhil914.pdfapp.app.AppStore
+import io.github.nikhil914.pdfapp.app.Previews
 import io.github.nikhil914.pdfapp.app.Toolbox
 import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.editing.Drafts
@@ -59,6 +60,7 @@ class IosApp {
         historyBytes = MEMORY,
         now = ::now,
         today = { format(now(), NSDateFormatterNoStyle) },
+        previews = Previews(DeviceFolder("previews")),
     )
 
     val controller: UIViewController = ComposeUIViewController {

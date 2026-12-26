@@ -26,6 +26,7 @@ kotlin {
         }
         minSdk = libs.versions.android.minSdk.get().toInt()
         compilerOptions { jvmTarget = JvmTarget.JVM_21 }
+        androidResources { enable = true }
     }
 
     sourceSets {
@@ -62,6 +63,10 @@ compose.resources {
 
 tasks.withType<Test>().configureEach {
     testLogging { exceptionFormat = TestExceptionFormat.FULL }
+}
+
+compose.resources {
+    packageOfResClass = "io.github.nikhil914.pdfapp.app.resources"
 }
 
 compose.desktop {

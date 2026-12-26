@@ -67,6 +67,7 @@ import io.github.nikhil914.pdfapp.designsystem.Tone
 import io.github.nikhil914.pdfapp.designsystem.ToolFamily
 import io.github.nikhil914.pdfapp.domain.PagePattern
 import io.github.nikhil914.pdfapp.engine.PlacedMark
+import kotlinx.coroutines.flow.first
 
 /** The tool that is open over the page grid. */
 private sealed interface Tool {
@@ -80,9 +81,19 @@ private sealed interface Tool {
     data object Marks : Tool
 }
 
-/** [onClose] is called when the user leaves; the caller closes [store]. */
+/**
+ * [onClose] is called when the user leaves; the caller closes [store].
+ *
+ * @param shrink starts with making the file smaller, and leaves when that is given up
+ */
 @Composable
-fun OrganizerScreen(store: OrganizerStore, title: String, onClose: () -> Unit, modifier: Modifier = Modifier) {
+fun OrganizerScreen(
+    store: OrganizerStore,
+    title: String,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+    shrink: Boolean = false,
+) {
     val state by store.state.collectAsState()
     val thumbnails = rememberThumbnails(state.sources)
     val grid = rememberLazyGridState()
@@ -103,6 +114,9 @@ fun OrganizerScreen(store: OrganizerStore, title: String, onClose: () -> Unit, m
 
     LaunchedEffect(state.finished, state.message) { if (state.finished && state.message == null) onClose() }
     LaunchedEffect(tool) { if (tool == null) focus.requestFocus() }
+    LaunchedEffect(shrink) {
+        if (shrink && store.state.first { it.busy == null }.info?.mayModify == true) tool = Tool.Compress
+    }
 
     Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         BoxWithConstraints {
@@ -125,7 +139,12 @@ fun OrganizerScreen(store: OrganizerStore, title: String, onClose: () -> Unit, m
                 }
                 if (compact && state.selection.isNotEmpty()) SelectionBar(store, state) { tool = it }
             }
-            tool?.let { OpenTool(it, store, state, thumbnails) { next -> tool = next } }
+            tool?.let {
+                OpenTool(it, store, state, thumbnails) { next ->
+                    tool = next
+                    if (shrink && next == null && store.state.value.run { busy == null && !isChanged }) onClose()
+                }
+            }
             state.busy?.let { Busy(it) }
         }
     }
