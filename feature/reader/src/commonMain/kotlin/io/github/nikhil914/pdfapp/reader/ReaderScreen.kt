@@ -92,11 +92,12 @@ fun ReaderScreen(
     slots: ReaderSlots = ReaderSlots(),
 ) {
     val state by session.store.state.collectAsState()
-    val focus = remember(session) { FocusRequester() }
+    val focus = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
     val dispatch = session.store::dispatch
 
-    LaunchedEffect(session) { focus.requestFocus() }
+    // Not again for a new version of the document, which may arrive while a form field is typed in.
+    LaunchedEffect(Unit) { focus.requestFocus() }
     LaunchedEffect(state.layout) { session.viewport.changeLayout(state.layout) }
 
     // The page is loaded separately, so its content can arrive after the hit is chosen.
@@ -227,28 +228,38 @@ private fun Toolbar(session: ReaderSession, state: ReaderState, slots: ReaderSlo
     var askingPage by remember { mutableStateOf(false) }
 
     Surface(color = MaterialTheme.colorScheme.surface) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ dispatch(ReaderAction.ShowSidebar(if (state.sidebar == null) SidebarTab.Outline else null)) }) {
-                Icon(Icons.Default.Menu, "Show or hide the sidebar")
-            }
-            TextButton({ askingPage = true }) { Text("${state.currentPage + 1} / ${state.pageCount}") }
-            Box(Modifier.weight(1f))
-            slots.actions?.invoke(this)
-            if (state.selection != null) TextButton(onCopy) { Text("Copy") }
-            TextButton(viewport::zoomOut) { Text("−") }
-            Text("${(viewport.zoom * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
-            TextButton(viewport::zoomIn) { Text("+") }
-            IconButton({ dispatch(ReaderAction.ShowSidebar(SidebarTab.Search)) }) { Icon(Icons.Default.Search, "Find") }
-            IconButton({ dispatch(ReaderAction.ToggleBookmark) }) {
-                Icon(
-                    Icons.Default.Star,
-                    if (state.isBookmarked) "Remove bookmark" else "Bookmark this page",
-                    tint = if (state.isBookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                )
-            }
-            Box {
-                IconButton({ menuOpen = true }) { Icon(Icons.Default.MoreVert, "View options") }
-                ViewMenu(session, state, slots, menuOpen) { menuOpen = false }
+        BoxWithConstraints {
+            // On a phone the menu takes over zoom and bookmarking, so that nothing is pushed off the edge.
+            val compact = maxWidth < COMPACT_WIDTH
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton({ dispatch(ReaderAction.ShowSidebar(if (state.sidebar == null) SidebarTab.Outline else null)) }) {
+                    Icon(Icons.Default.Menu, "Show or hide the sidebar")
+                }
+                if (!compact || state.selection == null) {
+                    TextButton({ askingPage = true }) { Text("${state.currentPage + 1} / ${state.pageCount}") }
+                }
+                Box(Modifier.weight(1f))
+                slots.actions?.invoke(this)
+                if (state.selection != null) TextButton(onCopy) { Text("Copy") }
+                if (!compact) {
+                    TextButton(viewport::zoomOut) { Text("−") }
+                    Text("${(viewport.zoom * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
+                    TextButton(viewport::zoomIn) { Text("+") }
+                }
+                IconButton({ dispatch(ReaderAction.ShowSidebar(SidebarTab.Search)) }) { Icon(Icons.Default.Search, "Find") }
+                if (!compact) {
+                    IconButton({ dispatch(ReaderAction.ToggleBookmark) }) {
+                        Icon(
+                            Icons.Default.Star,
+                            if (state.isBookmarked) "Remove bookmark" else "Bookmark this page",
+                            tint = if (state.isBookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                        )
+                    }
+                }
+                Box {
+                    IconButton({ menuOpen = true }) { Icon(Icons.Default.MoreVert, "View options") }
+                    ViewMenu(session, state, slots, compact, menuOpen) { menuOpen = false }
+                }
             }
         }
     }
@@ -261,7 +272,7 @@ private fun Toolbar(session: ReaderSession, state: ReaderState, slots: ReaderSlo
 }
 
 @Composable
-private fun ViewMenu(session: ReaderSession, state: ReaderState, slots: ReaderSlots, open: Boolean, onClose: () -> Unit) {
+private fun ViewMenu(session: ReaderSession, state: ReaderState, slots: ReaderSlots, compact: Boolean, open: Boolean, onClose: () -> Unit) {
     val viewport = session.viewport
     val dispatch = session.store::dispatch
     val layout = state.layout
@@ -280,6 +291,12 @@ private fun ViewMenu(session: ReaderSession, state: ReaderState, slots: ReaderSl
         slots.menu?.let {
             it(onClose)
             HorizontalDivider()
+        }
+        if (compact) {
+            entry("Bookmark this page", state.isBookmarked) { dispatch(ReaderAction.ToggleBookmark) }
+            HorizontalDivider()
+            entry("Zoom in", false, viewport::zoomIn)
+            entry("Zoom out", false, viewport::zoomOut)
         }
         entry("Fit width", viewport.fit == FitMode.Width) { viewport.fitTo(FitMode.Width) }
         entry("Fit page", viewport.fit == FitMode.Page) { viewport.fitTo(FitMode.Page) }

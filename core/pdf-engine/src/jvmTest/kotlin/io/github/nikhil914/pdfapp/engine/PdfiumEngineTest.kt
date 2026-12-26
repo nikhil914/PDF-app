@@ -15,6 +15,7 @@ import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PdfiumEngineTest {
@@ -120,6 +121,16 @@ class PdfiumEngineTest {
         val document = engine.open(encrypted, "secret")
         assertTrue("quick" in document.text(0).text)
         document.close()
+    }
+
+    /** Used when PDFium's own reason was lost, as happens on Windows. */
+    @Test
+    fun tellsALockedFileFromADamagedOne() = runBlocking {
+        val encrypted = resource("encrypted.pdf")
+        assertEquals(PdfOpenException.Reason.PasswordRequired, engine.passwordProblem(encrypted, null)?.reason)
+        assertEquals(PdfOpenException.Reason.WrongPassword, engine.passwordProblem(encrypted, "nope")?.reason)
+        assertNull(engine.passwordProblem(encrypted, "secret"))
+        assertNull(engine.passwordProblem("not a pdf".encodeToByteArray(), null))
     }
 
     @Test

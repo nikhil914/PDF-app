@@ -43,6 +43,13 @@ class RestoredDraft(
     val originChanged: Boolean,
 )
 
+/** The file on disk that edits are made to. */
+class DraftOrigin internal constructor(
+    internal val fingerprint: String,
+    /** The file being edited, if it is the one on disk. The draft then needs no copy of it. */
+    internal val unchanged: DocumentFile?,
+)
+
 /** Unsaved work of open documents, kept on this device until it is saved or thrown away. */
 class Drafts(private val storage: DraftStorage) {
     private val lock = Mutex()
@@ -50,6 +57,15 @@ class Drafts(private val storage: DraftStorage) {
 
     /** The edited file already stored for a location, so that it is not written on every change. */
     private val storedFiles = HashMap<String, Pair<DocumentFile, String>>()
+
+    /** Every location with a draft. */
+    suspend fun locations(): List<String> = lock.withLock {
+        storage.names().filter { it.endsWith(".json") }.mapNotNull { parse(it)?.location }
+    }
+
+    /** Describes [onDisk], the bytes now at the location, for a document whose [editing] file may be another one. */
+    suspend fun origin(onDisk: ByteArray, editing: DocumentFile) =
+        DraftOrigin(fingerprint(onDisk), editing.takeIf { it.bytes === onDisk })
 
     suspend fun find(location: String, onDisk: ByteArray): RestoredDraft? = lock.withLock {
         val record = record(location) ?: return null
@@ -62,11 +78,9 @@ class Drafts(private val storage: DraftStorage) {
     /**
      * Keeps the draft of one document up to date until cancelled.
      *
-     * @param onDisk the file at [location] when it was opened
      * @param onFailure told when a draft could not be written; the next change tries again
      */
-    suspend fun keep(location: String, onDisk: DocumentFile, editor: DocumentEditor, onFailure: (Exception) -> Unit) {
-        val origin = fingerprint(onDisk.bytes)
+    suspend fun keep(location: String, origin: DraftOrigin, editor: DocumentEditor, onFailure: (Exception) -> Unit) {
         var cleared = editor.state.value.clearedHistory
         editor.state
             .map { Triple(it.file to it.annotations, it.isModified, it.ready) to it }
@@ -80,7 +94,7 @@ class Drafts(private val storage: DraftStorage) {
                 }
                 if (state.isModified) delay(PAUSE)
                 try {
-                    save(location, origin, onDisk, editor, state)
+                    save(location, origin, editor, state)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (failure: Exception) {
@@ -90,10 +104,10 @@ class Drafts(private val storage: DraftStorage) {
     }
 
     /** Writes the draft now, for when the app is about to stop. */
-    suspend fun save(location: String, onDisk: DocumentFile, editor: DocumentEditor) =
-        save(location, fingerprint(onDisk.bytes), onDisk, editor, editor.state.value)
+    suspend fun save(location: String, origin: DraftOrigin, editor: DocumentEditor) =
+        save(location, origin, editor, editor.state.value)
 
-    private suspend fun save(location: String, origin: String, onDisk: DocumentFile, editor: DocumentEditor, state: EditorState) {
+    private suspend fun save(location: String, origin: DraftOrigin, editor: DocumentEditor, state: EditorState) {
         if (!state.ready) return
         if (!state.isModified) return discard(location)
         // A protected document must not leave its comments readable in a plain draft.
@@ -102,11 +116,11 @@ class Drafts(private val storage: DraftStorage) {
         lock.withLock {
             val previous = record(location)?.fileName
             val name = when {
-                file.bytes === onDisk.bytes -> null
+                file === origin.unchanged -> null
                 storedFiles[location]?.first === file -> storedFiles.getValue(location).second
                 else -> nextName(location, previous).also { storage.write(it, file.bytes) }
             }
-            val record = DraftRecord(location, origin, name, changes)
+            val record = DraftRecord(location, origin.fingerprint, name, changes)
             // The record is written last: until then the old one and its file stay valid.
             storage.write(recordName(location), json.encodeToString(record).encodeToByteArray())
             if (name == null) storedFiles.remove(location) else storedFiles[location] = file to name
@@ -114,10 +128,11 @@ class Drafts(private val storage: DraftStorage) {
         }
     }
 
-    private suspend fun record(location: String): DraftRecord? {
-        val bytes = storage.read(recordName(location)) ?: return null
-        val record = runCatching { json.decodeFromString<DraftRecord>(bytes.decodeToString()) }.getOrNull()
-        return record?.takeIf { it.location == location }
+    private suspend fun record(location: String): DraftRecord? = parse(recordName(location))?.takeIf { it.location == location }
+
+    private suspend fun parse(name: String): DraftRecord? {
+        val bytes = storage.read(name) ?: return null
+        return runCatching { json.decodeFromString<DraftRecord>(bytes.decodeToString()) }.getOrNull()
     }
 
     private suspend fun remove(location: String) {

@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Everything belonging to one open tab. It outlives the screen, so switching tabs keeps its place. */
@@ -43,7 +44,11 @@ class ReaderSession(
         val (tiles, pages) = wanted(viewport)
         store.dispatch(ReaderAction.NeedContent(pages))
         images.show(tiles, pages)
-        withTimeoutOrNull(WARM_UP) { images.awaitTiles() }
+        withTimeoutOrNull(WARM_UP) {
+            images.awaitTiles()
+            // Tools laid over a page go away while its content is missing, and a text field would lose the focus.
+            store.state.first { it.content.keys.containsAll(pages) }
+        }
     }
 
     /** The page at or nearest to [position], in canvas pixels; null until its content has loaded. */
@@ -60,6 +65,17 @@ class ReaderSession(
                 Offset(placement.rect.left, placement.rect.top) - viewport.offset,
             )
         }
+
+    private var hidden = emptyMap<Int, Set<Int>>()
+
+    /** Leaves these stored annotations out of the pages, given by page and position, and shows all others. */
+    suspend fun hideAnnotations(positions: Map<Int, Set<Int>>) {
+        val changed = (hidden.keys + positions.keys).filterTo(HashSet()) { hidden[it].orEmpty() != positions[it].orEmpty() }
+        if (changed.isEmpty()) return
+        hidden = positions
+        for (page in changed) document.hideAnnotations(page, positions[page].orEmpty())
+        images.refresh(changed)
+    }
 
     /** Stops all work on the document before freeing it. */
     suspend fun close() {

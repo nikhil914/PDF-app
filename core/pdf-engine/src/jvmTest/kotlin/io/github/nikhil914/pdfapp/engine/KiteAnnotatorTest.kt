@@ -2,6 +2,7 @@ package io.github.nikhil914.pdfapp.engine
 
 import io.github.nikhil914.pdfapp.domain.*
 import io.github.nikhil914.pdfapp.engine.kite.KiteAnnotator
+import io.github.nikhil914.pdfapp.engine.kite.KiteEngine
 import io.github.nikhil914.pdfapp.engine.pdfium.PdfiumEngine
 import kotlinx.coroutines.runBlocking
 import kotlin.math.abs
@@ -169,5 +170,24 @@ class KiteAnnotatorTest {
         val image = picture(drawing.write(sample, AnnotationChanges(added = listOf(text))))
         assertEquals(listOf("नमस्ते"), asked)
         assertTrue(image.near(2 * 40f, 2 * (600 - 420f), 0x000000))
+    }
+
+    @Test
+    fun hiddenAnnotationsAreLeftOutUntilShownAgain() = runBlocking {
+        val file = annotator.write(sample, AnnotationChanges(added = everyShape))
+        val positions = annotator.read(file).positions.values.flatten().toSet()
+        for (engine in listOf(engine, KiteEngine())) {
+            val document = engine.open(file.bytes)
+            suspend fun draw() = document.render(0, 400, 600).rgba
+            val all = draw()
+            document.hideAnnotations(0, positions)
+            val none = draw()
+            val clean = engine.open(sample.bytes)
+            assertContentEquals(clean.render(0, 400, 600).rgba, none)
+            document.hideAnnotations(0, emptySet())
+            assertContentEquals(all, draw())
+            clean.close()
+            document.close()
+        }
     }
 }

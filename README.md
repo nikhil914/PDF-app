@@ -1,6 +1,6 @@
 # PDF App
 
-An offline PDF reader for desktop and Android, built with Kotlin Multiplatform and Compose Multiplatform. Editing is planned; this version only reads.
+An offline PDF reader and editor for desktop and Android, built with Kotlin Multiplatform and Compose Multiplatform.
 
 ## What works
 
@@ -11,6 +11,21 @@ An offline PDF reader for desktop and Android, built with Kotlin Multiplatform a
 - Table of contents, page thumbnails and bookmarks
 - Search with match case, whole word and regular expressions
 - Text selection and copy, links inside the document and to the web
+- Forms: text, dates, ticks, choices and lists, checked while typing, with reset and flatten
+- Signatures drawn, typed or taken from a photo, kept on the device; digital signing with a certificate file (.p12, .pfx) and checks of existing digital signatures
+- Redaction that takes text, drawings and picture pixels out of the file, and lists where the same words are left
+- Passwords (AES-256), permissions, document properties and removal of hidden data
+- Highlight, underline, squiggly underline and strike through, each in any colour and opacity, following the lines of text
+- Pen with stylus pressure, highlighter, and an eraser for parts or whole strokes; once a stylus is used, hands only scroll
+- Lines, arrows, rectangles, ellipses, clouds, text boxes and callouts, which can be moved, resized and restyled
+- Notes with author, time and replies, and stamps of your own words with your name and the date
+- Comments panel with filter; comments import from XFDF and JSON, and export to those and Markdown
+- Undo and redo for every change, and saving that appends to the file and leaves what was there untouched
+- Unsaved changes are kept on the device and offered again after a crash
+- Page organizer: drag to reorder, rotate, duplicate, crop, delete, insert blank, lined or grid pages, all with undo
+- Merge PDFs and pictures, split by count, range or chapter, extract pages
+- Add text, pictures, watermarks, headers, footers, page numbers and Bates numbers, with a preview
+- Make files smaller
 - Recent files with the last page, stored only on the device
 - Printing on desktop and Android, and sharing on Android
 
@@ -25,7 +40,28 @@ An offline PDF reader for desktop and Android, built with Kotlin Multiplatform a
 
 ## Not there yet
 
-Annotations, page editing, forms and signatures. Files are read into memory in full, so 2 GB is the limit on desktop and less on phones.
+Editing on the web and iOS. Files are read into memory in full, so 2 GB is the limit on desktop and less on phones.
+
+Limits of the annotation tools:
+
+- Kinds of annotation the app cannot draw, such as polygons from other programs, are shown but can only be commented on or deleted.
+- Stamps hold words, not pictures.
+- Android does not tell apps the user's name, so it has to be entered once in the comments panel.
+
+Limits of the page tools:
+
+- Text that is already on a page cannot be rewritten.
+- Cropping hides the edges of a page and does not remove what they hold.
+- Added text can be Latin, Greek or Cyrillic.
+- Changing the pages of a signed file ends the validity of its signatures.
+
+Limits of forms and security:
+
+- Scripts and calculations in forms are not run.
+- Documents with a password cannot be signed with a certificate.
+- Whether a certificate was revoked is not looked up, because the app works offline.
+
+Files with the old RC4 protection open but cannot be changed.
 
 ## Build
 
@@ -50,10 +86,12 @@ For iOS, open `iosApp/xcode/PDFApp.xcodeproj` in Xcode 16 or newer.
 | `core/desktop` | Printing and the single window on desktop |
 | `core/data` | Recent files and settings |
 | `core/designsystem` | Theme |
-| `feature/library`, `feature/reader` | Screens |
+| `feature/library`, `feature/reader`, `feature/annotator`, `feature/organizer`, `feature/security` | Screens |
 | `feature/viewer` | The read-only app shared by the web and iOS |
 | `composeApp` | Tabs and the desktop app |
 | `androidApp` | The Android app |
 | `webApp`, `iosApp` | The web page and the iOS app |
 
 PDF drawing uses [PDFium](https://pdfium.googlesource.com/pdfium/) through [Nucleus](https://github.com/NucleusFramework/Nucleus). Damaged files are rebuilt with [KitePDF](https://github.com/yuroyami/KitePDF).
+
+Typed signatures use [Dancing Script](https://github.com/googlefonts/DancingScript) under the SIL Open Font License; see `feature/security/dancing-script-license.txt`.

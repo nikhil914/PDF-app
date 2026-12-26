@@ -91,6 +91,18 @@ class DocumentEditor(
         return true
     }
 
+    /** Brings the annotations of [draft] back as one undoable step. False when nothing of them could be placed. */
+    fun restore(draft: RestoredDraft, pageCount: Int): Boolean {
+        val before = state.value.annotations
+        // Changes to annotations of another version of the file could land on the wrong ones.
+        val changes = if (draft.bytes == null && draft.originChanged) AnnotationChanges(added = draft.changes.added) else draft.changes
+        val after = changes.applyTo(before)
+        val ids = (before.items + after.items).map { it.id }.distinct()
+        val differing = ids.map { AnnotationChange(before[it], after[it]) }
+            .filter { it.before != it.after && (it.after == null || it.after.page in 0 until pageCount) }
+        return differing.isNotEmpty() && execute(EditAnnotations("Restore unsaved changes", differing))
+    }
+
     fun undo() {
         if (!state.value.canEdit || !history.canUndo) return
         move(history.undo(), history.lastDone, forward = false)

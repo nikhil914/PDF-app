@@ -8,6 +8,7 @@ import android.provider.OpenableColumns
 import io.github.nikhil914.pdfapp.app.FileAccessException
 import io.github.nikhil914.pdfapp.app.Files
 import io.github.nikhil914.pdfapp.app.PdfFile
+import io.github.nikhil914.pdfapp.security.ui.FileKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -66,6 +67,22 @@ class ContentFiles(private val resolver: ContentResolver, private val dialogs: S
     }
 
     override suspend fun pickDocuments(): List<String> = dialogs.openDocuments().onEach(::keepAccess).map(Uri::toString)
+
+    override suspend fun pick(kind: FileKind): ByteArray? {
+        // File managers rarely know the type of a certificate.
+        val uri = dialogs.openFile(if (kind == FileKind.Picture) "image/*" else "*/*") ?: return null
+        return try {
+            read(uri.toString()).bytes
+        } catch (_: FileAccessException) {
+            // Reported by whoever asked, as a file of the wrong kind.
+            ByteArray(0)
+        }
+    }
+
+    /** Providers rarely know the type of these files, so any may be chosen. */
+    override suspend fun pickOther(endings: List<String>): String? = dialogs.openOther()?.toString()
+
+    override suspend fun pickPictures(): List<String> = dialogs.openPictures().map(Uri::toString)
 
     override suspend fun pickSave(name: String): String? = dialogs.createDocument(name)?.also(::keepAccess)?.toString()
 

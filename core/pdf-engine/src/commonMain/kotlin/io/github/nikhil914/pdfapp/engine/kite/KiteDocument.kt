@@ -33,6 +33,9 @@ internal class KiteDocument(private val document: PdfDocument) : PdfDocumentHand
     private val lock = Mutex()
     private var closed = false
 
+    /** Positions of hidden annotations by page. */
+    private val hidden = HashMap<Int, Set<Int>>()
+
     private val geometries = document.pages.map { page ->
         PageGeometry(page.displayBox.toRect(), PageRotation.ofQuarterTurns(page.rotationNormalized / 90))
     }
@@ -66,7 +69,8 @@ internal class KiteDocument(private val document: PdfDocument) : PdfDocumentHand
             val toPixels = KiteMatrix.translation(-region.left.toDouble(), -region.top.toDouble())
                 .concat(KiteMatrix.scaling(pageWidth / size.width.toDouble(), pageHeight / size.height.toDouble()))
                 .concat(source.pageToDeviceBase())
-            source.renderTo(canvas, toPixels)
+            val left = hidden[page].orEmpty().mapNotNull { source.annotations.getOrNull(it)?.raw }
+            source.renderTo(canvas, toPixels) { annotation -> left.none { it === annotation.raw } }
             val pixels = canvas.toRaster().pixels
             val rgba = ByteArray(pixels.size * 4)
             for (index in pixels.indices) {
@@ -119,6 +123,8 @@ internal class KiteDocument(private val document: PdfDocument) : PdfDocumentHand
         }
         convert(document.bookmarks)
     }
+
+    override suspend fun hideAnnotations(page: Int, positions: Set<Int>) = locked { hidden[page] = positions }
 
     override suspend fun close() {
         withContext(NonCancellable) {

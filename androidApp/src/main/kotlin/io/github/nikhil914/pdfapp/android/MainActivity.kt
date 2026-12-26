@@ -33,12 +33,27 @@ class MainActivity : ComponentActivity(), SystemDialogs.Host {
     private val documents = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (!app.dialogs.deliver(uris)) uris.forEach(::open)
     }
-    private val newDocument = registerForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+    private val otherDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        app.dialogs.deliver(listOfNotNull(uri))
+    }
+    private val pictures = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        app.dialogs.deliver(uris)
+    }
+    private val newDocument = registerForActivityResult(ActivityResultContracts.CreateDocument("application/pdf"), ::created)
+
+    // With a more exact type some providers would add an ending of their own to the name.
+    private val newOther = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream"), ::created)
+
+    private fun created(uri: Uri?) {
         if (!app.dialogs.deliver(listOfNotNull(uri)) && uri != null) {
             store.fail("The app was restarted before the file could be saved, so the new file is empty.")
         }
     }
     private val folder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        app.dialogs.deliver(listOfNotNull(uri))
+    }
+
+    private val file = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         app.dialogs.deliver(listOfNotNull(uri))
     }
 
@@ -71,6 +86,11 @@ class MainActivity : ComponentActivity(), SystemDialogs.Host {
         }
     }
 
+    override fun onStop() {
+        super.onStop()
+        store.keepDrafts()
+    }
+
     override fun onDestroy() {
         if (app.dialogs.host === this) app.dialogs.host = null
         super.onDestroy()
@@ -78,9 +98,16 @@ class MainActivity : ComponentActivity(), SystemDialogs.Host {
 
     override fun openDocuments() = documents.launch(arrayOf("application/pdf"))
 
-    override fun createDocument(name: String) = newDocument.launch(name)
+    override fun openOther() = otherDocument.launch(arrayOf("*/*"))
+
+    override fun openPictures() = pictures.launch(arrayOf("image/jpeg", "image/png"))
+
+    override fun createDocument(name: String) =
+        (if (name.endsWith(".pdf", ignoreCase = true)) newDocument else newOther).launch(name)
 
     override fun openFolder() = folder.launch(null)
+
+    override fun openFile(type: String) = file.launch(arrayOf(type))
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

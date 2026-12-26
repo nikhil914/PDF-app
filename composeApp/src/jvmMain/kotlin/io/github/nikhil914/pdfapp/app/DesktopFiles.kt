@@ -1,5 +1,6 @@
 package io.github.nikhil914.pdfapp.app
 
+import io.github.nikhil914.pdfapp.security.ui.FileKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.awt.Desktop
@@ -76,26 +77,60 @@ class DesktopFiles : Files {
 
     override suspend fun name(location: String): String = File(location).name
 
-    override suspend fun pickDocuments(): List<String> {
-        val dialog = FileDialog(owner, "Open PDF", FileDialog.LOAD)
+    override suspend fun pickDocuments(): List<String> = pick("Open PDF", listOf("pdf"))
+
+    override suspend fun pickPictures(): List<String> = pick("Choose pictures", listOf("jpg", "jpeg", "png"))
+
+    private fun pick(title: String, endings: List<String>): List<String> {
+        val dialog = FileDialog(owner, title, FileDialog.LOAD)
         dialog.isMultipleMode = true
         // Windows ignores the filter and reads the pattern instead.
-        dialog.setFilenameFilter { _, name -> name.endsWith(".pdf", ignoreCase = true) }
-        if (isWindows) dialog.file = "*.pdf"
+        dialog.setFilenameFilter { _, name -> name.substringAfterLast('.').lowercase() in endings }
+        if (isWindows) dialog.file = endings.joinToString(";") { "*.$it" }
         dialog.isVisible = true
         return dialog.files.map { it.absolutePath }
     }
 
+    override suspend fun pick(kind: FileKind): ByteArray? {
+        val (title, endings) = when (kind) {
+            FileKind.Picture -> "Choose a picture" to listOf("png", "jpg", "jpeg", "webp", "bmp")
+            FileKind.Certificate -> "Choose a certificate" to listOf("p12", "pfx")
+        }
+        val dialog = FileDialog(owner, title, FileDialog.LOAD)
+        dialog.setFilenameFilter { _, name -> name.substringAfterLast('.').lowercase() in endings }
+        if (isWindows) dialog.file = endings.joinToString(";") { "*.$it" }
+        dialog.isVisible = true
+        val file = dialog.files.firstOrNull() ?: return null
+        return withContext(Dispatchers.IO) {
+            try {
+                file.readBytes()
+            } catch (_: IOException) {
+                // Reported by whoever asked, as a file of the wrong kind.
+                ByteArray(0)
+            }
+        }
+    }
+
+    override suspend fun pickOther(endings: List<String>): String? {
+        val dialog = FileDialog(owner, "Open", FileDialog.LOAD)
+        dialog.setFilenameFilter { _, name -> File(name).extension.lowercase() in endings }
+        if (isWindows) dialog.file = endings.joinToString(";") { "*.$it" }
+        dialog.isVisible = true
+        return dialog.files.firstOrNull()?.absolutePath
+    }
+
     override suspend fun pickSave(name: String): String? {
-        val dialog = FileDialog(owner, "Save PDF", FileDialog.SAVE)
+        val ending = File(name).extension
+        val title = "Save ${ending.uppercase()}"
+        val dialog = FileDialog(owner, title, FileDialog.SAVE)
         dialog.file = name
         dialog.isVisible = true
         val chosen = dialog.files.firstOrNull() ?: return null
-        if (chosen.extension.equals("pdf", ignoreCase = true)) return chosen.absolutePath
-        val file = File(chosen.path + ".pdf")
+        if (chosen.extension.equals(ending, ignoreCase = true)) return chosen.absolutePath
+        val file = File(chosen.path + ".$ending")
         // The dialog asked about replacing the name without the ending, not this one.
         if (file.exists()) {
-            val choice = JOptionPane.showConfirmDialog(owner, "${file.name} already exists. Replace it?", "Save PDF", JOptionPane.YES_NO_OPTION)
+            val choice = JOptionPane.showConfirmDialog(owner, "${file.name} already exists. Replace it?", title, JOptionPane.YES_NO_OPTION)
             if (choice != JOptionPane.YES_OPTION) return null
         }
         return file.absolutePath

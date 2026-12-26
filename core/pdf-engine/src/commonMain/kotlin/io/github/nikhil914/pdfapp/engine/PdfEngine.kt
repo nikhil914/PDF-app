@@ -51,6 +51,12 @@ interface PdfDocumentHandle {
 
     suspend fun outline(): List<OutlineNode>
 
+    /**
+     * Leaves the annotations at [positions] in the page's list out of [render], and shows all
+     * others. The document itself does not change.
+     */
+    suspend fun hideAnnotations(page: Int, positions: Set<Int>)
+
     /** Frees the document once queued work has finished. Safe to call twice. */
     suspend fun close()
 }

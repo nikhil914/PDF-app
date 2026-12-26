@@ -8,9 +8,15 @@ class SystemDialogs {
     interface Host {
         fun openDocuments()
 
+        fun openOther()
+
+        fun openPictures()
+
         fun createDocument(name: String)
 
         fun openFolder()
+
+        fun openFile(type: String)
     }
 
     var host: Host? = null
@@ -18,9 +24,15 @@ class SystemDialogs {
 
     suspend fun openDocuments(): List<Uri> = ask { openDocuments() }
 
+    suspend fun openOther(): Uri? = ask { openOther() }.firstOrNull()
+
+    suspend fun openPictures(): List<Uri> = ask { openPictures() }
+
     suspend fun createDocument(name: String): Uri? = ask { createDocument(name) }.firstOrNull()
 
     suspend fun openFolder(): Uri? = ask { openFolder() }.firstOrNull()
+
+    suspend fun openFile(type: String): Uri? = ask { openFile(type) }.firstOrNull()
 
     /** False when nobody is waiting, because the app was restarted while the dialog was open. */
     fun deliver(uris: List<Uri>): Boolean = waiting?.complete(uris) ?: false

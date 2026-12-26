@@ -36,6 +36,11 @@ class PageImages(
     private val tileJobs = HashMap<TileKey, Job>()
     private val previewJobs = HashMap<Int, Job>()
     private val failedPages = HashSet<Int>()
+
+    /** Bitmaps that no longer match their page. They stay on screen until the new ones arrive. */
+    private val staleTiles = HashSet<TileKey>()
+    private val stalePreviews = HashSet<Int>()
+    private var viewportTiles = emptyList<TileKey>()
     private var viewportPages = emptyList<Int>()
     private var thumbnailPages = emptyList<Int>()
 
@@ -54,16 +59,18 @@ class PageImages(
     /** Loads what is missing and drops queued work that is no longer wanted. */
     fun show(wantedTiles: List<TileKey>, wantedPages: List<Int>) {
         keepOnly(tileJobs, wantedTiles.toSet())
+        viewportTiles = wantedTiles
         viewportPages = wantedPages
         loadPreviews()
         for (key in wantedTiles) {
-            if (key in tiles || key in tileJobs || key.page in failedPages) continue
+            if ((key in tiles && key !in staleTiles) || key in tileJobs || key.page in failedPages) continue
             tileJobs[key] = scope.launch {
                 val region = PixelRegion(key.left, key.top, key.width, key.height)
                 val image = draw(key.page, key.pageWidth, key.pageHeight, region, RenderPriority.Visible)
                 tileJobs.remove(key)
                 if (image != null) {
                     tiles[key] = image
+                    staleTiles -= key
                     revision++
                 }
             }
@@ -77,6 +84,17 @@ class PageImages(
     fun hide() {
         show(emptyList(), emptyList())
         tiles.clear()
+        staleTiles.clear()
+    }
+
+    /** Draws [pages] again after what they show has changed. */
+    fun refresh(pages: Set<Int>) {
+        staleTiles += tiles.keysWhere { it.page in pages }
+        stalePreviews += previews.keysWhere { it in pages }
+        // Work under way may have started before the change.
+        tileJobs.keys.filter { it.page in pages }.forEach { tileJobs.remove(it)?.cancel() }
+        previewJobs.keys.filter { it in pages }.forEach { previewJobs.remove(it)?.cancel() }
+        show(viewportTiles, viewportPages)
     }
 
     fun showThumbnails(pages: List<Int>) {
@@ -91,13 +109,14 @@ class PageImages(
     }
 
     private fun loadPreview(page: Int) {
-        if (page !in document.pageSizes.indices || page in previews || page in previewJobs || page in failedPages) return
+        if (page !in document.pageSizes.indices || (page in previews && page !in stalePreviews) || page in previewJobs || page in failedPages) return
         previewJobs[page] = scope.launch {
             val (width, height) = previewSize(document.pageSizes[page])
             val image = draw(page, width, height, PixelRegion(0, 0, width, height), RenderPriority.Preview)
             previewJobs.remove(page)
             if (image != null) {
                 previews[page] = image
+                stalePreviews -= page
                 revision++
             }
         }

@@ -7,19 +7,45 @@ import androidx.compose.ui.input.pointer.PointerButton
 import androidx.compose.ui.input.pointer.PointerButtons
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
+import io.github.nikhil914.pdfapp.annotator.Annotator
+import io.github.nikhil914.pdfapp.annotator.CommentFormat
 import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.data.TextStorage
+import io.github.nikhil914.pdfapp.domain.AnnotationShape
+import io.github.nikhil914.pdfapp.domain.BoxKind
+import io.github.nikhil914.pdfapp.domain.InkPoint
 import io.github.nikhil914.pdfapp.domain.LayoutMode
 import io.github.nikhil914.pdfapp.domain.PageMap
+import io.github.nikhil914.pdfapp.domain.PagePattern
+import io.github.nikhil914.pdfapp.domain.ProtectionSettings
 import io.github.nikhil914.pdfapp.domain.ReadingMode
+import io.github.nikhil914.pdfapp.domain.RedactionArea
 import io.github.nikhil914.pdfapp.domain.SearchQuery
+import io.github.nikhil914.pdfapp.domain.SignatureArt
+import io.github.nikhil914.pdfapp.domain.SignatureVerdict
+import io.github.nikhil914.pdfapp.domain.bounds
+import io.github.nikhil914.pdfapp.editing.DraftStorage
+import io.github.nikhil914.pdfapp.editing.Drafts
+import io.github.nikhil914.pdfapp.editing.tools.StampChoice
+import io.github.nikhil914.pdfapp.editing.tools.Tool
 import io.github.nikhil914.pdfapp.engine.DocumentFile
 import io.github.nikhil914.pdfapp.engine.kite.KiteAnnotator
+import io.github.nikhil914.pdfapp.engine.kite.KitePageEditor
+import io.github.nikhil914.pdfapp.engine.kite.KiteSecurity
+import io.github.nikhil914.pdfapp.engine.kite.Pkcs12Reader
 import io.github.nikhil914.pdfapp.engine.pdfium.PdfiumEngine
+import io.github.nikhil914.pdfapp.reader.FitMode
 import io.github.nikhil914.pdfapp.reader.ReaderAction
 import io.github.nikhil914.pdfapp.reader.SidebarTab
+import io.github.nikhil914.pdfapp.security.SecurityDialog
+import io.github.nikhil914.pdfapp.security.SecurityTools
+import io.github.nikhil914.pdfapp.security.SignatureBook
+import io.github.nikhil914.pdfapp.security.SigningDetails
+import io.github.nikhil914.pdfapp.security.ui.FileKind
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -30,6 +56,7 @@ import org.jetbrains.skia.Image
 import java.io.File
 import kotlin.coroutines.coroutineContext
 import kotlin.math.abs
+import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -42,6 +69,20 @@ private class MemoryStorage(var text: String? = null) : TextStorage {
 
     override suspend fun write(text: String) {
         this.text = text
+    }
+}
+
+private class MemoryDrafts(val files: MutableMap<String, ByteArray> = HashMap()) : DraftStorage {
+    override suspend fun names() = files.keys.toList()
+
+    override suspend fun read(name: String) = files[name]
+
+    override suspend fun write(name: String, bytes: ByteArray) {
+        files[name] = bytes
+    }
+
+    override suspend fun delete(name: String) {
+        files.remove(name)
     }
 }
 
@@ -60,9 +101,15 @@ private class FakeFiles(private val files: MutableMap<String, ByteArray>, privat
 
     override suspend fun pickDocuments() = emptyList<String>()
 
+    override suspend fun pickOther(endings: List<String>) = files.keys.find { it.substringAfterLast('.') in endings }
+
+    override suspend fun pickPictures() = emptyList<String>()
+
     override suspend fun pickSave(name: String) = saveTargets.removeFirstOrNull()
 
     override suspend fun pickFolder() = "folder"
+
+    override suspend fun pick(kind: FileKind): ByteArray? = null
 
     override suspend fun create(folder: String, name: String, bytes: ByteArray): String {
         val location = "$folder/" + freeName(name) { "$folder/$it" in files }
@@ -74,7 +121,7 @@ private class FakeFiles(private val files: MutableMap<String, ByteArray>, privat
 /** Drives the real app and the real engine, drawing off screen. */
 @OptIn(ExperimentalComposeUiApi::class)
 class AppTest {
-    private class Harness(scope: CoroutineScope, storage: TextStorage, width: Int, height: Int, density: Float) {
+    private class Harness(scope: CoroutineScope, storage: TextStorage, val drafts: MemoryDrafts, width: Int, height: Int, density: Float) {
         val library = Library(storage)
         val files = HashMap<String, ByteArray>()
         val saveTargets = ArrayDeque<String>()
@@ -84,10 +131,16 @@ class AppTest {
             engine = PdfiumEngine(),
             library = library,
             annotator = KiteAnnotator(),
+            security = SecurityTools(KiteSecurity(), Pkcs12Reader, SignatureBook(MemoryStorage())),
+
+            editor = KitePageEditor(),
             files = FakeFiles(files, saveTargets),
+            drafts = Drafts(drafts),
+            toolbox = Toolbox(MemoryStorage(), "Ada", { NOON }, { "26 Dec 2026, 12:00" }),
             scope = scope,
             cacheBytes = CACHE,
             now = { 1L },
+            today = { "26 Dec 2026" },
         )
         val scene = ImageComposeScene(width, height, Density(density), scope.coroutineContext) {
             App(store, library, onOpenUri = opened::add, onCopy = copied::add)
@@ -151,10 +204,11 @@ class AppTest {
         width: Int = 1280,
         height: Int = 860,
         density: Float = 1f,
+        drafts: MemoryDrafts = MemoryDrafts(),
         block: suspend Harness.() -> Unit,
-    ): Unit = runBlocking {
+    ): Unit = runBlocking(Dispatchers.Main) { // As in the app: Compose hands state changes over on this thread.
         val job = Job(coroutineContext[Job])
-        val harness = Harness(CoroutineScope(coroutineContext + job), storage, width, height, density)
+        val harness = Harness(CoroutineScope(coroutineContext + job), storage, drafts, width, height, density)
         try {
             harness.block()
             harness.store.state.value.tabs.forEach { it.editor.markSaved() }
@@ -333,6 +387,41 @@ class AppTest {
     }
 
     @Test
+    fun organizesPagesThenSavesAndUndoes() = run {
+        files["Survey.pdf"] = testPdf(6)
+        open("Survey.pdf")
+        val tab = assertNotNull(store.state.value.active)
+        until("the editor") { tab.editor.state.value.canEdit }
+        session.viewport.goTo(4)
+        until("page 5") { session.store.state.value.currentPage == 4 }
+        session.store.dispatch(ReaderAction.ToggleBookmark)
+
+        store.organizers.open(tab)
+        until("the organizer") { store.organizers.of(tab)?.store?.state?.value?.busy == null && store.organizers.of(tab) != null }
+        val organizer = store.organizers.of(tab)!!.store
+        organizer.toggle(organizer.state.value.plan.pages[0].id)
+        organizer.delete()
+        assertEquals(5, organizer.state.value.plan.size)
+        store.undo(tab)
+        assertEquals(6, organizer.state.value.plan.size)
+        store.redo(tab)
+        capture("app-organizer")
+
+        // Saving writes the page changes first and leaves the organizer.
+        val shown = session
+        store.save(tab)
+        until("saving") { session !== shown && !tab.editor.state.value.isModified && !tab.state.value.saving }
+        assertNull(store.organizers.of(tab))
+        assertEquals(5, session.store.state.value.pageCount)
+        assertEquals(listOf(3), session.store.state.value.bookmarks)
+        assertEquals(5, PdfiumEngine().open(files.getValue("Survey.pdf")).also { it.close() }.pageCount)
+
+        store.undo(tab)
+        until("the page to come back") { session.store.state.value.pageCount == 6 }
+        assertTrue(tab.editor.state.value.isModified)
+    }
+
+    @Test
     fun tabsCloseAndMissingFilesAreReported() = run {
         files["One.pdf"] = testPdf(3)
         files["Two.pdf"] = testPdf(4)
@@ -446,6 +535,202 @@ class AppTest {
         until("the tab to close") { store.state.value.tabs.isEmpty() }
     }
 
+    private val Harness.tab get() = assertNotNull(store.state.value.active)
+
+    private val Harness.annotations get() = tab.editor.state.value.annotations.items
+
+    private suspend fun Harness.openToAnnotate(name: String = "Survey.pdf") {
+        open(name)
+        until("the document to be editable") { tab.editor.state.value.canEdit }
+        if (!store.toolbox.shown.value) store.toolbox.toggle()
+        session.viewport.fitTo(FitMode.Page)
+        settle()
+    }
+
+    /** Moves through points given in page points from the top left of the first page. */
+    private suspend fun Harness.drag(vararg points: Pair<Float, Float>, type: PointerType = PointerType.Mouse) {
+        fun send(kind: PointerEventType, point: Pair<Float, Float>, down: Boolean) = scene.sendPointerEvent(
+            eventType = kind,
+            position = onScreen(0, point.first, point.second),
+            type = type,
+            buttons = PointerButtons(isPrimaryPressed = down),
+            button = if (kind == PointerEventType.Move) null else PointerButton.Primary,
+        )
+        frame().close()
+        send(PointerEventType.Press, points.first(), true)
+        for (point in points.drop(1)) {
+            send(PointerEventType.Move, point, true)
+            frame().close()
+        }
+        send(PointerEventType.Release, points.last(), false)
+        frame().close()
+    }
+
+    private suspend fun Harness.annotateEverything() {
+        val tools = tab.tools
+        tools.choose(Tool.Highlight)
+        drag(74f to 148f, 200f to 148f, 560f to 148f)
+        until("the highlight") { annotations.size == 1 }
+        tools.choose(Tool.Squiggly)
+        drag(74f to 176f, 300f to 176f)
+        until("the underline") { annotations.size == 2 }
+        tools.choose(Tool.Pen)
+        val wave = (0..60).map { 90f + it * 3 to 330f + 30 * sin(it / 6f) }
+        drag(*wave.toTypedArray())
+        for ((index, tool) in listOf(Tool.Rectangle, Tool.Ellipse, Tool.Cloud, Tool.Arrow).withIndex()) {
+            tools.choose(tool)
+            val left = 80f + index * 110
+            drag(left to 400f, left + 40 to 430f, left + 90 to 460f)
+        }
+        tools.choose(Tool.Text)
+        drag(80f to 500f, 260f to 530f)
+        until("the text dialog") { tools.state.value.textRequest != null }
+        capture("annotate-text-dialog")
+        tools.submitText("Check the depth here.\nDôležité: žltý kôň, Ελλάδα")
+        // The dialog takes the pointer until it has faded out.
+        settle()
+        assertEquals(8, annotations.size)
+        tools.choose(Tool.Stamp)
+        tools.change(tools.state.value.settings.copy(stamp = StampChoice.Presets.first { it.signed }))
+        drag(420f to 560f, 420f to 560f)
+        assertEquals(9, annotations.size)
+        tools.choose(Tool.Note)
+        drag(500f to 330f, 500f to 330f)
+        until("the note dialog") { tools.state.value.textRequest != null }
+        tools.submitText("Is this still true?")
+        val note = annotations.last()
+        tools.reply(note.id, "Yes, checked today.")
+        tools.openComment(note.id)
+        capture("annotate-note")
+        tools.choose(null)
+        settle()
+        assertEquals(10, annotations.size)
+    }
+
+    @Test
+    fun annotationsAreDrawnSavedAndReadAgain() = run {
+        val original = testPdf(3)
+        files["Survey.pdf"] = original
+        openToAnnotate()
+        val plain = capture("annotate-tools")
+        annotateEverything()
+        assertEquals("Ada", annotations.first().author)
+        val yellow = { r: Int, g: Int, b: Int -> r > 220 && g > 190 && b < 130 }
+        session.store.dispatch(ReaderAction.ShowSidebar(SidebarTab.Annotations))
+        val drawn = capture("annotate-unsaved")
+        assertTrue(drawn.count(yellow) > plain.count(yellow) + 300, "the highlight is missing")
+        session.store.dispatch(ReaderAction.SetReadingMode(ReadingMode.Dark))
+        capture("annotate-dark")
+        session.store.dispatch(ReaderAction.SetReadingMode(ReadingMode.Light))
+
+        repeat(20) { if (tab.editor.state.value.canUndo) tab.editor.undo() }
+        assertEquals(0, annotations.size)
+        assertTrue(!tab.editor.state.value.isModified)
+        while (tab.editor.state.value.canRedo) tab.editor.redo()
+        assertEquals(10, annotations.size)
+
+        store.save(tab)
+        until("saving") { !tab.editor.state.value.isModified }
+        val saved = files.getValue("Survey.pdf")
+        assertContentEquals(original, saved.copyOf(original.size))
+        val before = annotations
+        store.close(tab)
+        until("the tab to close") { store.state.value.tabs.isEmpty() }
+        openToAnnotate()
+        assertEquals(before.map { it.contents to it.replies.map { reply -> reply.text } }, annotations.map { it.contents to it.replies.map { reply -> reply.text } })
+        val reopened = capture("annotate-reopened")
+        assertTrue(reopened.count(yellow) > plain.count(yellow) + 300, "the saved highlight is missing")
+
+        // Taking hold of the rectangle moves it, and the file's own copy must not show below it.
+        val box = annotations.first { (it.shape as? AnnotationShape.Box)?.kind == BoxKind.Rectangle }
+        drag(80f to 430f, 80f to 430f)
+        assertEquals(box.id, tab.tools.state.value.selected)
+        drag(80f to 430f, 80f to 500f, 80f to 630f)
+        assertEquals(box.bounds.bottom - 200, tab.editor.state.value.annotations[box.id]!!.bounds.bottom, 1f)
+        capture("annotate-moved")
+    }
+
+    @Test
+    fun aHandBesideThePenDoesNotDraw() = run {
+        files["Survey.pdf"] = testPdf(3)
+        openToAnnotate()
+        // Strokes that follow each other at once belong to one drawing.
+        fun strokes() = annotations.sumOf { (it.shape as AnnotationShape.Ink).strokes.size }
+        tab.tools.choose(Tool.Pen)
+        drag(100f to 330f, 150f to 340f, 200f to 330f, type = PointerType.Touch)
+        assertEquals(1, strokes())
+        drag(100f to 360f, 150f to 370f, 200f to 360f, type = PointerType.Stylus)
+        assertEquals(2, strokes())
+        assertTrue(tab.tools.state.value.settings.penOnly)
+        drag(100f to 390f, 150f to 400f, 200f to 390f, type = PointerType.Touch)
+        assertEquals(2, strokes())
+        drag(150f to 370f, 151f to 370f, type = PointerType.Eraser)
+        // Rubbing through the middle of a stroke leaves two.
+        assertEquals(3, strokes())
+        assertEquals("Erase", tab.editor.state.value.undoLabel)
+    }
+
+    @Test
+    fun unsavedAnnotationsSurviveACrash() {
+        val bytes = testPdf(3)
+        val drafts = MemoryDrafts()
+        val left = HashMap<String, ByteArray>()
+        run(drafts = drafts) {
+            files["Survey.pdf"] = bytes
+            openToAnnotate()
+            annotateEverything()
+            until("the draft") { drafts.files.isNotEmpty() }
+            store.keepDrafts()
+            delay(200)
+            left += drafts.files
+        }
+        assertEquals(emptySet(), drafts.files.keys, "a closed document left a draft")
+        run(drafts = MemoryDrafts(left)) {
+            files["Survey.pdf"] = bytes
+            store.recover()
+            until("the question") { store.state.value.question?.kind == Question.Kind.FoundDraft }
+            capture("draft-question")
+            store.state.value.question!!.answer(Answer.Restore)
+            until("the annotations") { store.state.value.active != null && annotations.size == 10 }
+            assertTrue(tab.editor.state.value.isModified)
+            capture("draft-restored")
+            tab.editor.undo()
+            assertEquals(0, annotations.size)
+        }
+    }
+
+    @Test
+    fun commentsTravelBetweenDocuments() = run {
+        files["Survey.pdf"] = testPdf(3)
+        files["Copy.pdf"] = testPdf(3)
+        openToAnnotate()
+        annotateEverything()
+        val annotator = Annotator(tab.editor, tab.tools, session, { "today" }, {}, {})
+        saveTargets += "notes.xfdf"
+        store.exportText("notes.xfdf", annotator.export(CommentFormat.Xfdf))
+        until("the export") { "notes.xfdf" in files }
+        assertTrue("The survey crew left the harbour" in annotator.export(CommentFormat.Markdown))
+        val before = annotations
+        openToAnnotate("Copy.pdf")
+        val target = Annotator(tab.editor, tab.tools, session, { "today" }, {}, {})
+        store.importText(listOf("xfdf"), target::import)
+        until("the answer") { store.state.value.error != null }
+        assertEquals("Comments imported.", store.state.value.error)
+        assertEquals(before.map { it.contents }, annotations.map { it.contents })
+        store.dismissError()
+    }
+
+    @Test
+    fun annotationToolsFitAPhone() = run(width = 1080, height = 2200, density = 2.6f) {
+        files["Survey.pdf"] = testPdf(3)
+        openToAnnotate()
+        tab.tools.choose(Tool.Pen)
+        drag(100f to 330f, 150f to 340f, 200f to 330f, type = PointerType.Touch)
+        capture("phone-annotate")
+        session.store.dispatch(ReaderAction.ShowSidebar(SidebarTab.Annotations))
+        capture("phone-comments")
+    }
+
     @Test
     fun exportsSeveralFilesWithoutOverwriting() = run {
         val part = testPdf(1)
@@ -453,6 +738,202 @@ class AppTest {
         assertTrue(store.export(listOf(PdfFile("Part.pdf", part), PdfFile("Other.pdf", part))))
         assertEquals(setOf("folder/Part.pdf", "folder/Part (2).pdf", "folder/Other.pdf"), files.keys.toSet())
         assertContentEquals(byteArrayOf(1), files["folder/Part.pdf"])
+    }
+
+    private suspend fun Harness.openForm(): DocumentTab {
+        files["Form.pdf"] = javaClass.getResourceAsStream("/form.pdf")!!.use { it.readBytes() }
+        open("Form.pdf")
+        val tab = store.state.value.active!!
+        session.viewport.fitTo(FitMode.Page)
+        until("the form") { tab.editor.state.value.canEdit && tab.security.state.value.form.fields.isNotEmpty() }
+        settle()
+        return tab
+    }
+
+    private fun Harness.drag(points: List<Offset>) {
+        scene.press(PointerEventType.Move, points.first(), down = false)
+        scene.press(PointerEventType.Press, points.first(), down = true)
+        for (point in points.drop(1)) {
+            scene.press(PointerEventType.Move, point, down = true)
+            frame().close()
+        }
+        scene.press(PointerEventType.Release, points.last(), down = false)
+    }
+
+    @Test
+    fun fillsAForm() = run(height = 1300) {
+        val tab = openForm()
+        fun value(name: String) = tab.security.state.value.let { state -> state.valuesOf(state.form.fields.first { it.name == name }) }
+        capture("form")
+        drag(listOf(onScreen(0, 57f, 842f - 327f)))
+        until("the box to be ticked") { value("agree").isNotEmpty() }
+        drag(listOf(onScreen(0, 87f, 842f - 197f)))
+        until("the button to be chosen") { value("size") == listOf("Large") }
+        drag(listOf(onScreen(0, 150f, 842f - 420f)))
+        val born = tab.security.state.value.form.fields.first { it.name == "born" }
+        tab.security.setField(born, listOf("31/02/2000"))
+        capture("form-problem")
+        tab.security.setField(born, listOf("28/02/2000"))
+        store.save(tab)
+        until("saving") { !tab.editor.state.value.isModified && tab.security.state.value.draft.changes.isEmpty() }
+        val stored = KiteSecurity().form(DocumentFile(files.getValue("Form.pdf"))).fields.associate { it.name to it.values }
+        assertEquals(listOf("28/02/2000"), stored["born"])
+        assertEquals(listOf("Large"), stored["size"])
+        capture("form-saved")
+    }
+
+    @Test
+    fun drawsAndPlacesASignature() = run(height = 1300) {
+        val tab = openForm()
+        tab.security.show(SecurityDialog.Signatures)
+        capture("signature-dialog")
+        val middle = Offset(scene.width() / 2, scene.height() / 2)
+        drag(listOf(middle, middle + Offset(40f, -30f), middle + Offset(60f, 20f), middle + Offset(100f, -20f)))
+        capture("signature-drawn")
+        tab.security.show(null)
+        tab.security.startPlacing(
+            SignatureArt.Ink(listOf(listOf(InkPoint(2f, 20f), InkPoint(40f, 2f), InkPoint(60f, 22f), InkPoint(118f, 8f))), 120f, 24f, 2f, 0x1A3E9C),
+        )
+        settle()
+        drag(listOf(onScreen(0, 400f, 300f)))
+        until("the spot") { tab.security.state.value.placing?.placement != null }
+        val before = tab.security.state.value.placing!!.placement!!.rect
+        drag(listOf(onScreen(0, 400f, 300f), onScreen(0, 380f, 320f), onScreen(0, 360f, 340f)))
+        val moved = tab.security.state.value.placing!!.placement!!.rect
+        assertTrue(moved.left < before.left && moved.top < before.top, "the signature did not move")
+        capture("signature-placing")
+        val shown = session
+        tab.security.finishPlacing()
+        until("the signature") { session !== shown }
+        capture("signature-placed")
+        assertEquals("Add signature", tab.editor.state.value.undoLabel)
+    }
+
+    /** A throwaway key and certificate, made with the keytool that comes with Java. */
+    private fun signer(): ByteArray {
+        val file = File.createTempFile("signer", ".p12").apply { delete() }
+        val process = ProcessBuilder(
+            File(System.getProperty("java.home"), "bin/keytool").path, "-genkeypair", "-alias", "signer", "-keyalg", "RSA",
+            "-dname", "CN=Test Signer", "-storetype", "PKCS12", "-keystore", file.path, "-storepass", "secret",
+        ).redirectErrorStream(true).start()
+        val output = process.inputStream.bufferedReader().readText()
+        check(process.waitFor() == 0) { output }
+        return file.readBytes().also { file.delete() }
+    }
+
+    @Test
+    fun signsAndShowsWhoSigned() = run {
+        val tab = openForm()
+        val identity = tab.security.openIdentity(signer(), "secret")
+        tab.security.signInvisibly(SigningDetails(identity, "Approval", ""))
+        until("the signature") { tab.security.state.value.verdict == SignatureVerdict.UnknownSigner }
+        capture("signed")
+        tab.security.show(SecurityDialog.SignatureDetails)
+        capture("signed-details")
+        tab.security.trust(identity.certificate)
+        until("trust") { tab.security.state.value.verdict == SignatureVerdict.Trusted }
+        tab.security.show(null)
+        store.save(tab)
+        until("saving") { !tab.editor.state.value.isModified }
+        assertContentEquals(tab.editor.state.value.file.bytes, files["Form.pdf"])
+        capture("signed-trusted")
+    }
+
+    @Test
+    fun redactsWhatIsMarked() = run(height = 1300) {
+        val tab = openForm()
+        session.store.dispatch(ReaderAction.Search(SearchQuery("Jane Doe")))
+        until("the search to finish") { !session.store.state.value.search.running }
+        tab.security.startRedacting()
+        settle()
+        // Over the picture.
+        drag(listOf(onScreen(0, 295f, 842f - 525f), onScreen(0, 340f, 842f - 510f), onScreen(0, 385f, 842f - 495f)))
+        until("the mark") { tab.security.state.value.areas.size == 1 }
+        tab.security.mark(session.store.state.value.search.hits.flatMap { hit -> hit.rects.map { RedactionArea(hit.page, it, line = true) } })
+        capture("redaction-marked")
+        tab.security.show(SecurityDialog.Redact)
+        capture("redaction-question")
+        val shown = session
+        tab.security.redact()
+        until("the redacted version") { session !== shown && tab.security.state.value.dialog == SecurityDialog.Leftovers }
+        capture("redaction-leftovers")
+        tab.security.show(null)
+        assertTrue("Jane" !in session.store.state.value.content.getValue(0).text.text)
+        assertTrue(!tab.editor.state.value.canUndo)
+        capture("redacted")
+    }
+
+    @Test
+    fun securityDialogs() = run {
+        val tab = openForm()
+        for (dialog in listOf(SecurityDialog.Certificate, SecurityDialog.Protection, SecurityDialog.Properties, SecurityDialog.FlattenForm)) {
+            tab.security.show(dialog)
+            capture("dialog-${dialog.name.lowercase()}")
+        }
+        tab.security.protect(ProtectionSettings("open", "owner"))
+        until("the password") { tab.editor.state.value.file.password == "owner" && tab.security.state.value.details?.encrypted == true }
+        store.save(tab)
+        until("saving") { !tab.editor.state.value.isModified }
+        store.close(tab)
+        until("the tab to close") { store.state.value.tabs.isEmpty() }
+        store.open("Form.pdf")
+        until("the password question") { store.state.value.password != null }
+        store.submitPassword("open")
+        until("the document") { store.state.value.active != null }
+    }
+
+    /** Annotations, a form, page changes and a password on one file, each through its own tool. */
+    @Test
+    fun allToolsShareOneDocument() = run(height = 1300) {
+        val tab = openForm()
+        val pages = session.store.state.value.pageCount
+        fun annotations() = tab.editor.state.value.annotations.items
+        store.toolbox.toggle()
+        settle()
+        tab.tools.choose(Tool.Rectangle)
+        drag(listOf(onScreen(0, 400f, 60f), onScreen(0, 450f, 90f), onScreen(0, 500f, 110f)))
+        until("the rectangle") { annotations().size == 1 }
+
+        // While areas are marked for redaction, the page belongs to that tool alone.
+        tab.security.startRedacting()
+        settle()
+        assertNull(tab.tools.state.value.tool)
+        drag(listOf(onScreen(0, 295f, 842f - 525f), onScreen(0, 340f, 842f - 510f), onScreen(0, 385f, 842f - 495f)))
+        until("the mark") { tab.security.state.value.areas.size == 1 }
+        assertEquals(1, annotations().size)
+        tab.security.stopRedacting()
+        settle()
+
+        // The value is still on its way when the organizer opens.
+        val born = tab.security.state.value.form.fields.first { it.name == "born" }
+        tab.security.setField(born, listOf("28/02/2000"))
+        store.organizers.open(tab)
+        until("the organizer") { store.organizers.of(tab).let { it != null && it.store.state.value.busy == null } }
+        store.organizers.of(tab)!!.store.insertBlank(PagePattern.Lined)
+        store.save(tab)
+        until("saving") { !tab.editor.state.value.isModified && !tab.state.value.saving && store.organizers.of(tab) == null }
+        until("the longer document") { session.store.state.value.pageCount == pages + 1 }
+
+        until("the security tools") { tab.security.state.value.details != null && tab.editor.state.value.canEdit }
+        tab.security.protect(ProtectionSettings("open", "owner"))
+        until("the password") { tab.editor.state.value.file.password == "owner" }
+        store.save(tab)
+        until("saving") { !tab.editor.state.value.isModified }
+        capture("all-tools")
+
+        val saved = DocumentFile(files.getValue("Form.pdf"), "open")
+        assertEquals(1, KiteAnnotator().read(saved).annotations.items.size)
+        assertEquals(listOf("28/02/2000"), KiteSecurity().form(saved).fields.first { it.name == "born" }.values)
+        assertEquals(pages + 1, PdfiumEngine().open(saved.bytes, saved.password).also { it.close() }.pageCount)
+    }
+
+    @Test
+    fun allToolsFitAPhone() = run(width = 1080, height = 2200, density = 2.6f) {
+        val tab = openForm()
+        store.toolbox.toggle()
+        capture("phone-all-tools")
+        tab.security.startRedacting()
+        capture("phone-redacting")
     }
 
     @Test
@@ -490,5 +971,6 @@ class AppTest {
 
     private companion object {
         const val CACHE = 64L shl 20
+        const val NOON = 1_798_286_400_000L
     }
 }

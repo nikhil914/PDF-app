@@ -12,6 +12,7 @@ import io.github.nikhil914.pdfapp.engine.PdfDocumentHandle
 import io.github.nikhil914.pdfapp.engine.PdfEngine
 import io.github.nikhil914.pdfapp.engine.PdfOpenException
 import io.github.nikhil914.pdfapp.engine.PdfOpenException.Reason
+import io.github.nikhil914.pdfapp.engine.kite.KiteEngine
 import io.github.yuroyami.kitepdf.KitePDF
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -23,10 +24,23 @@ class PdfiumEngine : PdfEngine {
         try {
             openWithPdfium(bytes, password, repaired = false)
         } catch (failure: PdfOpenException) {
+            if (failure.reason == Reason.PasswordRequired || failure.reason == Reason.WrongPassword) throw failure
+            passwordProblem(bytes, password)?.let { throw it }
             if (failure.reason != Reason.Damaged) throw failure
             val rebuilt = withContext(Dispatchers.Default) { rebuild(bytes) } ?: throw failure
             openWithPdfium(rebuilt, null, repaired = true)
         }
+    }
+
+    /**
+     * PDFium keeps its last error in the one Windows has for each thread, which Java can overwrite
+     * before it is read. A locked file then looks damaged, so KitePDF is asked as well.
+     */
+    internal suspend fun passwordProblem(bytes: ByteArray, password: String?): PdfOpenException? = try {
+        KiteEngine().open(bytes, password).close()
+        null
+    } catch (failure: PdfOpenException) {
+        failure.takeIf { it.reason == Reason.PasswordRequired || it.reason == Reason.WrongPassword }
     }
 
     private suspend fun openWithPdfium(bytes: ByteArray, password: String?, repaired: Boolean) = PdfiumThread.run {
