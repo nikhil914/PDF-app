@@ -40,9 +40,48 @@ async function drop(file, name) {
 
 /** The page is one canvas. Its buttons are found through what it tells screen readers. */
 async function press(name) {
-    const box = await page.getByRole('button', { name }).first().boundingBox({ timeout: 15000 });
+    const wanted = ['button', 'checkbox', 'tab', 'menuitem'].map(role => page.getByRole(role, { name, exact: true }));
+    const box = await wanted.reduce((all, next) => all.or(next)).first().boundingBox({ timeout: 15000 });
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await page.waitForTimeout(700);
+}
+
+const shot = name => page.screenshot({ path: `${out}/web-${name}.png` });
+const shown = () => page.locator('body').ariaSnapshot();
+const title = text => page.waitForFunction(text => document.title === text, `${text} - PDF App`, { timeout: 60000 });
+
+/** Runs one part of the check. A part that fails is reported, and the others still run. */
+async function part(name, check) {
+    try {
+        await check();
+        console.log(`Works: ${name}`);
+    } catch (failure) {
+        problems.push(`Fails: ${name}. ${failure.message}`);
+        await shot(`failed-${name.replaceAll(' ', '-')}`);
+        console.log(await shown());
+    }
+}
+
+function expect(isTrue, problem) {
+    if (!isTrue) throw new Error(problem);
+}
+
+/** Presses Ctrl+S and returns the file that is downloaded. */
+async function save(name) {
+    const [file] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.keyboard.press('Control+s')]);
+    expect(file.suggestedFilename() === name, `saved as ${file.suggestedFilename()}`);
+    return file.path();
+}
+
+/** What the comments panel lists. */
+async function comments() {
+    await press('Show or hide the sidebar');
+    await press('Comments');
+    await page.waitForTimeout(500);
+    const listed = await shown();
+    await shot('comments');
+    await press('Show or hide the sidebar');
+    return listed;
 }
 
 async function draw(points) {
@@ -53,46 +92,111 @@ async function draw(points) {
     await page.waitForTimeout(700);
 }
 
-/** Draws with the pen, saves, and brings back unsaved work after the page is loaded again. */
-async function edit() {
-    console.log(await page.locator('body').ariaSnapshot());
-    await press('Annotation tools');
-    await page.screenshot({ path: `${out}/web-tools.png` });
-    console.log(await page.locator('body').ariaSnapshot());
-    await press('Pen');
-    await draw([[500, 400], [560, 340], [620, 460], [700, 400]]);
-    await page.screenshot({ path: `${out}/web-drawn.png` });
-    const [file] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.keyboard.press('Control+s')]);
-    const saved = readFileSync(await file.path());
-    const original = readFileSync(`${samples}/sample.pdf`);
-    if (file.suggestedFilename() !== 'sample.pdf') problems.push(`Saved as ${file.suggestedFilename()}`);
-    if (!saved.subarray(0, original.length).equals(original)) problems.push('Saving changed what was in the file');
-    if (!saved.includes('/Ink')) problems.push('The drawing is not in the saved file');
-    await draw([[500, 550], [700, 600]]);
-    await page.waitForTimeout(3000);
-    page.once('dialog', dialog => dialog.accept());
-    await page.reload();
-    await page.waitForTimeout(9000);
-    await page.screenshot({ path: `${out}/web-restore.png` });
-    await press('Restore');
-    await page.waitForFunction(() => document.title === 'sample.pdf - PDF App', null, { timeout: 30000 });
-    await page.waitForTimeout(4000);
-    await page.screenshot({ path: `${out}/web-restored.png` });
-}
-
 const samples = 'core/pdf-engine/src/jvmTest/resources';
+const original = readFileSync(`${samples}/sample.pdf`);
+let marked;
 try {
     await page.goto('http://localhost:8099/');
     await page.waitForTimeout(8000);
-    await page.screenshot({ path: `${out}/web-start.png` });
+    await shot('start');
     await drop(`${samples}/sample.pdf`, 'sample.pdf');
-    await page.waitForFunction(() => document.title === 'sample.pdf - PDF App', null, { timeout: 60000 });
-    await page.waitForTimeout(6000);
-    await page.screenshot({ path: `${out}/web-open.png` });
-    await edit();
-    await drop(`${samples}/encrypted.pdf`, 'locked.pdf');
-    await page.waitForTimeout(4000);
-    await page.screenshot({ path: `${out}/web-password.png` });
+    await title('sample.pdf');
+    await page.waitForTimeout(5000);
+    await shot('open');
+
+    await part('marking up', async () => {
+        await press('Annotation tools');
+        await press('Pen');
+        await draw([[700, 400], [760, 340], [820, 460], [900, 400]]);
+        await press('Highlight text');
+        await draw([[312, 398], [400, 398], [510, 398]]);
+        await press('Text box');
+        await draw([[650, 520], [900, 580]]);
+        await page.keyboard.type('Paid on Friday');
+        await shot('typing');
+        await press('Add');
+        await press('Rectangle');
+        await draw([[650, 620], [900, 700]]);
+        await shot('marked');
+        await press('Undo: Add rectangle');
+        await shot('undone');
+    });
+    await part('saving', async () => {
+        marked = await save('sample.pdf');
+        const saved = readFileSync(marked);
+        expect(saved.subarray(0, original.length).equals(original), 'what was in the file has changed');
+        for (const kind of ['/Ink', '/Highlight', '/FreeText']) expect(saved.includes(kind), `${kind} is not in the file`);
+        expect(!saved.includes('/Square'), 'the undone rectangle is in the file');
+    });
+    await part('opening the saved file', async () => {
+        await drop(marked, 'marked.pdf');
+        await title('marked.pdf');
+        await page.waitForTimeout(3000);
+        await shot('reopened');
+        const listed = await comments();
+        for (const label of ['Drawing', '“The quick brown fox', 'Paid on Friday']) expect(listed.includes(label), `${label} is not listed`);
+        await press('Close marked.pdf');
+    });
+    await part('bringing back unsaved changes', async () => {
+        await press('Pen');
+        await draw([[650, 620], [900, 700]]);
+        await page.waitForTimeout(3000);
+        page.once('dialog', dialog => dialog.accept());
+        await page.reload();
+        await page.waitForTimeout(8000);
+        await shot('restore');
+        await press('Restore');
+        await title('sample.pdf');
+        await page.waitForTimeout(3000);
+        await shot('restored');
+        const saved = readFileSync(await save('sample.pdf'));
+        expect(saved.toString('latin1').split('/Ink').length > readFileSync(marked).toString('latin1').split('/Ink').length, 'the last line is missing');
+    });
+    await part('writing to the chosen file', async () => {
+        await page.evaluate(async data => {
+            const folder = await navigator.storage.getDirectory();
+            const file = await folder.getFileHandle('chosen.pdf', { create: true });
+            const stream = await file.createWritable();
+            await stream.write(Uint8Array.from(atob(data), letter => letter.charCodeAt(0)));
+            await stream.close();
+            window.showOpenFilePicker = async () => [file];
+        }, original.toString('base64'));
+        await page.keyboard.press('Control+o');
+        await title('chosen.pdf');
+        await page.waitForTimeout(3000);
+        if (!(await shown()).includes('Undo')) await press('Annotation tools');
+        await press('Pen');
+        await draw([[650, 620], [900, 700]]);
+        await page.keyboard.press('Control+s');
+        await page.waitForTimeout(3000);
+        const text = await page.evaluate(async () => {
+            const folder = await navigator.storage.getDirectory();
+            const bytes = new Uint8Array(await (await (await folder.getFileHandle('chosen.pdf')).getFile()).arrayBuffer());
+            return new TextDecoder('latin1').decode(bytes);
+        });
+        expect(text.length > original.length && text.includes('/Ink'), 'the file on disk did not change');
+    });
+    await part('changing pages', async () => {
+        await press('View options');
+        await press('Organize pages…');
+        await page.waitForTimeout(3000);
+        await press('Page 1');
+        await press('Rotate right');
+        await shot('pages');
+        await press('Done');
+        await page.waitForTimeout(3000);
+        await shot('turned');
+    });
+    await part('opening with a password', async () => {
+        await drop(`${samples}/encrypted.pdf`, 'locked.pdf');
+        await page.waitForTimeout(3000);
+        await page.keyboard.type('secret');
+        await shot('password');
+        await press('Open');
+        await title('locked.pdf');
+        await page.waitForTimeout(2000);
+        await shot('unlocked');
+    });
 } finally {
     await browser.close();
     server.close();
@@ -102,4 +206,4 @@ if (problems.length) {
     console.error(problems.join('\n'));
     process.exit(1);
 }
-console.log('Opened a PDF in Chrome.');
+console.log('Opened, changed and saved PDFs in Chrome.');
