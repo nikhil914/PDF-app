@@ -25,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -45,6 +46,9 @@ import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.data.LibraryData
 import io.github.nikhil914.pdfapp.data.RecentFile
 import io.github.nikhil914.pdfapp.designsystem.AppIcons
+import io.github.nikhil914.pdfapp.designsystem.BackStack
+import io.github.nikhil914.pdfapp.designsystem.LocalBackStack
+import io.github.nikhil914.pdfapp.designsystem.OnBack
 import io.github.nikhil914.pdfapp.designsystem.PdfAppTheme
 import io.github.nikhil914.pdfapp.library.LibraryActions
 import io.github.nikhil914.pdfapp.library.LibraryScreen
@@ -62,10 +66,14 @@ fun App(
     /** Shown on the start page in place of recent files, where files cannot be opened again. */
     welcome: String? = null,
     dark: Boolean = isSystemInDarkTheme(),
-) {
+    /** Tells the system's back button what there is to close. */
+    back: BackStack = remember { BackStack() },
+) = CompositionLocalProvider(LocalBackStack provides back) {
     val state by store.state.collectAsState()
     val saved by library.data.collectAsState()
     val organizers by store.organizers.state.collectAsState()
+    // The document stays open in its tab.
+    OnBack(state.active != null) { store.show(null) }
     PdfAppTheme(dark) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(modifier.fillMaxSize()) {
@@ -84,7 +92,7 @@ fun App(
                             session = tab.session,
                             onOpenUri = { if (isSafeLink(it)) onOpenUri(it) },
                             onCopy = onCopy,
-                            slots = editingSlots(active, tab.session, store, actions),
+                            slots = editingSlots(active, tab.session, store, actions, onCopy, onOpenUri),
                         )
                     }
                 }

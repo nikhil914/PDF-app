@@ -9,17 +9,25 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
+import io.github.nikhil914.pdfapp.ai.AiChoice
+import io.github.nikhil914.pdfapp.ai.AiConnections
+import io.github.nikhil914.pdfapp.ai.AiHttp
+import io.github.nikhil914.pdfapp.ai.AiService
+import io.github.nikhil914.pdfapp.ai.SecretStore
 import io.github.nikhil914.pdfapp.annotator.Annotator
 import io.github.nikhil914.pdfapp.annotator.CommentFormat
+import io.github.nikhil914.pdfapp.assist.AnswerPart
 import io.github.nikhil914.pdfapp.data.HomeSettings
 import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.data.TextStorage
+import io.github.nikhil914.pdfapp.designsystem.BackStack
 import io.github.nikhil914.pdfapp.domain.AnnotationShape
 import io.github.nikhil914.pdfapp.domain.BoxKind
 import io.github.nikhil914.pdfapp.domain.InkPoint
 import io.github.nikhil914.pdfapp.domain.LayoutMode
 import io.github.nikhil914.pdfapp.domain.PageMap
 import io.github.nikhil914.pdfapp.domain.PagePattern
+import io.github.nikhil914.pdfapp.domain.PdfRect
 import io.github.nikhil914.pdfapp.domain.ProtectionSettings
 import io.github.nikhil914.pdfapp.domain.ReadingMode
 import io.github.nikhil914.pdfapp.domain.RedactionArea
@@ -50,6 +58,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.jetbrains.skia.Bitmap
@@ -85,6 +94,41 @@ private class MemoryDrafts(val files: MutableMap<String, ByteArray> = HashMap())
 
     override suspend fun delete(name: String) {
         files.remove(name)
+    }
+}
+
+private class MemorySecrets : SecretStore {
+    private val kept = HashMap<String, String>()
+
+    override suspend fun read(name: String) = kept[name]
+
+    override suspend fun write(name: String, secret: String) {
+        kept[name] = secret
+    }
+
+    override suspend fun delete(name: String) {
+        kept -= name
+    }
+}
+
+/** Gives [answer] to every question. */
+private class FakeModel : AiHttp {
+    var answer = ""
+    val questions = ArrayList<String>()
+
+    override suspend fun get(url: String, headers: Map<String, String>) = "{}"
+
+    override fun post(url: String, headers: Map<String, String>, body: String) = flow {
+        questions += body
+        val text = answer.replace("\n", "\\n")
+        for (event in listOf(
+            """{"type":"content_block_delta","delta":{"type":"text_delta","text":"$text"}}""",
+            """{"type":"message_delta","delta":{"stop_reason":"end_turn"}}""",
+            """{"type":"message_stop"}""",
+        )) {
+            emit("data: $event")
+            emit("")
+        }
     }
 }
 
@@ -133,12 +177,16 @@ class AppTest {
         val opened = ArrayList<String>()
         val picker = FakeFiles(files, saveTargets)
         val pictures = MemoryDrafts()
+        val back = BackStack()
+        val model = FakeModel()
+        val ai = AiConnections(MemoryStorage(), MemorySecrets(), model, canRunHere = true)
         val store = AppStore(
             engine = PdfiumEngine(),
             library = library,
             annotator = KiteAnnotator(),
             security = SecurityTools(KiteSecurity(), Pkcs12Reader, SignatureBook(MemoryStorage())),
 
+            ai = ai,
             editor = KitePageEditor(),
             files = picker,
             drafts = Drafts(drafts),
@@ -150,7 +198,7 @@ class AppTest {
             previews = Previews(pictures),
         )
         val scene = ImageComposeScene(width, height, Density(density), scope.coroutineContext) {
-            App(store, library, onOpenUri = opened::add, onCopy = copied::add, dark = dark)
+            App(store, library, onOpenUri = opened::add, onCopy = copied::add, dark = dark, back = back)
         }
         private var time = 0L
 
@@ -201,6 +249,13 @@ class AppTest {
             store.open(name)
             until("$name to open") { store.state.value.active?.name == name }
             settle()
+        }
+
+        /** Goes back once, as the system's back button does. */
+        suspend fun goBack(closes: String, condition: () -> Boolean) {
+            repeat(3) { frame().close() }
+            assertTrue(back.goBack(), "nothing to go back from, but expected: $closes")
+            until("back to close $closes", condition)
         }
 
         fun close() = scene.close()
@@ -906,6 +961,93 @@ class AppTest {
     }
 
     @Test
+    fun backClosesOneThingAtATime() = run {
+        files["Survey.pdf"] = testPdf(3)
+        frame().close()
+        assertTrue(!back.enabled, "the start page leaves the app")
+        openToAnnotate()
+        val reader = session.store
+        tab.tools.choose(Tool.Pen)
+        reader.dispatch(ReaderAction.Search(SearchQuery("lighthouse")))
+        reader.dispatch(ReaderAction.ShowSidebar(SidebarTab.Search))
+
+        goBack("the search panel") { reader.state.value.sidebar == null }
+        assertEquals(Tool.Pen, tab.tools.state.value.tool)
+        goBack("the pen") { tab.tools.state.value.tool == null }
+        assertTrue(store.toolbox.shown.value)
+        goBack("the annotation tools") { !store.toolbox.shown.value }
+        val open = tab
+        goBack("the document") { store.state.value.active == null }
+        assertEquals(listOf(open), store.state.value.tabs)
+        until("the start page") { !back.enabled }
+    }
+
+    @Test
+    fun backKeepsUnsavedChanges() = run {
+        files["Survey.pdf"] = testPdf(3)
+        openToAnnotate()
+        tab.tools.choose(Tool.Pen)
+        drag(100f to 330f, 150f to 340f, 200f to 330f)
+        val open = tab
+        until("the stroke") { annotations.size == 1 }
+        goBack("the pen") { open.tools.state.value.tool == null }
+        goBack("the annotation tools") { !store.toolbox.shown.value }
+        goBack("the document") { store.state.value.active == null }
+        assertTrue(open.editor.state.value.isModified)
+        store.show(open)
+        settle()
+        assertEquals(1, annotations.size)
+    }
+
+    @Test
+    fun backLeavesTheOrganizerStepByStep() = run {
+        files["Survey.pdf"] = testPdf(3)
+        open("Survey.pdf")
+        until("the document to be editable") { tab.editor.state.value.canEdit }
+        store.organizers.open(tab)
+        until("the organizer") { store.organizers.of(tab).let { it != null && it.store.state.value.busy == null } }
+        val organizer = store.organizers.of(tab)!!.store
+        organizer.toggle(organizer.state.value.plan.pages[0].id)
+        goBack("the selection") { organizer.state.value.selection.isEmpty() }
+        organizer.insertBlank(PagePattern.Blank)
+        organizer.clearSelection()
+
+        // Asks before the new page is lost.
+        repeat(3) { frame().close() }
+        assertTrue(back.goBack())
+        capture("back-organizer-question")
+        assertNotNull(store.organizers.of(tab))
+        assertEquals(4, organizer.state.value.plan.size)
+        organizer.undo()
+        goBack("the organizer") { store.organizers.of(tab) == null }
+        assertNotNull(store.state.value.active)
+    }
+
+    @Test
+    fun backFromCombiningStaysInTheApp() = run {
+        frame().close()
+        store.organizers.open(null)
+        until("the organizer") { store.organizers.of(null) != null }
+        goBack("the organizer") { store.organizers.of(null) == null }
+        until("the start page") { !back.enabled }
+    }
+
+    @Test
+    fun backAsksBeforeForgettingRedactionMarks() = run {
+        files["Survey.pdf"] = testPdf(3)
+        open("Survey.pdf")
+        until("the document to be read") { tab.security.state.value.canChange }
+        tab.security.startRedacting()
+        goBack("redacting without marks") { !tab.security.state.value.redacting }
+        tab.security.mark(listOf(RedactionArea(0, PdfRect(72f, 680f, 300f, 700f))))
+        repeat(3) { frame().close() }
+        assertTrue(back.goBack())
+        capture("back-redaction-question")
+        assertEquals(1, tab.security.state.value.areas.size)
+        assertTrue(tab.security.state.value.redacting)
+    }
+
+    @Test
     fun exportsSeveralFilesWithoutOverwriting() = run {
         val part = testPdf(1)
         files["folder/Part.pdf"] = byteArrayOf(1)
@@ -1100,6 +1242,71 @@ class AppTest {
         assertEquals(listOf("28/02/2000"), KiteSecurity().form(saved).fields.first { it.name == "born" }.values)
         assertEquals(pages + 1, PdfiumEngine().open(saved.bytes, saved.password).also { it.close() }.pageCount)
     }
+
+    private suspend fun Harness.askAboutTheSurvey() {
+        files["Survey.pdf"] = testPdf(20)
+        open("Survey.pdf")
+        val assistant = assertNotNull(store.state.value.active?.assistant)
+        assistant.toggle()
+        capture("assistant-start-${constraintsName()}")
+        assistant.ask("What happened to the lighthouse?")
+        assertTrue(assistant.state.value.settingUp, "nothing is set up yet")
+        capture("assistant-setup-${constraintsName()}")
+        assistant.setUp(false)
+        ai.use(AiChoice(AiService.Claude, model = "claude-opus-5-6"), "sk-test")
+
+        model.answer = "By noon it was **no longer in sight** [p. 2].\n\n- The wind had turned [p. 3].\n- Nobody spoke about the missing chart [p. 99]."
+        assistant.ask("What happened to the lighthouse?")
+        assertNotNull(assistant.state.value.consent)
+        capture("assistant-consent-${constraintsName()}")
+        assertTrue(model.questions.isEmpty(), "text was sent without consent")
+        assistant.agree(always = false)
+        until("the answer") { !assistant.state.value.running }
+        assertNull(assistant.state.value.turns.single().problem)
+        assertTrue("lighthouse was no longer in sight" in model.questions.single(), "the text of the pages is missing")
+        capture("assistant-answer-${constraintsName()}")
+    }
+
+    private fun Harness.constraintsName() = if (scene.width() > scene.height()) "wide" else "phone"
+
+    @Test
+    fun answersQuestionsOnlyAfterConsent() = run {
+        askAboutTheSurvey()
+        val tab = assertNotNull(store.state.value.active)
+        val assistant = assertNotNull(tab.assistant)
+        fun sources() = assistant.state.value.turns.flatMap { it.answer }.filterIsInstance<AnswerPart.Source>().map { it.page }
+        assertEquals(listOf(1, 2), sources())
+
+        until("the editor") { tab.editor.state.value.canEdit }
+        // Links follow their pages, and lose those that are gone.
+        val before = tab.session
+        tab.editor.replace("Delete a page", PageMap.identity(20).delete(setOf(1))) { file ->
+            DocumentFile(testPdf(19), file.password)
+        }
+        until("the shorter document") { tab.session !== before }
+        until("the links to follow") { sources() == listOf(1) }
+
+        // What was removed for good must not live on in the conversation.
+        tab.editor.replace("Redact", clearsHistory = true) { DocumentFile(testPdf(19), it.password) }
+        until("the conversation to go") { assistant.state.value.turns.isEmpty() }
+    }
+
+    @Test
+    fun backClosesTheAssistantBeforeWhatItCovers() = run(width = 1080, height = 2200, density = 2.6f) {
+        files["Survey.pdf"] = testPdf(3)
+        openToAnnotate()
+        val assistant = assertNotNull(tab.assistant)
+        assistant.toggle()
+        session.store.dispatch(ReaderAction.ShowSidebar(SidebarTab.Search))
+        goBack("the search panel") { session.store.state.value.sidebar == null }
+        assertTrue(assistant.state.value.visible)
+        goBack("the assistant") { !assistant.state.value.visible }
+        assertTrue(store.toolbox.shown.value)
+        assertNotNull(store.state.value.active)
+    }
+
+    @Test
+    fun assistantFitsAPhone() = run(width = 1080, height = 2200, density = 2.6f) { askAboutTheSurvey() }
 
     @Test
     fun allToolsFitAPhone() = run(width = 1080, height = 2200, density = 2.6f) {

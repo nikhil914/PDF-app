@@ -2,6 +2,8 @@ package io.github.nikhil914.pdfapp.android
 
 import android.app.ActivityManager
 import android.app.Application
+import io.github.nikhil914.pdfapp.ai.AiConnections
+import io.github.nikhil914.pdfapp.ai.UrlConnectionHttp
 import io.github.nikhil914.pdfapp.app.AppStore
 import io.github.nikhil914.pdfapp.app.Previews
 import io.github.nikhil914.pdfapp.app.Toolbox
@@ -36,6 +38,12 @@ class PdfApplication : Application() {
             annotator = KiteAnnotator(PaintOutliner),
             editor = KitePageEditor(),
             security = SecurityTools(KiteSecurity(), Pkcs12Reader, SignatureBook(FileTextStorage(filesDir.resolve("signatures.json")))),
+            ai = AiConnections(
+                storage = FileTextStorage(filesDir.resolve("ai.json")),
+                secrets = KeystoreSecrets(filesDir.resolve("keys")),
+                http = UrlConnectionHttp(),
+                canRunHere = false,
+            ),
             library = library,
             files = files,
             drafts = Drafts(FileDraftStorage(filesDir.resolve("drafts"))),

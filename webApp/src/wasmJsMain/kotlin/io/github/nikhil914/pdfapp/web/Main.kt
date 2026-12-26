@@ -39,6 +39,8 @@ fun main() {
         annotator = KiteAnnotator(BuiltInOutliner()),
         editor = KitePageEditor(),
         security = SecurityTools(KiteSecurity(), identities = null, SignatureBook(BrowserText("signatures"))),
+        // A page has no safe place for a key.
+        ai = null,
         library = library,
         files = files,
         drafts = drafts,

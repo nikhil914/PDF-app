@@ -21,8 +21,10 @@ import io.github.nikhil914.pdfapp.annotator.AnnotationToolbar
 import io.github.nikhil914.pdfapp.annotator.Annotator
 import io.github.nikhil914.pdfapp.annotator.CommentsPanel
 import io.github.nikhil914.pdfapp.annotator.annotationInput
+import io.github.nikhil914.pdfapp.designsystem.OnBack
 import io.github.nikhil914.pdfapp.reader.ReaderSession
 import io.github.nikhil914.pdfapp.reader.ReaderSlots
+import io.github.nikhil914.pdfapp.security.ui.SecurityBack
 import io.github.nikhil914.pdfapp.security.ui.SecurityDialogs
 import io.github.nikhil914.pdfapp.security.ui.SecurityMenu
 import io.github.nikhil914.pdfapp.security.ui.SecurityOverlay
@@ -30,7 +32,14 @@ import io.github.nikhil914.pdfapp.security.ui.SecurityStrip
 
 /** The editing tools of [tab], placed into the reader. */
 @Composable
-internal fun editingSlots(tab: DocumentTab, session: ReaderSession, store: AppStore, actions: List<TabAction>): ReaderSlots {
+internal fun editingSlots(
+    tab: DocumentTab,
+    session: ReaderSession,
+    store: AppStore,
+    actions: List<TabAction>,
+    onCopy: (String) -> Unit,
+    onOpenUri: (String) -> Unit,
+): ReaderSlots {
     val toolbox = store.toolbox
     val annotating by toolbox.shown.collectAsState()
     val annotator = remember(tab, session) {
@@ -38,10 +47,16 @@ internal fun editingSlots(tab: DocumentTab, session: ReaderSession, store: AppSt
     }
     // Another tab may have changed them since this one was last on screen.
     LaunchedEffect(tab) { tab.tools.change(toolbox.settings.value) }
+    val assistant = tab.assistant
+    val asking = assistant?.state?.collectAsState()?.value?.visible == true
     val security by tab.security.state.collectAsState()
     // Marking areas and placing a signature need the pointer for themselves.
     val securing = security.redacting || security.placing != null
     LaunchedEffect(tab, securing) { if (securing) tab.tools.choose(null) }
+    val tools by tab.tools.state.collectAsState()
+    OnBack(annotating && !securing, toolbox::toggle)
+    OnBack(tools.tool != null || tools.selected != null) { tab.tools.choose(null) }
+    SecurityBack(tab.security)
     return ReaderSlots(
         actions = {
             IconToggleButton(
@@ -54,6 +69,7 @@ internal fun editingSlots(tab: DocumentTab, session: ReaderSession, store: AppSt
             ) { Icon(Icons.Default.Edit, "Annotation tools") }
             SecurityMenu(tab.security)
         },
+        wideActions = if (assistant != null) ({ TextButton(assistant::toggle) { Text("Ask AI") } }) else null,
         menu = { close -> FileMenu(tab, store, actions, close) },
         toolRow = {
             if (annotating && !securing) AnnotationToolbar(annotator)
@@ -71,6 +87,11 @@ internal fun editingSlots(tab: DocumentTab, session: ReaderSession, store: AppSt
                 },
                 onImport = { store.importText(COMMENT_FILES, annotator::import) },
             )
+        },
+        sidePanel = if (assistant != null && asking) {
+            { modifier, coversPages -> TabAssistantPanel(assistant, tab, session, coversPages, onCopy, onOpenUri, modifier) }
+        } else {
+            null
         },
     )
 }
@@ -110,6 +131,7 @@ private fun FileMenu(tab: DocumentTab, store: AppStore, actions: List<TabAction>
             onClose()
         },
     )
+    if (tab.assistant != null) entry("Ask AI…", true) { it.assistant?.toggle() }
     entry("Organize pages…", editor.canEdit) { store.organizers.open(it) }
     entry("Save", editor.isModified, store::save)
     entry("Save as…", true, store::saveAs)

@@ -1,5 +1,6 @@
 package io.github.nikhil914.pdfapp.app
 
+import io.github.nikhil914.pdfapp.ai.AiConnections
 import io.github.nikhil914.pdfapp.app.resources.Res
 import io.github.nikhil914.pdfapp.data.HomeSettings
 import io.github.nikhil914.pdfapp.data.Library
@@ -90,6 +91,8 @@ class AppStore(
     private val annotator: PdfAnnotator,
     editor: PdfPageEditor,
     private val security: SecurityTools,
+    /** Null where the app offers no AI questions. */
+    private val ai: AiConnections?,
     private val library: Library,
     val files: Files,
     private val drafts: Drafts,
@@ -111,6 +114,7 @@ class AppStore(
     private val loaded = scope.launch {
         library.load()
         toolbox.load()
+        ai?.load()
         mutableState.update { it.copy(ready = true) }
         previews?.keepOnly(library.data.value.recent.map { it.location })
     }
@@ -513,18 +517,19 @@ class AppStore(
         )
         val changed = draft?.bytes != null
         val editor = DocumentEditor(content, annotator, historyBytes, saved = !changed)
-        val securityJob = SupervisorJob(scope.coroutineContext[Job])
+        val toolsJob = SupervisorJob(scope.coroutineContext[Job])
         val tab = DocumentTab(
             initial = TabState(location, file.name, session),
             editor = editor,
             tools = toolbox.tools(editor),
-            security = security.storeFor(editor, CoroutineScope(scope.coroutineContext + securityJob)),
+            security = security.storeFor(editor, CoroutineScope(scope.coroutineContext + toolsJob)),
+            assistant = { tab -> ai?.let { assistantFor(tab, it, CoroutineScope(scope.coroutineContext + toolsJob)) } },
             // An edited copy of an older file must not replace the newer one without a question.
             version = if (changed && draft.originChanged) OTHER_VERSION else if (location == SAMPLE) null else files.version(location),
             savedFile = content.takeUnless { changed },
             origin = location to drafts.origin(file.bytes, content),
         )
-        watchers[tab] = scope.launch { watch(tab, draft) }.apply { invokeOnCompletion { securityJob.cancel() } }
+        watchers[tab] = scope.launch { watch(tab, draft) }.apply { invokeOnCompletion { toolsJob.cancel() } }
         mutableState.update { it.copy(tabs = it.tabs + tab, active = tab, password = null) }
         begin(tab)
     }
@@ -641,6 +646,9 @@ class AppStore(
         try {
             next.continueFrom(old, page)
             tab.mutableState.update { it.copy(session = next) }
+            val cleared = tab.editor.state.value.clearedHistory
+            tab.assistant?.documentChanged(state.pageCount, forget = cleared != tab.seenClearedHistory, follow = ::follow)
+            tab.seenClearedHistory = cleared
         } finally {
             withContext(NonCancellable) { (if (tab.session === next) old else next).close() }
         }

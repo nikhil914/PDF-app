@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -259,7 +260,7 @@ private fun ChoiceBox(store: SecurityStore, state: SecurityState, field: FormFie
                 val chosen = option.value in values
                 DropdownMenuItem(
                     text = { Text(option.label) },
-                    trailingIcon = { if (chosen) Text("✓") },
+                    trailingIcon = { if (chosen) Icon(Icons.Default.Check, "Selected") },
                     onClick = {
                         if (field.multiSelect) {
                             store.setField(field, if (chosen) values - option.value else values + option.value)
