@@ -11,7 +11,7 @@ import kotlin.js.Promise
 /** One table of the browser's database. Each write replaces a value as a whole or not at all. */
 internal class Table(private val name: String) {
     suspend fun keys(): List<String> {
-        val keys: JsArray<JsString> = guarded { request(name, "readonly", "getAllKeys", null, null).await<JsAny>().unsafeCast() }
+        val keys: JsArray<JsString> = guarded { request(name, "readonly", "getAllKeys", null, null).await<JsAny?>()!!.unsafeCast() }
         return List(keys.length) { keys[it].toString() }
     }
 

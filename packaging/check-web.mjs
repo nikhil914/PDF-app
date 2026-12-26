@@ -38,6 +38,48 @@ async function drop(file, name) {
     }, { data: readFileSync(file).toString('base64'), name });
 }
 
+/** The page is one canvas. Its buttons are found through what it tells screen readers. */
+async function press(name) {
+    const box = await page.getByRole('button', { name }).first().boundingBox({ timeout: 15000 });
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForTimeout(700);
+}
+
+async function draw(points) {
+    await page.mouse.move(...points[0]);
+    await page.mouse.down();
+    for (const point of points.slice(1)) await page.mouse.move(...point, { steps: 5 });
+    await page.mouse.up();
+    await page.waitForTimeout(700);
+}
+
+/** Draws with the pen, saves, and brings back unsaved work after the page is loaded again. */
+async function edit() {
+    console.log(await page.locator('body').ariaSnapshot());
+    await press('Annotation tools');
+    await page.screenshot({ path: `${out}/web-tools.png` });
+    console.log(await page.locator('body').ariaSnapshot());
+    await press('Pen');
+    await draw([[500, 400], [560, 340], [620, 460], [700, 400]]);
+    await page.screenshot({ path: `${out}/web-drawn.png` });
+    const [file] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), page.keyboard.press('Control+s')]);
+    const saved = readFileSync(await file.path());
+    const original = readFileSync(`${samples}/sample.pdf`);
+    if (file.suggestedFilename() !== 'sample.pdf') problems.push(`Saved as ${file.suggestedFilename()}`);
+    if (!saved.subarray(0, original.length).equals(original)) problems.push('Saving changed what was in the file');
+    if (!saved.includes('/Ink')) problems.push('The drawing is not in the saved file');
+    await draw([[500, 550], [700, 600]]);
+    await page.waitForTimeout(3000);
+    page.once('dialog', dialog => dialog.accept());
+    await page.reload();
+    await page.waitForTimeout(9000);
+    await page.screenshot({ path: `${out}/web-restore.png` });
+    await press('Restore');
+    await page.waitForFunction(() => document.title === 'sample.pdf - PDF App', null, { timeout: 30000 });
+    await page.waitForTimeout(4000);
+    await page.screenshot({ path: `${out}/web-restored.png` });
+}
+
 const samples = 'core/pdf-engine/src/jvmTest/resources';
 try {
     await page.goto('http://localhost:8099/');
@@ -47,6 +89,7 @@ try {
     await page.waitForFunction(() => document.title === 'sample.pdf - PDF App', null, { timeout: 60000 });
     await page.waitForTimeout(6000);
     await page.screenshot({ path: `${out}/web-open.png` });
+    await edit();
     await drop(`${samples}/encrypted.pdf`, 'locked.pdf');
     await page.waitForTimeout(4000);
     await page.screenshot({ path: `${out}/web-password.png` });
