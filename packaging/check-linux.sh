@@ -37,5 +37,7 @@ timeout 30 "$app" "$out/Second file.pdf"
 wait_title 'Second file.pdf - PDF App'
 sleep 3
 import -window root "$out/second.png"
-grep -l 'application/pdf' /usr/share/applications/*pdf-app*.desktop
+entry=$(grep -rsl --include='*pdf-app*.desktop' 'application/pdf' /usr/share/applications /usr/local/share/applications || true)
+[ -n "$entry" ] || { echo 'No menu entry offers to open PDFs' >&2; dpkg -L pdf-app | grep desktop >&2; tail -20 "$out/install.log" >&2; exit 1; }
+echo "$entry"
 echo 'Installed and opened two files in one window.'

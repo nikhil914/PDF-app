@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draganddrop.DragAndDropEvent
 import androidx.compose.ui.draganddrop.DragAndDropTarget
@@ -18,10 +19,12 @@ import androidx.compose.ui.graphics.decodeToImageBitmap
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyShortcut
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.MenuBar
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import io.github.nikhil914.pdfapp.data.FileTextStorage
@@ -39,6 +42,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import java.awt.Desktop
 import java.awt.Frame
+import java.awt.GraphicsEnvironment
 import java.awt.Toolkit
 import java.awt.Window as AwtWindow
 import java.awt.datatransfer.DataFlavor
@@ -70,6 +74,7 @@ fun main(args: Array<String>) {
 
     application {
         val appIcon = remember { BitmapPainter(readIcon()) }
+        val windowState = rememberWindowState(size = remember { startSize() }, position = WindowPosition(Alignment.Center))
         val state by store.state.collectAsState()
         Window(
             onCloseRequest = {
@@ -77,7 +82,7 @@ fun main(args: Array<String>) {
             },
             title = state.active?.state?.collectAsState()?.let { "${it.value.name} - PDF App" } ?: "PDF App",
             icon = appIcon,
-            state = rememberWindowState(width = 1200.dp, height = 860.dp),
+            state = windowState,
         ) {
             DisposableEffect(window) {
                 files.owner = window
@@ -97,6 +102,12 @@ fun main(args: Array<String>) {
             PrintProgress(printing)
         }
     }
+}
+
+/** Smaller screens would cut off the right and bottom of a fixed size. */
+private fun startSize(): DpSize {
+    val screen = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+    return DpSize(minOf(1200, screen.width).dp, minOf(860, screen.height).dp)
 }
 
 private fun readIcon() =
