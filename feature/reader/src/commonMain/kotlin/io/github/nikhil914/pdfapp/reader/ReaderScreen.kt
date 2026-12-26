@@ -83,8 +83,8 @@ class ReaderSlots(
     val canvasModifier: Modifier = Modifier,
     /** The Comments panel, which has a tab only when this is set. */
     val annotations: (@Composable () -> Unit)? = null,
-    /** Shown beside the pages, or over them on a phone, while this is set. */
-    val sidePanel: (@Composable (Modifier) -> Unit)? = null,
+    /** Shown beside the pages while this is set, or over them on a phone, when the argument is true. */
+    val sidePanel: (@Composable (Modifier, coversPages: Boolean) -> Unit)? = null,
 )
 
 @Composable
@@ -159,9 +159,9 @@ fun ReaderScreen(
                         },
                     )
                 }
-                if (!compact) slots.sidePanel?.invoke(Modifier.width(SIDE_PANEL_WIDTH).fillMaxHeight())
+                if (!compact) slots.sidePanel?.invoke(Modifier.width(SIDE_PANEL_WIDTH).fillMaxHeight(), false)
             }
-            if (compact) slots.sidePanel?.invoke(Modifier.fillMaxSize())
+            if (compact) slots.sidePanel?.invoke(Modifier.fillMaxSize(), true)
             if (sidebar != null && compact) {
                 Box(
                     Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null) {
