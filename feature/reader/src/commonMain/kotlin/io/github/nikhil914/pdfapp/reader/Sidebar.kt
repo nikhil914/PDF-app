@@ -60,15 +60,16 @@ import kotlinx.coroutines.flow.collectLatest
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun Sidebar(session: ReaderSession, state: ReaderState, tab: SidebarTab, modifier: Modifier = Modifier) {
+internal fun Sidebar(session: ReaderSession, state: ReaderState, tab: SidebarTab, slots: ReaderSlots, modifier: Modifier = Modifier) {
+    val tabs = SidebarTab.entries.filter { it != SidebarTab.Annotations || slots.annotations != null }
     val dispatch = session.store::dispatch
     Surface(modifier, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.fillMaxSize()) {
             PrimaryTabRow(
-                selectedTabIndex = tab.ordinal,
+                selectedTabIndex = tabs.indexOf(tab).coerceAtLeast(0),
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
             ) {
-                for (entry in SidebarTab.entries) {
+                for (entry in tabs) {
                     Tab(
                         selected = entry == tab,
                         onClick = { dispatch(ReaderAction.ShowSidebar(entry)) },
@@ -83,6 +84,7 @@ internal fun Sidebar(session: ReaderSession, state: ReaderState, tab: SidebarTab
                 SidebarTab.Pages -> Thumbnails(session, state)
                 SidebarTab.Bookmarks -> Bookmarks(state, session.viewport::goTo)
                 SidebarTab.Search -> SearchPanel(state.search, dispatch)
+                SidebarTab.Annotations -> slots.annotations?.invoke()
             }
         }
     }

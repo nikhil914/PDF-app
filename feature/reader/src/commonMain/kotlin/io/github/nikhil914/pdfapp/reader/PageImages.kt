@@ -15,6 +15,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -68,6 +69,9 @@ class PageImages(
             }
         }
     }
+
+    /** Waits for the tiles asked for with [show]. */
+    suspend fun awaitTiles() = tileJobs.values.toList().joinAll()
 
     /** Frees the sharp tiles of a document that is off screen; the small previews stay. */
     fun hide() {
