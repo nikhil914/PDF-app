@@ -59,6 +59,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.nikhil914.pdfapp.designsystem.OnBack
 import io.github.nikhil914.pdfapp.domain.PagePattern
 import io.github.nikhil914.pdfapp.engine.PlacedMark
 
@@ -84,6 +85,16 @@ fun OrganizerScreen(store: OrganizerStore, title: String, onClose: () -> Unit, m
     var tool by remember { mutableStateOf<Tool?>(null) }
     var discarding by remember { mutableStateOf(false) }
     val leave = { if (state.isChanged) discarding = true else onClose() }
+
+    OnBack {
+        when {
+            // Whatever is being written finishes by itself.
+            state.busy != null -> Unit
+            tool != null -> tool = null
+            state.selection.isNotEmpty() -> store.clearSelection()
+            else -> leave()
+        }
+    }
 
     LaunchedEffect(state.finished, state.message) { if (state.finished && state.message == null) onClose() }
     LaunchedEffect(tool) { if (tool == null) focus.requestFocus() }
@@ -124,8 +135,16 @@ fun OrganizerScreen(store: OrganizerStore, title: String, onClose: () -> Unit, m
     if (discarding) {
         AlertDialog(
             onDismissRequest = { discarding = false },
-            title = { Text("Discard page changes?") },
-            text = { Text("The changes you made to the pages have not been applied to the document.") },
+            title = { Text(if (store.isNewFile) "Discard the new document?" else "Discard page changes?") },
+            text = {
+                Text(
+                    if (store.isNewFile) {
+                        "It has not been saved yet."
+                    } else {
+                        "The changes you made to the pages have not been applied to the document."
+                    },
+                )
+            },
             confirmButton = { TextButton(onClose) { Text("Discard") } },
             dismissButton = { TextButton({ discarding = false }) { Text("Keep editing") } },
         )
