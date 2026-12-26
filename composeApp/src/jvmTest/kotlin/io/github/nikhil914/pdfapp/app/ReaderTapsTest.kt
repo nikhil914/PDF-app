@@ -33,8 +33,12 @@ import io.github.nikhil914.pdfapp.ai.AiConnections
 import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.designsystem.AppIcons
 import io.github.nikhil914.pdfapp.domain.AnnotationShape
+import io.github.nikhil914.pdfapp.domain.InkPoint
+import io.github.nikhil914.pdfapp.domain.PdfColor
 import io.github.nikhil914.pdfapp.domain.ReadingMode
+import io.github.nikhil914.pdfapp.domain.SignatureArt
 import io.github.nikhil914.pdfapp.editing.Drafts
+import io.github.nikhil914.pdfapp.editing.tools.Tool
 import io.github.nikhil914.pdfapp.engine.kite.KiteAnnotator
 import io.github.nikhil914.pdfapp.engine.kite.KitePageEditor
 import io.github.nikhil914.pdfapp.engine.kite.KiteSecurity
@@ -95,6 +99,19 @@ class ReaderTapsTest {
             val root = page().fetchSemanticsNode().size
             val origin = Offset(root.width - viewport.size.width, root.height - viewport.size.height)
             return origin + Offset(rect.left + x * viewport.scale, rect.top + y * viewport.scale) - viewport.offset
+        }
+
+        fun draw(from: Offset, to: Offset) {
+            page().performTouchInput { swipe(from, to, 300) }
+            test.waitForIdle()
+        }
+
+        /** Taps beside the sheet, above it. */
+        fun closeSheet() {
+            val roots = test.onAllNodes(isRoot())
+            val open = roots.fetchSemanticsNodes().size
+            roots.onLast().performTouchInput { click(Offset(width / 2f, 60f)) }
+            until("the sheet to close") { roots.fetchSemanticsNodes().size < open }
         }
 
         fun capture(name: String) {
@@ -234,9 +251,111 @@ class ReaderTapsTest {
     }
 
     @Test
+    fun markingUpKeepsTheMainToolsInReach() = phone {
+        tap("Mark up")
+        for (name in listOf("Highlight", "Pen", "Eraser", "Text", "Note", "All tools", "Undo", "Redo", "Done")) assertTrue(shows(name), "$name is missing")
+        capture("mark-phone")
+        tap("Pen")
+        tap("Red")
+        draw(onScreen(100f, 400f), onScreen(260f, 440f))
+        until("the line") { tab.editor.state.value.annotations.items.size == 1 }
+        assertEquals(PdfColor(0xD32F2F), tab.editor.state.value.annotations.items.single().style.color)
+        capture("mark-phone-pen")
+        tap("Style")
+        capture("mark-phone-style")
+        tap("Purple")
+        closeSheet()
+        assertEquals(PdfColor(0x7B3FB5), tab.tools.state.value.settings.recentColors.first())
+        assertTrue(shows("Purple"), "the colour used last is not beside the tools")
+        tap("Undo: Draw")
+        until("the undo") { tab.editor.state.value.annotations.items.isEmpty() }
+        tap("All tools")
+        capture("mark-phone-tools")
+        tap("Arrow")
+        assertEquals(Tool.Arrow, tab.tools.state.value.tool)
+        tap("Done")
+        until("the reader's own bars") { shows("Contents") && !shows("Pen") }
+        assertEquals(null, tab.tools.state.value.tool)
+    }
+
+    @Test
+    fun aNewSignatureTakesThreeTapsAndASavedOneToo() = phone {
+        val taps = count {
+            tap("Sign")
+            capture("sign-phone-new")
+            val pad = test.onNode(hasContentDescription("Draw your signature here"))
+            pad.performTouchInput { swipe(Offset(width * 0.2f, height * 0.7f), Offset(width * 0.5f, height * 0.3f), 200) }
+            pad.performTouchInput { swipe(Offset(width * 0.5f, height * 0.3f), Offset(width * 0.8f, height * 0.6f), 200) }
+            tap("Place on the page")
+            until("the signature on the page") { tab.security.state.value.placing?.placement != null }
+            capture("sign-phone-placing")
+            tap("Place")
+        }
+        assertEquals(3, taps)
+        until("the signature") { tab.editor.state.value.isModified && shows("Save") }
+        capture("sign-phone-done")
+
+        assertEquals(3, count {
+            tap("Sign")
+            capture("sign-phone-saved")
+            tap("Place on the page")
+            until("the signature on the page") { tab.security.state.value.placing?.placement != null }
+            tap("Place")
+        })
+        until("the second signature") { tab.security.state.value.let { !it.working && it.placing == null } }
+    }
+
+    @Test
+    fun aSignatureIsDraggedAndStretched() = phone {
+        tab.security.startPlacing(SignatureArt.Ink(listOf(listOf(InkPoint(2f, 20f), InkPoint(60f, 2f), InkPoint(118f, 22f))), 120f, 24f, 2f, 0))
+        fun rect() = tab.security.state.value.placing?.placement?.rect
+        until("a place in the middle") { rect() != null }
+        val start = rect()!!
+        test.waitForIdle()
+        val corner = test.onNode(hasContentDescription("Change the size of the signature"))
+        corner.performTouchInput { swipe(center, center + Offset(200f, 0f), 200) }
+        val wider = rect()!!
+        assertTrue(wider.width > start.width * 1.2f, "the corner did not stretch it")
+        assertEquals(start.width / start.height, wider.width / wider.height, 0.01f)
+        tap("Cancel")
+        assertEquals(null, tab.security.state.value.placing)
+    }
+
+    @Test
+    fun marksAndSignsInAWindow() = device(Size(1280f, 860f), 1f) {
+        tap("Mark up")
+        tap("Highlight")
+        capture("mark-window")
+        tap("Style")
+        capture("mark-window-style")
+        tap("Pink")
+        test.onAllNodes(isRoot()).onFirst().performTouchInput { click(Offset(5f, height - 5f)) }
+        test.waitForIdle()
+        tap("All tools")
+        capture("mark-window-tools")
+        tap("Box")
+        tap("Done")
+        tap("Sign")
+        capture("sign-window")
+    }
+
+    @Test
+    fun marksAndSignsInTheDark() = phone(dark = true) {
+        tap("Mark up")
+        tap("Highlight")
+        capture("mark-phone-dark")
+        tap("Done")
+        tap("Sign")
+        capture("sign-phone-dark")
+    }
+
+    @Test
     fun everythingFitsATablet() = device(Size(1200f, 1600f), 1.5f) {
         capture("reader-tablet")
         for (name in listOf("Contents", "Find", "Mark up", "Sign", "Pages", "Display", "More")) assertTrue(shows(name), "$name is missing")
+        tap("Mark up")
+        capture("mark-tablet")
+        for (name in listOf("Highlight", "Pen", "Eraser", "Text", "Note", "All tools", "Undo", "Redo", "Done")) assertTrue(shows(name), "$name is missing")
     }
 
     @Test

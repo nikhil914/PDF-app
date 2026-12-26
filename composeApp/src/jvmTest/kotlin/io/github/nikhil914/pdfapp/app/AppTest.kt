@@ -1174,7 +1174,7 @@ class AppTest {
         val tab = openForm()
         tab.security.show(SecurityDialog.Signatures)
         capture("signature-dialog")
-        val middle = Offset(scene.width() / 2, scene.height() / 2)
+        val middle = Offset(scene.width() / 2, scene.height() * 0.42f)
         drag(listOf(middle, middle + Offset(40f, -30f), middle + Offset(60f, 20f), middle + Offset(100f, -20f)))
         capture("signature-drawn")
         tab.security.show(null)

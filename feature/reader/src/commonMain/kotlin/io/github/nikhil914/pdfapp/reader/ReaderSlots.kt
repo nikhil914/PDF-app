@@ -27,6 +27,10 @@ class ReaderSlots(
     val menu: (@Composable (() -> Unit) -> Unit)? = null,
     /** Said beside the page number, such as that there are changes to save. */
     val status: String? = null,
+    /** Takes the place of the title in the bar at the top of a phone while a tool is in use. */
+    val modeBar: (@Composable RowScope.() -> Unit)? = null,
+    /** What a tool in use offers: instead of the bar at the bottom of a phone, when the argument is true, or below the toolbar. */
+    val tray: (@Composable (compact: Boolean) -> Unit)? = null,
     /** A row below the toolbar. */
     val toolRow: (@Composable () -> Unit)? = null,
     /** Keeps the bars of a phone in place while a tool is in use. */
