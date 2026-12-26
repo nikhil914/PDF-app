@@ -376,8 +376,13 @@ class AppTest {
         first.viewport.scrollBy(Offset(0f, 300f))
         until("page 8") { first.store.state.value.currentPage == 7 }
         first.store.dispatch(ReaderAction.ToggleBookmark)
+        // An open search must not pull the changed document to one of its hits.
+        first.store.dispatch(ReaderAction.Search(SearchQuery("lighthouse"), reveal = false))
+        until("the search to finish") { !first.store.state.value.search.running }
         val offset = first.viewport.offset.y - first.viewport.layout.placement(7)!!.rect.top
         dropTwoPages(20)
+        until("the new search to finish") { session.store.state.value.search.let { !it.running && it.hits.isNotEmpty() } }
+        settle()
         assertEquals(18, session.store.state.value.pageCount)
         assertEquals(5, session.viewport.currentPage)
         assertEquals(listOf(5), session.store.state.value.bookmarks)

@@ -101,15 +101,17 @@ fun ReaderScreen(
 
     // The page is loaded separately, so its content can arrive after the hit is chosen.
     val hit = state.search.activeHit
+    val revealing = state.search.revealing
     val geometry = hit?.let { state.content[it.page]?.geometry }
-    LaunchedEffect(hit, geometry) {
-        if (hit == null) return@LaunchedEffect
+    LaunchedEffect(hit, geometry, revealing) {
+        if (hit == null || !revealing) return@LaunchedEffect
         val rect = hit.rects.firstOrNull()
         if (geometry == null || rect == null) {
             dispatch(ReaderAction.NeedContent(listOf(hit.page)))
             if (session.viewport.currentPage != hit.page) session.viewport.goTo(hit.page)
         } else {
             session.viewport.reveal(hit.page, CoordinateMapper(geometry, session.viewport.scale).toView(rect))
+            dispatch(ReaderAction.HitRevealed)
         }
     }
 
