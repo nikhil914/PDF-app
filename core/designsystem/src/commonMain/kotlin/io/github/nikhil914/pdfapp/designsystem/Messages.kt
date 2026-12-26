@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -123,6 +124,16 @@ fun AppSheet(onDismiss: () -> Unit, title: String? = null, content: @Composable 
         }
     }
 }
+
+/** A menu on a raised surface, like dialogs and cards. */
+@Composable
+fun AppMenu(open: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) = DropdownMenu(
+    open,
+    onDismiss,
+    shape = MaterialTheme.shapes.medium,
+    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+    content = content,
+)
 
 /** One choice of a menu. */
 @Composable
