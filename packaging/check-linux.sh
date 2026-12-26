@@ -5,7 +5,10 @@ cd "$(dirname "$0")/.."
 out=$PWD/build/check
 sample=core/pdf-engine/src/jvmTest/resources/sample.pdf
 mkdir -p "$out"
-sudo apt-get install -y -q xvfb xdotool imagemagick ./composeApp/build/compose/binaries/main/deb/*.deb >"$out/install.log"
+# Every desktop has this folder, build machines do not, and the package registers its menu entry there.
+sudo mkdir -p /usr/share/desktop-directories
+sudo apt-get install -y -q xvfb xdotool imagemagick ./composeApp/build/compose/binaries/main/deb/*.deb >"$out/install.log" 2>&1 ||
+    { tail -30 "$out/install.log"; exit 1; }
 cp "$sample" "$out/First file.pdf"
 cp "$sample" "$out/Second file.pdf"
 app=$(dpkg -L pdf-app | grep '/bin/' | head -1)
