@@ -12,13 +12,16 @@ kotlin {
         outputModuleName = "pdf-app"
         browser { commonWebpackConfig { outputFileName = "pdf-app.js" } }
         binaries.executable()
+        // Damaged files must raise an exception that can be caught, not stop the page.
+        compilerOptions { freeCompilerArgs.add("-Xwasm-enable-array-range-checks") }
     }
 
     sourceSets {
+        // Fetched only once a document needs them.
+        wasmJsMain { resources.srcDir("../core/pdf-engine/src/jvmMain/resources") }
         wasmJsMain.dependencies {
+            implementation(project(":composeApp"))
             implementation(project(":core:designsystem"))
-            implementation(project(":core:pdf-engine"))
-            implementation(project(":feature:viewer"))
             implementation(libs.coroutines.core)
             implementation(libs.kotlinx.browser)
         }

@@ -25,7 +25,10 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
       - name: Build
-        run: ./gradlew :webApp:wasmJsBrowserDistribution
+        run: ./gradlew :webApp:wasmJsBrowserDistribution --continue
+      - name: Test editing in Chrome
+        if: ${{ !cancelled() }}
+        run: ./gradlew :core:pdf-engine:wasmJsBrowserTest
       - uses: actions/upload-artifact@v7
         with:
           name: web

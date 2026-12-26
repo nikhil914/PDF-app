@@ -30,12 +30,14 @@ import io.github.nikhil914.pdfapp.data.RecentFile
 
 @Composable
 fun LibraryScreen(
-    recent: List<RecentFile>,
+    /** Null when files cannot be opened again from here. */
+    recent: List<RecentFile>?,
     onPick: () -> Unit,
     onOpen: (RecentFile) -> Unit,
     onForget: (RecentFile) -> Unit,
     onCombine: () -> Unit,
     modifier: Modifier = Modifier,
+    welcome: String? = null,
 ) {
     Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         LazyColumn(
@@ -48,21 +50,22 @@ fun LibraryScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("Recent files", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                    Text(if (recent == null) "Open a PDF" else "Recent files", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
                     TextButton(onClick = onCombine) { Text("Combine files") }
                     Button(onClick = onPick) { Text("Open PDF") }
                 }
             }
-            if (recent.isEmpty()) {
+            val hint = welcome ?: "Files you open appear here.".takeIf { recent.isNullOrEmpty() }
+            if (hint != null) {
                 item {
                     Text(
-                        "Files you open appear here.",
+                        hint,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 24.dp),
                     )
                 }
             }
-            items(recent, key = { it.location }) { file ->
+            items(recent.orEmpty(), key = { it.location }) { file ->
                 RecentRow(file, onOpen = { onOpen(file) }, onForget = { onForget(file) })
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }

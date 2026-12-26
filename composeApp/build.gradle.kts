@@ -1,5 +1,6 @@
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -12,6 +13,10 @@ plugins {
 kotlin {
     jvmToolchain(21)
     jvm()
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs { browser() }
+    iosArm64()
+    iosSimulatorArm64()
     android {
         namespace = "io.github.nikhil914.pdfapp.app"
         compileSdk {
@@ -29,6 +34,7 @@ kotlin {
             api(project(":core:designsystem"))
             api(project(":core:editing"))
             api(project(":core:pdf-engine"))
+            api(project(":feature:assistant"))
             api(project(":feature:security"))
             implementation(project(":feature:annotator"))
             implementation(project(":feature:library"))
@@ -62,7 +68,8 @@ compose.desktop {
             description = "PDF reader"
             vendor = "nikhil914"
             // Screen readers on Windows need the accessibility bridge.
-            modules("jdk.accessibility", "jdk.unsupported")
+            // Secure connections to most servers need the elliptic curve module.
+            modules("jdk.accessibility", "jdk.crypto.ec", "jdk.unsupported")
             fileAssociation(mimeType = "application/pdf", extension = "pdf", description = "PDF document")
             windows {
                 iconFile = file("icons/app.ico")

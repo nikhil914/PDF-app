@@ -15,7 +15,7 @@ kotlin {
     sourceSets {
         iosMain.dependencies {
             implementation(project(":core:designsystem"))
-            implementation(project(":feature:viewer"))
+            implementation(project(":composeApp"))
             implementation(libs.coroutines.core)
         }
     }

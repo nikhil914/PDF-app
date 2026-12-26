@@ -61,6 +61,8 @@ fun App(
     onCopy: (String) -> Unit,
     modifier: Modifier = Modifier,
     actions: List<TabAction> = emptyList(),
+    /** Shown on the start page in place of recent files, where files cannot be opened again. */
+    welcome: String? = null,
     /** Tells the system's back button what there is to close. */
     back: BackStack = remember { BackStack() },
 ) = CompositionLocalProvider(LocalBackStack provides back) {
@@ -80,11 +82,12 @@ fun App(
                     key(organizer) { OrganizerScreen(organizer.store, organizer.title, { store.organizers.leave(active) }) }
                 } else if (active == null) {
                     LibraryScreen(
-                        saved.recent,
+                        if (welcome == null) saved.recent else null,
                         store::pick,
                         { store.open(it.location) },
                         { store.forget(it.location) },
                         onCombine = { store.organizers.open(null) },
+                        welcome = welcome,
                     )
                 } else {
                     key(active) {
@@ -93,7 +96,7 @@ fun App(
                             session = tab.session,
                             onOpenUri = { if (isSafeLink(it)) onOpenUri(it) },
                             onCopy = onCopy,
-                            slots = editingSlots(active, tab.session, store, actions),
+                            slots = editingSlots(active, tab.session, store, actions, onCopy, onOpenUri),
                         )
                     }
                 }
@@ -122,7 +125,7 @@ private fun TabStrip(state: AppState, store: AppStore) {
             IconButton({ store.show(null) }) {
                 Icon(
                     Icons.Default.Home,
-                    "Recent files",
+                    "Start page",
                     tint = if (state.active == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }

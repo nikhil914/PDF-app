@@ -7,11 +7,13 @@
 	objects = {
 		A10000000000000000000001 /* PDFApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PDFApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000002 /* PDFApp */ = {isa = PBXFileSystemSynchronizedRootGroup; path = PDFApp; sourceTree = "<group>"; };
+		A10000000000000000000011 /* fonts */ = {isa = PBXFileSystemSynchronizedRootGroup; name = fonts; path = "../../core/pdf-engine/src/jvmMain/resources/fonts"; sourceTree = "<group>"; };
 		A10000000000000000000003 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A10000000000000000000004 = {
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000002 /* PDFApp */,
+				A10000000000000000000011 /* fonts */,
 				A10000000000000000000003 /* Info.plist */,
 				A10000000000000000000005 /* Products */,
 			);
@@ -64,6 +66,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000000002 /* PDFApp */,
+				A10000000000000000000011 /* fonts */,
 			);
 			name = PDFApp;
 			productName = PDFApp;

@@ -38,7 +38,7 @@ fun SecurityMenu(store: SecurityStore) {
         IconButton({ open = true }, enabled = state.details != null) { Icon(Icons.Default.Lock, "Sign and protect") }
         DropdownMenu(open, { open = false }) {
             entry("Add signature…", state.canChange) { store.show(SecurityDialog.Signatures) }
-            entry("Sign with certificate…", state.canSign) { store.show(SecurityDialog.Certificate) }
+            if (store.signsWithCertificates) entry("Sign with certificate…", state.canSign) { store.show(SecurityDialog.Certificate) }
             HorizontalDivider()
             entry("Redact…", state.canChange, store::startRedacting)
             entry("Passwords and permissions…", state.canProtect) { store.show(SecurityDialog.Protection) }

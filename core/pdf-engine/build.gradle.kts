@@ -10,7 +10,10 @@ kotlin {
     // Android binaries when it resolves the app.
     jvm()
     @OptIn(ExperimentalWasmDsl::class)
-    wasmJs { browser() }
+    wasmJs {
+        browser()
+        compilerOptions { freeCompilerArgs.add("-Xwasm-enable-array-range-checks") }
+    }
     iosArm64()
     iosSimulatorArm64()
 
@@ -23,7 +26,10 @@ kotlin {
         jvmMain.dependencies {
             implementation(libs.nucleus.pdfium)
         }
-        jvmTest.dependencies {
+        wasmJsMain.dependencies {
+            implementation(libs.kotlinx.browser)
+        }
+        commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.coroutines.test)
         }

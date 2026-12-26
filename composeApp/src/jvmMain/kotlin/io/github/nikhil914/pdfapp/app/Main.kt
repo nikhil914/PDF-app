@@ -27,9 +27,12 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import io.github.nikhil914.pdfapp.ai.AiConnections
+import io.github.nikhil914.pdfapp.ai.UrlConnectionHttp
 import io.github.nikhil914.pdfapp.data.FileTextStorage
 import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.desktop.SingleInstance
+import io.github.nikhil914.pdfapp.desktop.desktopSecrets
 import io.github.nikhil914.pdfapp.editing.Drafts
 import io.github.nikhil914.pdfapp.editing.FileDraftStorage
 import io.github.nikhil914.pdfapp.engine.kite.KiteAnnotator
@@ -71,6 +74,12 @@ fun main(args: Array<String>) {
         annotator = KiteAnnotator(SystemFontOutliner),
         editor = KitePageEditor(),
         security = SecurityTools(KiteSecurity(), Pkcs12Reader, SignatureBook(FileTextStorage(dataFolder().resolve("signatures.json")))),
+        ai = AiConnections(
+            storage = FileTextStorage(dataFolder().resolve("ai.json")),
+            secrets = desktopSecrets(dataFolder().resolve("keys")),
+            http = UrlConnectionHttp(),
+            canRunHere = true,
+        ),
         library = library,
         files = files,
         drafts = Drafts(FileDraftStorage(dataFolder().resolve("drafts"))),
@@ -192,6 +201,7 @@ private fun FrameWindowScope.AppMenu(store: AppStore, state: AppState, onPrint: 
             Item("Find…", enabled = open, shortcut = shortcut(Key.F)) {
                 session?.store?.dispatch(ReaderAction.ShowSidebar(SidebarTab.Search))
             }
+            Item("Ask AI…", enabled = open && organizer == null) { tab?.assistant?.toggle() }
         }
         Menu("View", mnemonic = 'V') {
             Item("Zoom in", enabled = open, shortcut = shortcut(Key.Equals)) { session?.viewport?.zoomIn() }
