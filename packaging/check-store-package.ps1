@@ -22,27 +22,32 @@ $installed = Get-AppxPackage $name
 
 Add-Type -TypeDefinition @'
 using System;
+using System.ComponentModel;
 using System.Runtime.InteropServices;
 
-[ComImport, Guid("2e941141-7f97-4756-ba1d-9decde894a3d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-interface IApplicationActivationManager {
-    void ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string app, [MarshalAs(UnmanagedType.LPWStr)] string arguments, int options, out uint process);
-    void ActivateForFile([MarshalAs(UnmanagedType.LPWStr)] string app, IntPtr files, [MarshalAs(UnmanagedType.LPWStr)] string verb, out uint process);
-}
-
 public static class Association {
-    [DllImport("shell32", CharSet = CharSet.Unicode, PreserveSig = false)]
-    static extern void SHCreateItemFromParsingName(string path, IntPtr context, [In] ref Guid type, out IntPtr item);
-    [DllImport("shell32", PreserveSig = false)]
-    static extern void SHCreateShellItemArrayFromShellItem(IntPtr item, [In] ref Guid type, out IntPtr items);
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct Request {
+        public int Size, Mask;
+        public IntPtr Window;
+        public string Verb, File, Parameters, Directory;
+        public int Show;
+        public IntPtr Instance, List;
+        public string Class;
+        public IntPtr Key;
+        public int HotKey;
+        public IntPtr Icon, Process;
+    }
 
-    public static void Open(string app, string file) {
-        var itemType = new Guid("43826d1e-e718-42ee-bc55-a1e261c37bfe");
-        var arrayType = new Guid("b63ea76d-1f85-456f-a19c-48159efa858b");
-        SHCreateItemFromParsingName(file, IntPtr.Zero, ref itemType, out var item);
-        SHCreateShellItemArrayFromShellItem(item, ref arrayType, out var items);
-        var manager = (IApplicationActivationManager)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("45ba127d-10a8-46ea-8ab7-56ea9078943c")));
-        manager.ActivateForFile(app, items, null, out _);
+    [DllImport("shell32", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool ShellExecuteExW(ref Request request);
+
+    const int ClassName = 1, NoErrorWindow = 0x400;
+
+    public static void Open(string type, string file) {
+        var request = new Request { Mask = ClassName | NoErrorWindow, Verb = "open", File = file, Class = type, Show = 1 };
+        request.Size = Marshal.SizeOf(request);
+        if (!ShellExecuteExW(ref request)) throw new Win32Exception();
     }
 }
 '@
@@ -60,7 +65,12 @@ try {
     foreach ($file in 'Store first', 'Store second') { Copy-Item "$root/core/pdf-engine/src/jvmTest/resources/sample.pdf" "$out\$file.pdf" }
     Start-Process "shell:AppsFolder\$app" -ArgumentList "`"$out\Store first.pdf`""
     Wait-Title 'Store first.pdf - PDF App'
-    [Association]::Open($app, "$out\Store second.pdf")
+    $classes = 'HKCU:\Software\Classes'
+    $type = (Get-Item "$classes\.pdf\OpenWithProgids").Property | Where-Object {
+        (Get-ItemProperty "$classes\$_\Application" -ErrorAction SilentlyContinue).AppUserModelID -eq $app
+    }
+    if (-not $type) { throw 'Windows does not offer the app for .pdf files' }
+    [Association]::Open($type, "$out\Store second.pdf")
     Wait-Title 'Store second.pdf - PDF App'
     $windows = @(Get-Process 'PDF App' | Where-Object MainWindowTitle)
     if ($windows.Count -ne 1) { throw 'The second file opened its own window' }
