@@ -29,5 +29,6 @@ dependencies {
     implementation(project(":composeApp"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.foundation)
+    implementation(libs.compose.resources)
     implementation(libs.coroutines.android)
 }

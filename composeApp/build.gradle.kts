@@ -62,6 +62,8 @@ tasks.withType<Test>().configureEach {
 
 compose.resources {
     packageOfResClass = "io.github.nikhil914.pdfapp.app.resources"
+    // The app modules show some of these texts too.
+    publicResClass = true
 }
 
 compose.desktop {

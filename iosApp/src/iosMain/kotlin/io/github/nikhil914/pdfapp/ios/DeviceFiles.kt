@@ -6,12 +6,18 @@ import io.github.nikhil914.pdfapp.app.FileAccessException
 import io.github.nikhil914.pdfapp.app.Files
 import io.github.nikhil914.pdfapp.app.PdfFile
 import io.github.nikhil914.pdfapp.app.freeName
+import io.github.nikhil914.pdfapp.app.resources.Res
+import io.github.nikhil914.pdfapp.app.resources.file_moved
+import io.github.nikhil914.pdfapp.app.resources.file_no_room
+import io.github.nikhil914.pdfapp.app.resources.file_not_created
+import io.github.nikhil914.pdfapp.app.resources.file_not_saved
 import io.github.nikhil914.pdfapp.security.ui.FileKind
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
 import platform.Foundation.NSData
 import platform.Foundation.NSDataWritingAtomic
 import platform.Foundation.NSDate
@@ -71,7 +77,7 @@ internal class DeviceFiles(private val screen: () -> UIViewController) : Files {
                 found = place?.let { NSData.dataWithContentsOfURL(it) }
             }
             found
-        } ?: throw FileAccessException("The file could not be read. It may have been moved or deleted.")
+        } ?: throw FileAccessException(getString(Res.string.file_moved))
         PdfFile(name(location), data.toByteArray())
     }
 
@@ -87,7 +93,7 @@ internal class DeviceFiles(private val screen: () -> UIViewController) : Files {
             }
             done
         }
-        if (!written) throw FileAccessException("The file could not be saved. Use Save as to keep your changes in another file.")
+        if (!written) throw FileAccessException(getString(Res.string.file_not_saved))
     }
 
     override suspend fun version(location: String): String? = withContext(Dispatchers.IO) {
@@ -115,7 +121,7 @@ internal class DeviceFiles(private val screen: () -> UIViewController) : Files {
     /** iOS asks for a place only for a file that exists, so an empty one goes there first. */
     override suspend fun pickSave(name: String): String? {
         val empty = NSURL.fileURLWithPath(NSTemporaryDirectory() + name)
-        if (!ByteArray(0).toNSData().writeToURL(empty, atomically = true)) throw FileAccessException("The device has no room left.")
+        if (!ByteArray(0).toNSData().writeToURL(empty, atomically = true)) throw FileAccessException(getString(Res.string.file_no_room))
         val chosen = show(UIDocumentPickerViewController(forExportingURLs = listOf(empty), asCopy = true)).firstOrNull()
         NSFileManager.defaultManager.removeItemAtURL(empty, null)
         return chosen?.let(::add)
@@ -128,7 +134,7 @@ internal class DeviceFiles(private val screen: () -> UIViewController) : Files {
             val free = freeName(name) { NSFileManager.defaultManager.fileExistsAtPath("${place.path}/$it") }
             place.URLByAppendingPathComponent(free)?.takeIf { bytes.toNSData().writeToURL(it, atomically = true) }?.let(::add)
         }
-        created ?: throw FileAccessException("$name could not be created in that folder.")
+        created ?: throw FileAccessException(getString(Res.string.file_not_created, name))
     }
 
     private suspend fun open(types: List<UTType>, many: Boolean = false, copy: Boolean = false): List<NSURL> =

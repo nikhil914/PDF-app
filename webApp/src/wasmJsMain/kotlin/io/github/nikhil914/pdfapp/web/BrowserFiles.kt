@@ -3,8 +3,13 @@ package io.github.nikhil914.pdfapp.web
 import io.github.nikhil914.pdfapp.app.FileAccessException
 import io.github.nikhil914.pdfapp.app.Files
 import io.github.nikhil914.pdfapp.app.PdfFile
+import io.github.nikhil914.pdfapp.app.resources.Res
+import io.github.nikhil914.pdfapp.app.resources.file_moved
+import io.github.nikhil914.pdfapp.app.resources.file_not_in_browser
+import io.github.nikhil914.pdfapp.app.resources.file_save_refused
 import io.github.nikhil914.pdfapp.security.ui.FileKind
 import kotlinx.coroutines.await
+import org.jetbrains.compose.resources.getString
 import org.khronos.webgl.ArrayBuffer
 import org.khronos.webgl.Int8Array
 import org.khronos.webgl.toByteArray
@@ -52,11 +57,11 @@ internal class BrowserFiles : Files {
         val bytes = try {
             source?.bytes ?: source?.handle?.let { it.getFile().await<File>().read() } ?: source?.file?.read() ?: Table.documents.read(location)
         } catch (failure: JsException) {
-            throw FileAccessException("The file could not be read. It may have been moved or deleted.", failure)
+            throw FileAccessException(getString(Res.string.file_moved), failure)
         } catch (failure: IllegalStateException) {
             throw FileAccessException(failure.message.orEmpty(), failure)
         }
-        return PdfFile(name(location), bytes ?: throw FileAccessException("The browser no longer has this file. Choose it again."))
+        return PdfFile(name(location), bytes ?: throw FileAccessException(getString(Res.string.file_not_in_browser)))
     }
 
     override suspend fun write(location: String, bytes: ByteArray) {
@@ -65,7 +70,7 @@ internal class BrowserFiles : Files {
             try {
                 replace(handle, bytes.toInt8Array()).await<JsAny?>()
             } catch (failure: JsException) {
-                throw FileAccessException("The browser did not let the app change this file. Save again and allow it, or use Save as.", failure)
+                throw FileAccessException(getString(Res.string.file_save_refused), failure)
             }
         } else {
             download(name(location), bytes)
