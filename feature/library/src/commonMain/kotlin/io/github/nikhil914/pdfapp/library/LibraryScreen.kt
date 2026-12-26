@@ -71,6 +71,7 @@ import io.github.nikhil914.pdfapp.designsystem.ReadingProgress
 import io.github.nikhil914.pdfapp.designsystem.Space
 import io.github.nikhil914.pdfapp.designsystem.ToolFamily
 import io.github.nikhil914.pdfapp.designsystem.ToolTile
+import io.github.nikhil914.pdfapp.designsystem.WideToolTile
 import io.github.nikhil914.pdfapp.designsystem.WidthClass
 import io.github.nikhil914.pdfapp.library.resources.Res
 import io.github.nikhil914.pdfapp.library.resources.app_name
@@ -100,6 +101,7 @@ import io.github.nikhil914.pdfapp.library.resources.show_list
 import io.github.nikhil914.pdfapp.library.resources.sort
 import io.github.nikhil914.pdfapp.library.resources.sort_name
 import io.github.nikhil914.pdfapp.library.resources.sort_opened
+import io.github.nikhil914.pdfapp.library.resources.tool_scan_text
 import io.github.nikhil914.pdfapp.library.resources.tools
 import io.github.nikhil914.pdfapp.library.resources.try_sample
 import io.github.nikhil914.pdfapp.library.resources.undo
@@ -318,7 +320,10 @@ private fun ContinueCard(file: RecentFile, summary: FileSummary, actions: Librar
 private fun ToolGrid(onTool: (HomeTool) -> Unit, columns: Int, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.Medium)) {
         Title(stringResource(Res.string.tools))
-        for (row in HomeTool.entries.chunked(columns)) {
+        // Scanning starts without a file. In a row of its own it is easy to find, and the others fill whole rows.
+        val scan = HomeTool.Scan
+        WideToolTile(scan.icon, stringResource(scan.label), stringResource(Res.string.tool_scan_text), scan.family, { onTool(scan) }, Modifier.fillMaxWidth())
+        for (row in (HomeTool.entries - scan).chunked(columns)) {
             Row(horizontalArrangement = Arrangement.spacedBy(Space.Medium)) {
                 for (tool in row) ToolTile(tool.icon, stringResource(tool.label), tool.family, { onTool(tool) }, Modifier.weight(1f))
             }

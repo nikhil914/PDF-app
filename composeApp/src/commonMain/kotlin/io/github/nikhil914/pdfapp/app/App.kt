@@ -108,7 +108,7 @@ fun App(
                 val organizer = organizers[active]
                 if (organizer != null) {
                     key(organizer) { OrganizerScreen(organizer.store, organizer.title, { store.organizers.leave(active) }, shrink = organizer.shrink) }
-                } else if (active == null && scan.open) {
+                } else if (active == null && scan.open && !state.settings) {
                     ScanScreen(store.scans)
                 } else if (active == null) {
                     if (state.settings) {

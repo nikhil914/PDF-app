@@ -9,6 +9,7 @@
 
     <string name="tools">Tools</string>
     <string name="tool_scan">Scan to PDF</string>
+    <string name="tool_scan_text">Turn paper into clean, readable pages</string>
     <string name="tool_sign">Sign</string>
     <string name="tool_combine">Combine files</string>
     <string name="tool_pictures">Pictures to PDF</string>
