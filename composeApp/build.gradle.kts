@@ -32,6 +32,7 @@ kotlin {
             implementation(libs.coroutines.core)
         }
         jvmMain.dependencies {
+            implementation(project(":core:desktop"))
             implementation(compose.desktop.currentOs)
             implementation(libs.coroutines.swing)
         }
@@ -46,17 +47,33 @@ compose.desktop {
     application {
         mainClass = "io.github.nikhil914.pdfapp.app.MainKt"
         nativeDistributions {
-            targetFormats(TargetFormat.Msi, TargetFormat.Dmg, TargetFormat.Deb)
+            targetFormats(TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Dmg, TargetFormat.Deb, TargetFormat.Rpm)
             packageName = "PDF App"
             packageVersion = "1.0.0"
-            modules("jdk.unsupported")
+            description = "PDF reader"
+            vendor = "nikhil914"
+            // Screen readers on Windows need the accessibility bridge.
+            modules("jdk.accessibility", "jdk.unsupported")
             fileAssociation(mimeType = "application/pdf", extension = "pdf", description = "PDF document")
             windows {
+                iconFile = file("icons/app.ico")
                 menu = true
+                menuGroup = "PDF App"
                 shortcut = true
+                dirChooser = true
+                // No administrator needed.
+                perUserInstall = true
                 upgradeUuid = "6f0f7f0e-9a53-4b0c-8a5e-2d6b8d0f3c41"
             }
-            linux { packageName = "pdf-app" }
+            macOS {
+                iconFile = file("icons/app.icns")
+                bundleID = "io.github.nikhil914.pdfapp"
+            }
+            linux {
+                iconFile = file("icons/app.png")
+                packageName = "pdf-app"
+                menuGroup = "Office"
+            }
         }
     }
 }

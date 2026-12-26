@@ -10,7 +10,7 @@ import kotlinx.coroutines.cancelAndJoin
 
 /** Everything belonging to one open tab. It outlives the screen, so switching tabs keeps its place. */
 class ReaderSession(
-    private val document: PdfDocumentHandle,
+    val document: PdfDocumentHandle,
     parent: CoroutineScope,
     name: String,
     initialPage: Int = 0,
