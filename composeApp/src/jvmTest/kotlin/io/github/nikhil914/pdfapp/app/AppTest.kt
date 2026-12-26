@@ -534,9 +534,11 @@ class AppTest {
         drag(420f to 560f, 420f to 560f)
         tools.choose(Tool.Note)
         drag(500f to 330f, 500f to 330f)
-        until("the note") { tools.state.value.open != null }
-        tools.setComment(tools.state.value.open!!, "Is this still true?")
-        tools.reply(tools.state.value.open!!, "Yes, checked today.")
+        until("the note dialog") { tools.state.value.textRequest != null }
+        tools.submitText("Is this still true?")
+        val note = annotations.last()
+        tools.reply(note.id, "Yes, checked today.")
+        tools.openComment(note.id)
         capture("annotate-note")
         tools.choose(null)
         assertEquals(10, annotations.size)
@@ -589,16 +591,20 @@ class AppTest {
     fun aHandBesideThePenDoesNotDraw() = run {
         files["Survey.pdf"] = testPdf(3)
         openToAnnotate()
+        // Strokes that follow each other at once belong to one drawing.
+        fun strokes() = annotations.sumOf { (it.shape as AnnotationShape.Ink).strokes.size }
         tab.tools.choose(Tool.Pen)
         drag(100f to 330f, 150f to 340f, 200f to 330f, type = PointerType.Touch)
-        assertEquals(1, annotations.size)
+        assertEquals(1, strokes())
         drag(100f to 360f, 150f to 370f, 200f to 360f, type = PointerType.Stylus)
-        assertEquals(2, annotations.size)
+        assertEquals(2, strokes())
         assertTrue(tab.tools.state.value.settings.penOnly)
         drag(100f to 390f, 150f to 400f, 200f to 390f, type = PointerType.Touch)
-        assertEquals(2, annotations.size)
+        assertEquals(2, strokes())
         drag(150f to 370f, 151f to 370f, type = PointerType.Eraser)
-        assertTrue(annotations.size == 2 && tab.editor.state.value.undoLabel.orEmpty().startsWith("Eras"), "the eraser end did nothing")
+        // Rubbing through the middle of a stroke leaves two.
+        assertEquals(3, strokes())
+        assertEquals("Erase", tab.editor.state.value.undoLabel)
     }
 
     @Test
