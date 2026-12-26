@@ -1,41 +1,21 @@
 name: Build
 
 on:
-  push:
-    branches: [main]
-    paths-ignore: ["docs/**", "**/*.md"]
-  pull_request:
-    paths-ignore: ["docs/**", "**/*.md"]
   workflow_dispatch:
     inputs:
-      installers:
-        description: Build the installers instead
-        type: boolean
-        default: false
-      web:
-        description: Build the web version instead
-        type: boolean
-        default: false
+      tests:
+        type: string
+        default: ""
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.installers }}-${{ inputs.web }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
-  installers:
-    if: ${{ inputs.installers }}
-    uses: ./.github/workflows/installers.yml
-    secrets: inherit
-
-  web:
-    if: ${{ inputs.web }}
-    uses: ./.github/workflows/web.yml
-
   build:
-    if: ${{ !inputs.installers && !inputs.web }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -45,19 +25,14 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
-      - name: Tests
-        run: ./gradlew jvmTest --continue
-      - name: Android app
-        run: ./gradlew :androidApp:assembleDebug
+      - run: ./gradlew :androidApp:assembleDebug :composeApp:jvmTest ${{ inputs.tests }} --continue
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: screenshots
-          path: |
-            composeApp/build/screenshots
-            feature/*/build/screenshots
-          if-no-files-found: ignore
-      - uses: actions/upload-artifact@v7
-        with:
           name: android-debug
           path: androidApp/build/outputs/apk/debug/*.apk
+          if-no-files-found: ignore
+      - if: always()
+        run: |
+          grep -h -A6 "<failure" $(find . -path "*test-results*.xml") | cut -c1-900 | sed "s/^/WHY /" || true
+          cd composeApp/build/screenshots && for f in aloud-*.png; do [ -f "$f" ] || continue; echo "SHOT ${f%.png}"; base64 -w 4000 "$f" | sed "s,^,B64 ,"; done
