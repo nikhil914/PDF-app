@@ -14,6 +14,7 @@ import io.github.nikhil914.pdfapp.engine.PdfOpenException
 import io.github.nikhil914.pdfapp.engine.PdfOpenException.Reason
 import io.github.nikhil914.pdfapp.reader.ReaderSession
 import io.github.nikhil914.pdfapp.reader.ReaderState
+import io.github.nikhil914.pdfapp.security.SecurityTools
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -21,6 +22,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -69,8 +71,9 @@ data class AppState(
 class AppStore(
     private val engine: PdfEngine,
     private val annotator: PdfAnnotator,
+    private val security: SecurityTools,
     private val library: Library,
-    private val files: Files,
+    val files: Files,
     private val scope: CoroutineScope,
     private val cacheBytes: Long,
     private val now: () -> Long,
@@ -283,8 +286,11 @@ class AppStore(
             known?.bookmarks.orEmpty(),
         )
         val editor = DocumentEditor(DocumentFile(file.bytes, password), annotator)
-        val tab = DocumentTab(TabState(location, file.name, session), editor, files.version(location))
-        watchers[tab] = scope.launch { watch(tab) }
+        val version = files.version(location)
+        val tools = SupervisorJob(scope.coroutineContext[Job])
+        val protection = security.storeFor(editor, CoroutineScope(scope.coroutineContext + tools))
+        val tab = DocumentTab(TabState(location, file.name, session), editor, protection, version)
+        watchers[tab] = scope.launch { watch(tab) }.apply { invokeOnCompletion { tools.cancel() } }
         mutableState.update { it.copy(tabs = it.tabs + tab, active = tab, password = null) }
     }
 

@@ -1,9 +1,11 @@
 package io.github.nikhil914.pdfapp.app
 
+import io.github.nikhil914.pdfapp.security.ui.FilePicker
+
 class PdfFile(val name: String, val bytes: ByteArray)
 
 /** Files by path on desktop or content URI on Android, and the system's own file dialogs. */
-interface Files {
+interface Files : FilePicker {
     /** @throws FileAccessException with a message fit to show */
     suspend fun read(location: String): PdfFile
 

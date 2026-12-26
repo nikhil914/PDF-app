@@ -24,10 +24,14 @@ import androidx.compose.ui.window.rememberWindowState
 import io.github.nikhil914.pdfapp.data.FileTextStorage
 import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.engine.kite.KiteAnnotator
+import io.github.nikhil914.pdfapp.engine.kite.KiteSecurity
+import io.github.nikhil914.pdfapp.engine.kite.Pkcs12Reader
 import io.github.nikhil914.pdfapp.engine.pdfium.PdfiumEngine
 import io.github.nikhil914.pdfapp.reader.FitMode
 import io.github.nikhil914.pdfapp.reader.ReaderAction
 import io.github.nikhil914.pdfapp.reader.SidebarTab
+import io.github.nikhil914.pdfapp.security.SecurityTools
+import io.github.nikhil914.pdfapp.security.SignatureBook
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -42,7 +46,8 @@ fun main(args: Array<String>) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val library = Library(FileTextStorage(dataFolder().resolve("library.json")))
     val files = DesktopFiles()
-    val store = AppStore(PdfiumEngine(), KiteAnnotator(), library, files, scope, CACHE_BYTES, System::currentTimeMillis)
+    val security = SecurityTools(KiteSecurity(), Pkcs12Reader, SignatureBook(FileTextStorage(dataFolder().resolve("signatures.json"))))
+    val store = AppStore(PdfiumEngine(), KiteAnnotator(), security, library, files, scope, CACHE_BYTES, System::currentTimeMillis)
 
     // macOS hands over double-clicked files as events rather than arguments.
     if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_OPEN_FILE)) {

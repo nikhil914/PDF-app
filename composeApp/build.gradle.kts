@@ -27,6 +27,7 @@ kotlin {
             api(project(":core:data"))
             api(project(":core:editing"))
             api(project(":core:pdf-engine"))
+            api(project(":feature:security"))
             implementation(project(":core:designsystem"))
             implementation(project(":feature:library"))
             implementation(project(":feature:reader"))

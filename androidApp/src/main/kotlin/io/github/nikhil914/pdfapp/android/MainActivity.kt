@@ -36,6 +36,10 @@ class MainActivity : ComponentActivity(), SystemDialogs.Host {
         app.dialogs.deliver(listOfNotNull(uri))
     }
 
+    private val file = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        app.dialogs.deliver(listOfNotNull(uri))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -69,6 +73,8 @@ class MainActivity : ComponentActivity(), SystemDialogs.Host {
     override fun createDocument(name: String) = newDocument.launch(name)
 
     override fun openFolder() = folder.launch(null)
+
+    override fun openFile(type: String) = file.launch(arrayOf(type))
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

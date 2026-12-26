@@ -6,7 +6,11 @@ import io.github.nikhil914.pdfapp.app.AppStore
 import io.github.nikhil914.pdfapp.data.FileTextStorage
 import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.engine.kite.KiteAnnotator
+import io.github.nikhil914.pdfapp.engine.kite.KiteSecurity
+import io.github.nikhil914.pdfapp.engine.kite.Pkcs12Reader
 import io.github.nikhil914.pdfapp.engine.pdfium.PdfiumEngine
+import io.github.nikhil914.pdfapp.security.SecurityTools
+import io.github.nikhil914.pdfapp.security.SignatureBook
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -23,6 +27,7 @@ class PdfApplication : Application() {
         AppStore(
             engine = PdfiumEngine(),
             annotator = KiteAnnotator(),
+            security = SecurityTools(KiteSecurity(), Pkcs12Reader, SignatureBook(FileTextStorage(filesDir.resolve("signatures.json")))),
             library = library,
             files = files,
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),

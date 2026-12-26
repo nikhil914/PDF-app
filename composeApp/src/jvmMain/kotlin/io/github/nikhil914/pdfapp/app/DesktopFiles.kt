@@ -1,5 +1,6 @@
 package io.github.nikhil914.pdfapp.app
 
+import io.github.nikhil914.pdfapp.security.ui.FileKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.awt.Desktop
@@ -84,6 +85,26 @@ class DesktopFiles : Files {
         if (isWindows) dialog.file = "*.pdf"
         dialog.isVisible = true
         return dialog.files.map { it.absolutePath }
+    }
+
+    override suspend fun pick(kind: FileKind): ByteArray? {
+        val (title, endings) = when (kind) {
+            FileKind.Picture -> "Choose a picture" to listOf("png", "jpg", "jpeg", "webp", "bmp")
+            FileKind.Certificate -> "Choose a certificate" to listOf("p12", "pfx")
+        }
+        val dialog = FileDialog(owner, title, FileDialog.LOAD)
+        dialog.setFilenameFilter { _, name -> name.substringAfterLast('.').lowercase() in endings }
+        if (isWindows) dialog.file = endings.joinToString(";") { "*.$it" }
+        dialog.isVisible = true
+        val file = dialog.files.firstOrNull() ?: return null
+        return withContext(Dispatchers.IO) {
+            try {
+                file.readBytes()
+            } catch (_: IOException) {
+                // Reported by whoever asked, as a file of the wrong kind.
+                ByteArray(0)
+            }
+        }
     }
 
     override suspend fun pickSave(name: String): String? {

@@ -39,6 +39,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+/** What the forms, signatures and redaction of every document share. */
+class SecurityTools(private val security: PdfSecurity, private val identities: SigningIdentityReader, private val book: SignatureBook) {
+    fun storeFor(editor: DocumentEditor, scope: CoroutineScope) = SecurityStore(editor, security, identities, book, scope)
+}
+
 /**
  * Forms, signatures, passwords and redaction of one open document. Every change goes through
  * [editor], so it is undone and saved with all others. [scope] must run on the UI thread.
@@ -103,7 +108,7 @@ class SecurityStore(
 
     fun dismissMessage() = mutableState.update { it.copy(message = null) }
 
-    private fun tell(message: String) = mutableState.update { it.copy(message = message) }
+    internal fun tell(message: String) = mutableState.update { it.copy(message = message) }
 
     // Forms
 

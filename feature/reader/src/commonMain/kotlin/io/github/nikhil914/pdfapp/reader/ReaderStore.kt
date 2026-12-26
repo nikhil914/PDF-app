@@ -1,6 +1,7 @@
 package io.github.nikhil914.pdfapp.reader
 
 import io.github.nikhil914.pdfapp.domain.LayoutOptions
+import io.github.nikhil914.pdfapp.domain.PdfRect
 import io.github.nikhil914.pdfapp.domain.ReadingMode
 import io.github.nikhil914.pdfapp.domain.SearchQuery
 import io.github.nikhil914.pdfapp.domain.TextSearcher
@@ -76,6 +77,15 @@ class ReaderStore(
             val text = state.value.content[page]?.text ?: attempt { document.text(page) } ?: return@mapNotNull null
             selection.rangeOn(page, text.length)?.let { text.text.substring(it) }
         }.joinToString("\n").replace("\r\n", "\n").replace('\r', '\n')
+    }
+
+    /** The lines of the selection by page, or null when a page of it cannot be read. */
+    suspend fun selectedRects(): Map<Int, List<PdfRect>>? {
+        val selection = state.value.selection ?: return emptyMap()
+        return selection.pages.associateWith { page ->
+            val text = state.value.content[page]?.text ?: attempt { document.text(page) } ?: return null
+            selection.rangeOn(page, text.length)?.let(text::rects).orEmpty()
+        }
     }
 
     private fun load(page: Int) {

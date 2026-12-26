@@ -92,11 +92,12 @@ fun ReaderScreen(
     slots: ReaderSlots = ReaderSlots(),
 ) {
     val state by session.store.state.collectAsState()
-    val focus = remember(session) { FocusRequester() }
+    val focus = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
     val dispatch = session.store::dispatch
 
-    LaunchedEffect(session) { focus.requestFocus() }
+    // Not again for a new version of the document, which may arrive while a form field is typed in.
+    LaunchedEffect(Unit) { focus.requestFocus() }
     LaunchedEffect(state.layout) { session.viewport.changeLayout(state.layout) }
 
     // The page is loaded separately, so its content can arrive after the hit is chosen.

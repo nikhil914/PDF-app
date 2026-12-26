@@ -26,6 +26,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,13 +38,23 @@ import io.github.nikhil914.pdfapp.security.Placing
 import io.github.nikhil914.pdfapp.security.SecurityDialog
 import io.github.nikhil914.pdfapp.security.SecurityStore
 import io.github.nikhil914.pdfapp.security.headline
+import kotlinx.coroutines.launch
 
 /**
- * Notices and tools shown between the toolbar and the pages. [found] and [selected] are the places of
- * the current search results and of the selected text, for marking them all at once.
+ * Notices and tools shown between the toolbar and the pages.
+ *
+ * @param found places of the current search results, for marking them all at once
+ * @param foundEverywhere false when the search stopped before the last page
+ * @param selection works out the places of the selected text, null when it cannot; null when none is selected
  */
 @Composable
-fun SecurityStrip(store: SecurityStore, found: List<RedactionArea>, selected: List<RedactionArea>, modifier: Modifier = Modifier) {
+fun SecurityStrip(
+    store: SecurityStore,
+    found: List<RedactionArea>,
+    foundEverywhere: Boolean,
+    selection: (suspend () -> List<RedactionArea>?)?,
+    modifier: Modifier = Modifier,
+) {
     val state by store.state.collectAsState()
     var formNoteClosed by remember(store) { mutableStateOf(false) }
     val placing = state.placing
@@ -69,7 +80,7 @@ fun SecurityStrip(store: SecurityStore, found: List<RedactionArea>, selected: Li
         }
         when {
             placing != null -> PlacingTools(store, placing, state.working)
-            state.redacting -> RedactionTools(store, state.areas, found, selected, state.working)
+            state.redacting -> RedactionTools(store, state.areas, found, foundEverywhere, selection, state.working)
         }
     }
 }
@@ -106,9 +117,11 @@ private fun RedactionTools(
     store: SecurityStore,
     areas: List<RedactionArea>,
     found: List<RedactionArea>,
-    selected: List<RedactionArea>,
+    foundEverywhere: Boolean,
+    selection: (suspend () -> List<RedactionArea>?)?,
     working: Boolean,
 ) {
+    val scope = rememberCoroutineScope()
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         FlowRow(
             Modifier.fillMaxWidth().padding(16.dp, 4.dp),
@@ -116,8 +129,20 @@ private fun RedactionTools(
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Text("Drag over everything that should be removed.", style = MaterialTheme.typography.bodyMedium)
-            if (selected.isNotEmpty()) TextButton({ store.mark(selected) }) { Text("Mark selected text") }
-            if (found.isNotEmpty()) TextButton({ store.mark(found) }) { Text("Mark all search results") }
+            if (selection != null) {
+                TextButton({
+                    scope.launch {
+                        val areas = selection()
+                        if (areas == null) store.tell("Part of the selected text cannot be read, so nothing was marked.") else store.mark(areas)
+                    }
+                }) { Text("Mark selected text") }
+            }
+            if (found.isNotEmpty()) {
+                TextButton({
+                    store.mark(found)
+                    if (!foundEverywhere) store.tell("There are too many results to list, so only the first ones are marked. Search again after redacting.")
+                }) { Text("Mark all search results") }
+            }
             if (areas.isNotEmpty()) TextButton(store::clearMarks) { Text("Clear marks") }
             TextButton(store::stopRedacting, enabled = !working) { Text("Cancel") }
             Button({ store.show(SecurityDialog.Redact) }, enabled = areas.isNotEmpty() && !working) { Text("Redact…") }

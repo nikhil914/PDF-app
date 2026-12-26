@@ -10,15 +10,25 @@ import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
 import androidx.compose.ui.unit.Density
 import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.data.TextStorage
+import io.github.nikhil914.pdfapp.domain.InkPoint
 import io.github.nikhil914.pdfapp.domain.LayoutMode
 import io.github.nikhil914.pdfapp.domain.PageMap
+import io.github.nikhil914.pdfapp.domain.ProtectionSettings
 import io.github.nikhil914.pdfapp.domain.ReadingMode
+import io.github.nikhil914.pdfapp.domain.RedactionArea
 import io.github.nikhil914.pdfapp.domain.SearchQuery
+import io.github.nikhil914.pdfapp.domain.SignatureArt
 import io.github.nikhil914.pdfapp.engine.DocumentFile
 import io.github.nikhil914.pdfapp.engine.kite.KiteAnnotator
+import io.github.nikhil914.pdfapp.engine.kite.KiteSecurity
+import io.github.nikhil914.pdfapp.engine.kite.Pkcs12Reader
 import io.github.nikhil914.pdfapp.engine.pdfium.PdfiumEngine
 import io.github.nikhil914.pdfapp.reader.ReaderAction
 import io.github.nikhil914.pdfapp.reader.SidebarTab
+import io.github.nikhil914.pdfapp.security.SecurityDialog
+import io.github.nikhil914.pdfapp.security.SecurityTools
+import io.github.nikhil914.pdfapp.security.SignatureBook
+import io.github.nikhil914.pdfapp.security.ui.FileKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -64,6 +74,8 @@ private class FakeFiles(private val files: MutableMap<String, ByteArray>, privat
 
     override suspend fun pickFolder() = "folder"
 
+    override suspend fun pick(kind: FileKind): ByteArray? = null
+
     override suspend fun create(folder: String, name: String, bytes: ByteArray): String {
         val location = "$folder/" + freeName(name) { "$folder/$it" in files }
         files[location] = bytes
@@ -84,6 +96,7 @@ class AppTest {
             engine = PdfiumEngine(),
             library = library,
             annotator = KiteAnnotator(),
+            security = SecurityTools(KiteSecurity(), Pkcs12Reader, SignatureBook(MemoryStorage())),
             files = FakeFiles(files, saveTargets),
             scope = scope,
             cacheBytes = CACHE,
@@ -448,6 +461,116 @@ class AppTest {
         assertTrue(store.export(listOf(PdfFile("Part.pdf", part), PdfFile("Other.pdf", part))))
         assertEquals(setOf("folder/Part.pdf", "folder/Part (2).pdf", "folder/Other.pdf"), files.keys.toSet())
         assertContentEquals(byteArrayOf(1), files["folder/Part.pdf"])
+    }
+
+    private suspend fun Harness.openForm(): DocumentTab {
+        files["Form.pdf"] = javaClass.getResourceAsStream("/form.pdf")!!.use { it.readBytes() }
+        open("Form.pdf")
+        val tab = store.state.value.active!!
+        until("the form") { tab.editor.state.value.canEdit && tab.security.state.value.form.fields.isNotEmpty() }
+        return tab
+    }
+
+    private fun Harness.drag(vararg points: Offset) {
+        scene.press(PointerEventType.Move, points.first(), down = false)
+        scene.press(PointerEventType.Press, points.first(), down = true)
+        for (point in points.drop(1)) {
+            scene.press(PointerEventType.Move, point, down = true)
+            frame().close()
+        }
+        scene.press(PointerEventType.Release, points.last(), down = false)
+    }
+
+    @Test
+    fun fillsAForm() = run {
+        val tab = openForm()
+        fun value(name: String) = tab.security.state.value.let { state -> state.valuesOf(state.form.fields.first { it.name == name }) }
+        capture("form")
+        drag(onScreen(0, 57f, 842f - 327f))
+        until("the box to be ticked") { value("agree").isNotEmpty() }
+        drag(onScreen(0, 87f, 842f - 197f))
+        until("the button to be chosen") { value("size") == listOf("Large") }
+        drag(onScreen(0, 150f, 842f - 420f))
+        val born = tab.security.state.value.form.fields.first { it.name == "born" }
+        tab.security.setField(born, listOf("31/02/2000"))
+        capture("form-problem")
+        tab.security.setField(born, listOf("28/02/2000"))
+        store.save(tab)
+        until("saving") { !tab.editor.state.value.isModified && tab.security.state.value.draft.changes.isEmpty() }
+        val stored = KiteSecurity().form(DocumentFile(files.getValue("Form.pdf"))).fields.associate { it.name to it.values }
+        assertEquals(listOf("28/02/2000"), stored["born"])
+        assertEquals(listOf("Large"), stored["size"])
+        capture("form-saved")
+    }
+
+    @Test
+    fun drawsAndPlacesASignature() = run {
+        val tab = openForm()
+        tab.security.show(SecurityDialog.Signatures)
+        capture("signature-dialog")
+        val middle = Offset(scene.width() / 2, scene.height() / 2)
+        drag(middle, middle + Offset(40f, -30f), middle + Offset(60f, 20f), middle + Offset(100f, -20f))
+        capture("signature-drawn")
+        tab.security.show(null)
+        tab.security.startPlacing(
+            SignatureArt.Ink(listOf(listOf(InkPoint(2f, 20f), InkPoint(40f, 2f), InkPoint(60f, 22f), InkPoint(118f, 8f))), 120f, 24f, 2f, 0x1A3E9C),
+        )
+        settle()
+        drag(onScreen(0, 400f, 300f))
+        until("the spot") { tab.security.state.value.placing?.placement != null }
+        val before = tab.security.state.value.placing!!.placement!!.rect
+        drag(onScreen(0, 400f, 300f), onScreen(0, 380f, 320f), onScreen(0, 360f, 340f))
+        val moved = tab.security.state.value.placing!!.placement!!.rect
+        assertTrue(moved.left < before.left && moved.top < before.top, "the signature did not move")
+        capture("signature-placing")
+        val shown = session
+        tab.security.finishPlacing()
+        until("the signature") { session !== shown }
+        capture("signature-placed")
+        assertEquals("Add signature", tab.editor.state.value.undoLabel)
+    }
+
+    @Test
+    fun redactsWhatIsMarked() = run {
+        val tab = openForm()
+        session.store.dispatch(ReaderAction.Search(SearchQuery("Jane Doe")))
+        until("the search to finish") { !session.store.state.value.search.running }
+        tab.security.startRedacting()
+        settle()
+        // Over the picture.
+        drag(onScreen(0, 295f, 842f - 525f), onScreen(0, 340f, 842f - 510f), onScreen(0, 385f, 842f - 495f))
+        until("the mark") { tab.security.state.value.areas.size == 1 }
+        tab.security.mark(session.store.state.value.search.hits.flatMap { hit -> hit.rects.map { RedactionArea(hit.page, it, line = true) } })
+        capture("redaction-marked")
+        tab.security.show(SecurityDialog.Redact)
+        capture("redaction-question")
+        val shown = session
+        tab.security.redact()
+        until("the redacted version") { session !== shown && tab.security.state.value.dialog == SecurityDialog.Leftovers }
+        capture("redaction-leftovers")
+        tab.security.show(null)
+        assertTrue("Jane" !in session.store.state.value.content.getValue(0).text.text)
+        assertTrue(!tab.editor.state.value.canUndo)
+        capture("redacted")
+    }
+
+    @Test
+    fun securityDialogs() = run {
+        val tab = openForm()
+        for (dialog in listOf(SecurityDialog.Certificate, SecurityDialog.Protection, SecurityDialog.Properties, SecurityDialog.FlattenForm)) {
+            tab.security.show(dialog)
+            capture("dialog-${dialog.name.lowercase()}")
+        }
+        tab.security.protect(ProtectionSettings("open", "owner"))
+        until("the password") { tab.editor.state.value.file.password == "owner" && tab.security.state.value.details?.encrypted == true }
+        store.save(tab)
+        until("saving") { !tab.editor.state.value.isModified }
+        store.close(tab)
+        until("the tab to close") { store.state.value.tabs.isEmpty() }
+        store.open("Form.pdf")
+        until("the password question") { store.state.value.password != null }
+        store.submitPassword("open")
+        until("the document") { store.state.value.active != null }
     }
 
     @Test

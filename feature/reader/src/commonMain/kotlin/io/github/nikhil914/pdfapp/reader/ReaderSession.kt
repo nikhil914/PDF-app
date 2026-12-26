@@ -10,6 +10,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Everything belonging to one open tab. It outlives the screen, so switching tabs keeps its place. */
@@ -43,7 +44,11 @@ class ReaderSession(
         val (tiles, pages) = wanted(viewport)
         store.dispatch(ReaderAction.NeedContent(pages))
         images.show(tiles, pages)
-        withTimeoutOrNull(WARM_UP) { images.awaitTiles() }
+        withTimeoutOrNull(WARM_UP) {
+            images.awaitTiles()
+            // Tools laid over a page go away while its content is missing, and a text field would lose the focus.
+            store.state.first { it.content.keys.containsAll(pages) }
+        }
     }
 
     /** The page at or nearest to [position], in canvas pixels; null until its content has loaded. */
