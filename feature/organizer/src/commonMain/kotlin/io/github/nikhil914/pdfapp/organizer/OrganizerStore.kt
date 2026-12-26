@@ -246,8 +246,9 @@ class OrganizerStore(
         editor.compress(source, level).also { small ->
             val saved = source.bytes.size - small.size
             if (saved > 0) {
+                val percent = (saved * 100L / source.bytes.size).toInt()
                 val sizes = "From ${readableSize(source.bytes.size)} to ${readableSize(small.size)}."
-                say("$sizes Save the document to keep it that way, or undo it.", "${readableSize(saved)} smaller")
+                say("$sizes Save the document to keep it that way, or undo it.", if (percent > 0) "$percent% smaller" else "A little smaller")
             } else {
                 say("The document is already as small as this setting makes it.")
             }

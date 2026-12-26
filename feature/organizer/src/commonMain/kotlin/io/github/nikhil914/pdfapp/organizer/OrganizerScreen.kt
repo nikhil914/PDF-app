@@ -290,7 +290,7 @@ private fun Selected(store: OrganizerStore, state: OrganizerState, modifier: Mod
     }
 }
 
-private typealias Entry = @Composable (text: String, icon: ImageVector?, enabled: Boolean, action: () -> Unit) -> Unit
+private typealias Entry = @Composable (text: String, icon: ImageVector, enabled: Boolean, action: () -> Unit) -> Unit
 
 @Composable
 private fun InsertMenu(store: OrganizerStore, enabled: Boolean, modifier: Modifier) =
@@ -300,9 +300,9 @@ private fun InsertMenu(store: OrganizerStore, enabled: Boolean, modifier: Modifi
 private fun InsertEntries(store: OrganizerStore, enabled: Boolean, entry: Entry) {
     entry("Pages from a PDF…", AppIcons.Document, enabled) { store.insertFiles(FileKind.Pdf) }
     entry("Pictures as pages…", AppIcons.Pictures, enabled) { store.insertFiles(FileKind.Image) }
-    entry("Blank page", null, enabled) { store.insertBlank(PagePattern.Blank) }
-    entry("Lined page", null, enabled) { store.insertBlank(PagePattern.Lined) }
-    entry("Grid page", null, enabled) { store.insertBlank(PagePattern.Grid) }
+    entry("Blank page", AppIcons.BlankPage, enabled) { store.insertBlank(PagePattern.Blank) }
+    entry("Lined page", AppIcons.LinedPage, enabled) { store.insertBlank(PagePattern.Lined) }
+    entry("Grid page", AppIcons.GridPage, enabled) { store.insertBlank(PagePattern.Grid) }
 }
 
 @Composable
@@ -311,10 +311,10 @@ private fun AddMenu(store: OrganizerStore, state: OrganizerState, enabled: Boole
 
 @Composable
 private fun AddEntries(store: OrganizerStore, state: OrganizerState, entry: Entry, onTool: (Tool) -> Unit) {
-    entry("Text…", null, true) { onTool(Tool.TextBox()) }
+    entry("Text…", AppIcons.PageText, true) { onTool(Tool.TextBox()) }
     entry("Picture…", AppIcons.Pictures, true) { store.pickPicture { onTool(Tool.Picture(it)) } }
-    entry("Watermark…", null, true) { onTool(Tool.Watermark) }
-    entry("Header, footer and page numbers…", null, true) { onTool(Tool.HeaderFooter) }
+    entry("Watermark…", AppIcons.Watermark, true) { onTool(Tool.Watermark) }
+    entry("Header, footer and page numbers…", AppIcons.HeaderFooter, true) { onTool(Tool.HeaderFooter) }
     if (state.marks.isNotEmpty()) entry("Added items…", AppIcons.List, true) { onTool(Tool.Marks) }
 }
 
