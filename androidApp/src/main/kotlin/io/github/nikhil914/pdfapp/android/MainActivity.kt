@@ -1,0 +1,156 @@
+package io.github.nikhil914.pdfapp.android
+
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ContentResolver
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.core.content.IntentCompat
+import androidx.lifecycle.lifecycleScope
+import io.github.nikhil914.pdfapp.app.App
+import io.github.nikhil914.pdfapp.app.AppStore
+import io.github.nikhil914.pdfapp.app.TabAction
+import kotlinx.coroutines.launch
+
+class MainActivity : ComponentActivity(), SystemDialogs.Host {
+    private val app get() = application as PdfApplication
+    private val store: AppStore get() = app.store
+
+    private val documents = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (!app.dialogs.deliver(uris)) uris.forEach(::open)
+    }
+    private val otherDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        app.dialogs.deliver(listOfNotNull(uri))
+    }
+    private val pictures = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        app.dialogs.deliver(uris)
+    }
+    private val newDocument = registerForActivityResult(ActivityResultContracts.CreateDocument("application/pdf"), ::created)
+
+    // With a more exact type some providers would add an ending of their own to the name.
+    private val newOther = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream"), ::created)
+
+    private fun created(uri: Uri?) {
+        if (!app.dialogs.deliver(listOfNotNull(uri)) && uri != null) {
+            store.fail("The app was restarted before the file could be saved, so the new file is empty.")
+        }
+    }
+    private val folder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        app.dialogs.deliver(listOfNotNull(uri))
+    }
+
+    private val file = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        app.dialogs.deliver(listOfNotNull(uri))
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        app.dialogs.host = this
+        if (savedInstanceState == null) {
+            openFrom(intent)
+        } else if (store.state.value.tabs.isEmpty()) {
+            // The process was stopped in the background.
+            savedInstanceState.getStringArrayList(OPEN_TABS)?.forEach(store::open)
+        }
+        setContent {
+            val state by store.state.collectAsState()
+            BackHandler(enabled = state.active != null) { store.show(null) }
+            App(
+                store = store,
+                library = app.library,
+                onOpenUri = ::browse,
+                onCopy = ::copy,
+                modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
+                actions = remember {
+                    listOf(
+                        TabAction("Share…") { tab -> lifecycleScope.launch { share(this@MainActivity, tab)?.let(store::fail) } },
+                        TabAction("Print…") { tab -> lifecycleScope.launch { print(this@MainActivity, tab)?.let(store::fail) } },
+                    )
+                },
+            )
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        store.keepDrafts()
+    }
+
+    override fun onDestroy() {
+        if (app.dialogs.host === this) app.dialogs.host = null
+        super.onDestroy()
+    }
+
+    override fun openDocuments() = documents.launch(arrayOf("application/pdf"))
+
+    override fun openOther() = otherDocument.launch(arrayOf("*/*"))
+
+    override fun openPictures() = pictures.launch(arrayOf("image/jpeg", "image/png"))
+
+    override fun createDocument(name: String) =
+        (if (name.endsWith(".pdf", ignoreCase = true)) newDocument else newOther).launch(name)
+
+    override fun openFolder() = folder.launch(null)
+
+    override fun openFile(type: String) = file.launch(arrayOf(type))
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openFrom(intent)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putStringArrayList(OPEN_TABS, ArrayList(store.state.value.tabs.map { it.location }))
+    }
+
+    private fun openFrom(intent: Intent) {
+        val uris = when (intent.action) {
+            Intent.ACTION_VIEW -> listOfNotNull(intent.data)
+            Intent.ACTION_SEND ->
+                listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+            Intent.ACTION_SEND_MULTIPLE ->
+                IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty()
+            else -> emptyList()
+        }
+        // Another app must not be able to point this one at its own private files.
+        uris.filter { it.scheme == ContentResolver.SCHEME_CONTENT && it.authority != "$packageName.files" }.forEach(::open)
+    }
+
+    private fun open(uri: Uri) {
+        app.files.keepAccess(uri)
+        store.open(uri.toString())
+    }
+
+    private fun browse(uri: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(uri)))
+        } catch (_: ActivityNotFoundException) {
+            store.fail("No app on this device can open $uri")
+        }
+    }
+
+    private fun copy(text: String) {
+        if (text.isEmpty()) return
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("PDF text", text))
+    }
+
+    private companion object {
+        const val OPEN_TABS = "open-tabs"
+    }
+}
