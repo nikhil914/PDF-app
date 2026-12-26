@@ -43,9 +43,11 @@ import io.github.nikhil914.pdfapp.speech.VoiceList
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import java.io.File
+import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -122,7 +124,7 @@ class ReadAloudTest {
             test.waitForIdle()
         }
 
-        fun capture(name: String) {
+        fun capture(name: String): Bitmap {
             // Pages are drawn on other threads.
             var last = -1
             var since = System.nanoTime()
@@ -138,6 +140,17 @@ class ReadAloudTest {
             val folder = File("build/screenshots").apply { mkdirs() }
             val png = Image.makeFromBitmap(image.asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)
             folder.resolve("aloud-$name.png").writeBytes(assertNotNull(png).bytes)
+            return image.asSkiaBitmap()
+        }
+
+        /** How many pixels have the colour of a marked sentence on white paper. */
+        fun Bitmap.marks(): Int {
+            var found = 0
+            for (y in 0 until height) for (x in 0 until width) {
+                val color = getColor(x, y)
+                if (abs((color shr 16 and 255) - 249) <= 2 && abs((color shr 8 and 255) - 222) <= 2 && abs((color and 255) - 212) <= 2) found++
+            }
+            return found
         }
     }
 
@@ -191,7 +204,7 @@ class ReadAloudTest {
         hears("The survey crew")
         voices.word("The survey crew left the ".length)
         until("the word") { now.word?.let { now.sentence?.text?.substring(it) } == "harbour" }
-        capture("phone")
+        assertTrue(capture("phone").marks() > 1_000, "the sentence is not marked")
 
         tap("Pause")
         until("silence") { voices.speaking == null && now.status == NarrationStatus.Paused }
@@ -220,7 +233,7 @@ class ReadAloudTest {
         until("the second page") { session.viewport.currentPage == 1 }
         capture("phone-second-page")
 
-        repeat(3) { scroll(0.4f, 0.8f) }
+        repeat(3) { scroll(0.7f, 0.2f) }
         until("the way back") { shows("Back to page 2") }
         val place = session.viewport.offset
         repeat(2) { finishSentence() }
@@ -290,7 +303,7 @@ class ReadAloudTest {
         repeat(2) { finishSentence() }
         voices.word(3)
         until("the word") { now.word != null }
-        capture("wide")
+        assertTrue(capture("wide").marks() > 1_000, "the sentence is not marked")
         tap("Voice and speed")
         capture("wide-voices")
     }

@@ -2,7 +2,6 @@ package io.github.nikhil914.pdfapp.readaloud
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -21,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import io.github.nikhil914.pdfapp.domain.CoordinateMapper
 import io.github.nikhil914.pdfapp.domain.PageText
 import io.github.nikhil914.pdfapp.domain.PdfRect
+import io.github.nikhil914.pdfapp.domain.ReadingMode
 import io.github.nikhil914.pdfapp.domain.ViewRect
 import io.github.nikhil914.pdfapp.reader.ReaderAction
 import io.github.nikhil914.pdfapp.reader.ReaderSession
@@ -36,7 +36,8 @@ fun BoxScope.SpokenMarks(narrator: Narrator, document: SpokenDocument, session: 
     val sentence = now.sentence?.takeIf { now.document === document } ?: return
     val reader by session.store.state.collectAsState()
     val text = reader.content[page]?.text ?: return
-    val color = MaterialTheme.colorScheme.primary
+    // The colours of the page are chosen apart from those of the app.
+    val color = if (reader.readingMode == ReadingMode.Dark || reader.readingMode == ReadingMode.SmartInvert) ON_DARK else ON_PAPER
     val lines = remember(sentence, text) { text.rects(sentence, page) }
     val word = remember(sentence, text, now.word) { now.word?.let { text.rects(sentence, page, it) }.orEmpty() }
     if (lines.isEmpty()) return
@@ -121,5 +122,7 @@ private fun target(now: Narration): Target? {
     return Target(page, ranges.first())
 }
 
-private const val SENTENCE_ALPHA = 0.16f
-private const val WORD_ALPHA = 0.34f
+private val ON_PAPER = Color(0xFFE0592A)
+private val ON_DARK = Color(0xFFFFB59A)
+private const val SENTENCE_ALPHA = 0.2f
+private const val WORD_ALPHA = 0.4f
