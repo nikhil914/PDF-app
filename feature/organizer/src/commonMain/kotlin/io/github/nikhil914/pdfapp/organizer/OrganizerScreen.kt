@@ -3,29 +3,22 @@ package io.github.nikhil914.pdfapp.organizer
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -33,7 +26,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -45,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
@@ -62,9 +55,14 @@ import androidx.compose.ui.unit.dp
 import io.github.nikhil914.pdfapp.designsystem.AppIcons
 import io.github.nikhil914.pdfapp.designsystem.Banner
 import io.github.nikhil914.pdfapp.designsystem.EmptyState
+import io.github.nikhil914.pdfapp.designsystem.IconAction
+import io.github.nikhil914.pdfapp.designsystem.MenuEntry
 import io.github.nikhil914.pdfapp.designsystem.OnBack
 import io.github.nikhil914.pdfapp.designsystem.Tone
+import io.github.nikhil914.pdfapp.designsystem.ToolBadge
+import io.github.nikhil914.pdfapp.designsystem.ToolButton
 import io.github.nikhil914.pdfapp.designsystem.ToolFamily
+import io.github.nikhil914.pdfapp.designsystem.colors
 import io.github.nikhil914.pdfapp.domain.PagePattern
 import io.github.nikhil914.pdfapp.engine.PlacedMark
 import kotlinx.coroutines.flow.first
@@ -129,15 +127,14 @@ fun OrganizerScreen(
                     .focusable(),
             ) {
                 TitleBar(store, state, title, leave)
-                ActionBar(store, state, withSelection = !compact) { tool = it }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                if (!compact) ActionBar(store, state, compact = false) { tool = it }
                 Notices(state)
                 if (state.plan.size == 0) {
                     EmptyPlan(store, Modifier.weight(1f).fillMaxWidth())
                 } else {
                     PageGrid(store, state, thumbnails, grid, Modifier.weight(1f).fillMaxWidth())
                 }
-                if (compact && state.selection.isNotEmpty()) SelectionBar(store, state) { tool = it }
+                if (compact) ActionBar(store, state, compact = true) { tool = it }
             }
             tool?.let {
                 OpenTool(it, store, state, thumbnails) { next ->
@@ -149,13 +146,7 @@ fun OrganizerScreen(
         }
     }
     state.password?.let { PasswordDialog(it, store::answerPassword) }
-    state.message?.let { message ->
-        AlertDialog(
-            onDismissRequest = store::dismissMessage,
-            text = { Text(message) },
-            confirmButton = { TextButton(store::dismissMessage) { Text("OK") } },
-        )
-    }
+    state.message?.let { ResultDialog(it, state.success, store::dismissMessage) }
     if (discarding) {
         AlertDialog(
             onDismissRequest = { discarding = false },
@@ -212,9 +203,9 @@ private fun OpenTool(
 
 @Composable
 private fun TitleBar(store: OrganizerStore, state: OrganizerState, title: String, onLeave: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(4.dp, 4.dp, 12.dp, 0.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onLeave) { Icon(AppIcons.Close, "Close the page organizer") }
-        Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
+    Row(Modifier.fillMaxWidth().padding(4.dp, 4.dp, 12.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconAction(AppIcons.Close, "Close the page organizer", onLeave)
+        Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
             Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
             Text(
                 pageCount(state.plan.size),
@@ -222,101 +213,133 @@ private fun TitleBar(store: OrganizerStore, state: OrganizerState, title: String
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Button(store::apply, enabled = state.busy == null && state.plan.size > 0) {
+        IconAction(AppIcons.Undo, state.history.undoLabel?.let { "Undo: $it" } ?: "Undo", store::undo, enabled = state.history.canUndo)
+        IconAction(AppIcons.Redo, state.history.redoLabel?.let { "Redo: $it" } ?: "Redo", store::redo, enabled = state.history.canRedo)
+        Button(store::apply, Modifier.padding(start = 4.dp), enabled = state.busy == null && state.plan.size > 0) {
             Text(if (store.isNewFile) "Save" else "Done")
         }
     }
 }
 
+/**
+ * What can be done with the document, or with the selected pages while there are some. On a phone
+ * it lies at the bottom and keeps what does not fit under "More".
+ */
 @Composable
-private fun ActionBar(store: OrganizerStore, state: OrganizerState, withSelection: Boolean, onTool: (Tool) -> Unit) {
+private fun ActionBar(store: OrganizerStore, state: OrganizerState, compact: Boolean, onTool: (Tool) -> Unit) {
     val mayArrange = store.isNewFile || state.info?.mayArrange == true
-    val mayMark = state.info?.mayModify == true
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TextButton(store::undo, enabled = state.history.canUndo) { Text("Undo") }
-        TextButton(store::redo, enabled = state.history.canRedo) { Text("Redo") }
-        Separator()
-        MenuButton("Insert", enabled = mayArrange) { entry ->
-            entry("Pages from a PDF…") { store.insertFiles(FileKind.Pdf) }
-            entry("Pictures as pages…") { store.insertFiles(FileKind.Image) }
-            HorizontalDivider()
-            entry("Blank page") { store.insertBlank(PagePattern.Blank) }
-            entry("Lined page") { store.insertBlank(PagePattern.Lined) }
-            entry("Grid page") { store.insertBlank(PagePattern.Grid) }
-        }
-        if (!store.isNewFile) {
-            MenuButton("Add", enabled = mayMark) { entry ->
-                entry("Text…") { onTool(Tool.TextBox()) }
-                entry("Picture…") { store.pickPicture { onTool(Tool.Picture(it)) } }
-                entry("Watermark…") { onTool(Tool.Watermark) }
-                entry("Header, footer and page numbers…") { onTool(Tool.HeaderFooter) }
-                if (state.marks.isNotEmpty()) {
-                    HorizontalDivider()
-                    entry("Added items…") { onTool(Tool.Marks) }
+    val mayMark = !store.isNewFile && state.info?.mayModify == true
+    val selecting = state.selection.isNotEmpty()
+    Surface(color = if (selecting) ToolFamily.Organize.colors.container else MaterialTheme.colorScheme.surfaceContainer) {
+        Column(Modifier.fillMaxWidth()) {
+            if (selecting && compact) Selected(store, state, Modifier.fillMaxWidth().padding(start = 16.dp))
+            Row(
+                Modifier.fillMaxWidth().padding(4.dp),
+                horizontalArrangement = if (compact) Arrangement.SpaceEvenly else Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // On a phone everything shares the width. With more room each is as wide as its name.
+                val size = if (compact) Modifier.weight(1f) else Modifier
+                if (selecting) {
+                    if (!compact) Selected(store, state, Modifier.padding(start = 12.dp, end = 12.dp))
+                    ToolButton(AppIcons.RotateRight, "Rotate right", { store.rotate(1) }, size, enabled = mayArrange)
+                    ToolButton(AppIcons.Duplicate, "Duplicate", store::duplicate, size, enabled = mayArrange)
+                    ToolButton(AppIcons.Extract, "Extract", store::extract, size, enabled = mayArrange)
+                    ToolButton(AppIcons.Delete, "Delete", store::delete, size, enabled = mayArrange)
+                    if (!compact) {
+                        ToolButton(AppIcons.RotateLeft, "Rotate left", { store.rotate(-1) }, enabled = mayArrange)
+                        ToolButton(AppIcons.Crop, "Crop", { onTool(Tool.Crop) }, enabled = mayArrange)
+                        InsertMenu(store, mayArrange, size)
+                        AddMenu(store, state, mayMark, size, onTool)
+                    } else {
+                        MenuTool(AppIcons.More, "More", enabled = true, size) { entry ->
+                            entry("Rotate left", AppIcons.RotateLeft, mayArrange) { store.rotate(-1) }
+                            entry("Crop…", AppIcons.Crop, mayArrange) { onTool(Tool.Crop) }
+                            HorizontalDivider()
+                            InsertEntries(store, mayArrange, entry)
+                            if (mayMark) {
+                                HorizontalDivider()
+                                AddEntries(store, state, entry, onTool)
+                            }
+                        }
+                    }
+                } else {
+                    InsertMenu(store, mayArrange, size)
+                    if (!store.isNewFile) AddMenu(store, state, mayMark, size, onTool)
+                    ToolButton(AppIcons.Check, "Select all", store::selectAll, size, enabled = state.plan.size > 0)
+                    ToolButton(AppIcons.Split, "Split", { onTool(Tool.Split) }, size, enabled = state.plan.size > 0)
+                    if (!store.isNewFile) ToolButton(AppIcons.Shrink, "Make smaller", { onTool(Tool.Compress) }, size, enabled = mayMark)
                 }
             }
         }
-        MenuButton("Document", enabled = state.plan.size > 0) { entry ->
-            entry("Select all pages") { store.selectAll() }
-            entry("Split into files…") { onTool(Tool.Split) }
-            if (!store.isNewFile && mayMark) entry("Make the file smaller…") { onTool(Tool.Compress) }
-        }
-        if (withSelection && state.selection.isNotEmpty()) {
-            Separator()
-            SelectionActions(store, state, mayArrange, onTool)
-        }
-    }
-}
-
-/** What can be done with the selected pages, for screens too narrow to hold it all in [ActionBar]. */
-@Composable
-private fun SelectionBar(store: OrganizerStore, state: OrganizerState, onTool: (Tool) -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) { SelectionActions(store, state, store.isNewFile || state.info?.mayArrange == true, onTool) }
     }
 }
 
 @Composable
-private fun SelectionActions(store: OrganizerStore, state: OrganizerState, mayArrange: Boolean, onTool: (Tool) -> Unit) {
-    Text("${state.selection.size} selected", Modifier.padding(horizontal = 8.dp), style = MaterialTheme.typography.labelLarge)
-    TextButton({ store.rotate(-1) }, enabled = mayArrange) { Text("Rotate left") }
-    TextButton({ store.rotate(1) }, enabled = mayArrange) { Text("Rotate right") }
-    TextButton(store::delete, enabled = mayArrange) { Text("Delete") }
-    TextButton(store::duplicate, enabled = mayArrange) { Text("Duplicate") }
-    TextButton({ onTool(Tool.Crop) }, enabled = mayArrange) { Text("Crop") }
-    TextButton(store::extract, enabled = mayArrange) { Text("Extract") }
-    TextButton(store::clearSelection) { Text("Clear") }
+private fun Selected(store: OrganizerStore, state: OrganizerState, modifier: Modifier) {
+    val color = ToolFamily.Organize.colors.content
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        val count = state.selection.size
+        Text(
+            if (count == 1) "1 page selected" else "$count pages selected",
+            Modifier.weight(1f, fill = false),
+            color = color,
+            style = MaterialTheme.typography.labelLarge,
+        )
+        IconAction(AppIcons.Close, "Clear the selection", store::clearSelection, tint = color)
+    }
+}
+
+private typealias Entry = @Composable (text: String, icon: ImageVector?, enabled: Boolean, action: () -> Unit) -> Unit
+
+@Composable
+private fun InsertMenu(store: OrganizerStore, enabled: Boolean, modifier: Modifier) =
+    MenuTool(AppIcons.Add, "Insert", enabled, modifier) { entry -> InsertEntries(store, true, entry) }
+
+@Composable
+private fun InsertEntries(store: OrganizerStore, enabled: Boolean, entry: Entry) {
+    entry("Pages from a PDF…", AppIcons.Document, enabled) { store.insertFiles(FileKind.Pdf) }
+    entry("Pictures as pages…", AppIcons.Pictures, enabled) { store.insertFiles(FileKind.Image) }
+    entry("Blank page", null, enabled) { store.insertBlank(PagePattern.Blank) }
+    entry("Lined page", null, enabled) { store.insertBlank(PagePattern.Lined) }
+    entry("Grid page", null, enabled) { store.insertBlank(PagePattern.Grid) }
 }
 
 @Composable
-private fun Separator() = VerticalDivider(Modifier.height(24.dp).padding(horizontal = 4.dp))
+private fun AddMenu(store: OrganizerStore, state: OrganizerState, enabled: Boolean, modifier: Modifier, onTool: (Tool) -> Unit) =
+    MenuTool(AppIcons.MarkUp, "Add to pages", enabled, modifier) { entry -> AddEntries(store, state, entry, onTool) }
 
 @Composable
-private fun MenuButton(
+private fun AddEntries(store: OrganizerStore, state: OrganizerState, entry: Entry, onTool: (Tool) -> Unit) {
+    entry("Text…", null, true) { onTool(Tool.TextBox()) }
+    entry("Picture…", AppIcons.Pictures, true) { store.pickPicture { onTool(Tool.Picture(it)) } }
+    entry("Watermark…", null, true) { onTool(Tool.Watermark) }
+    entry("Header, footer and page numbers…", null, true) { onTool(Tool.HeaderFooter) }
+    if (state.marks.isNotEmpty()) entry("Added items…", AppIcons.List, true) { onTool(Tool.Marks) }
+}
+
+/** A tool that opens a menu. */
+@Composable
+private fun MenuTool(
+    icon: ImageVector,
     label: String,
     enabled: Boolean,
-    content: @Composable (entry: @Composable (String, () -> Unit) -> Unit) -> Unit,
+    modifier: Modifier,
+    content: @Composable (entry: Entry) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    Box {
-        TextButton({ open = true }, enabled = enabled) {
-            Text(label)
-            Icon(Icons.Default.ArrowDropDown, null)
-        }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        ToolButton(icon, label, { open = true }, enabled = enabled)
         DropdownMenu(open, { open = false }) {
-            content { text, action ->
-                DropdownMenuItem(
-                    text = { Text(text) },
+            content { text, entryIcon, entryEnabled, action ->
+                MenuEntry(
+                    text,
+                    entryIcon,
                     onClick = {
                         open = false
                         action()
                     },
+                    enabled = entryEnabled,
                 )
             }
         }
@@ -348,6 +371,16 @@ private fun EmptyPlan(store: OrganizerStore, modifier: Modifier) {
         }
     }
 }
+
+/** What came of a tool. [success] is the headline when it went well. */
+@Composable
+private fun ResultDialog(message: String, success: String?, onDismiss: () -> Unit) = AlertDialog(
+    onDismissRequest = onDismiss,
+    icon = success?.let { { ToolBadge(AppIcons.Done, ToolFamily.Organize, size = 56.dp) } },
+    title = success?.let { { Text(it) } },
+    text = { Text(message) },
+    confirmButton = { Button(onDismiss) { Text("OK") } },
+)
 
 /** Covers the screen, so nothing can be changed halfway through. */
 @Composable
