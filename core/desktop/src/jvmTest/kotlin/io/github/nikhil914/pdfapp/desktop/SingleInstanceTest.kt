@@ -8,6 +8,8 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** File locks belong to a process, so the second launch really is one. */
 class SingleInstanceTest {
@@ -18,7 +20,7 @@ class SingleInstanceTest {
         folder.deleteRecursively()
     }
 
-    private fun launch(vararg files: String): String {
+    private fun launch(vararg files: String, folder: File = this.folder): String {
         val java = File(System.getProperty("java.home"), "bin/java").path
         val command = listOf(java, "-cp", System.getProperty("java.class.path"), SecondLaunch::class.java.name, folder.path)
         val process = ProcessBuilder(command + files).redirectError(ProcessBuilder.Redirect.DISCARD).start()
@@ -37,9 +39,26 @@ class SingleInstanceTest {
         }
     }
 
+    /** A path too long for a socket stands in for the redirected folders of Store apps. */
+    @Test
+    fun filesAreHandedOverWhereSocketsCannotBeReached() {
+        val deep = folder.resolve("a".repeat(120))
+        val received = LinkedBlockingQueue<List<String>>()
+        assertNotNull(SingleInstance.claim(deep, emptyList())).use { first ->
+            first.listen(received::add)
+            assertTrue(deep.resolve("instance.port").isFile)
+            assertEquals("handed over", launch("/tmp/first page.pdf", folder = deep))
+            assertEquals(listOf("/tmp/first page.pdf"), received.poll(5, TimeUnit.SECONDS))
+            deep.resolve("instance.port").run { writeText(readText().substringBefore(' ') + " wrong") }
+            assertEquals("first", launch("/tmp/second.pdf", folder = deep))
+            assertNull(received.poll())
+        }
+    }
+
     @Test
     fun aCrashDoesNotBlockTheNextLaunch() {
         folder.resolve("instance.sock").writeText("stale")
+        folder.resolve("instance.port").writeText("1 stale")
         assertEquals("first", launch("/tmp/a.pdf"))
         assertEquals("first", launch("/tmp/a.pdf"))
     }
