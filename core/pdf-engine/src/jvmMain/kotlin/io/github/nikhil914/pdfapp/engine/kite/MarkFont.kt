@@ -1,6 +1,6 @@
 package io.github.nikhil914.pdfapp.engine.kite
 
-import io.github.nikhil914.pdfapp.engine.PdfEditException
+import io.github.nikhil914.pdfapp.engine.PageEditException
 import io.github.yuroyami.kitepdf.core.font.TrueTypeFont
 import io.github.yuroyami.kitepdf.writer.EmbeddedFont
 
@@ -23,7 +23,7 @@ internal class MarkFont private constructor(resource: String) {
             if (code != '\n'.code && (metrics.glyphIdForCodePoint(code) == 0 || needsShaping(code))) missing += String(Character.toChars(code))
         }
         if (missing.isNotEmpty()) {
-            throw PdfEditException(PdfEditException.Reason.MissingCharacters, missing.take(MAX_SHOWN).joinToString(" "))
+            throw PageEditException(PageEditException.Reason.MissingCharacters, missing.take(MAX_SHOWN).joinToString(" "))
         }
     }
 

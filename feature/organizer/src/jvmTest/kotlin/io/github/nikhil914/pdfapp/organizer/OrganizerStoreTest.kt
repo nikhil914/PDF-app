@@ -8,7 +8,7 @@ import io.github.nikhil914.pdfapp.domain.PagePattern
 import io.github.nikhil914.pdfapp.domain.PageSplit
 import io.github.nikhil914.pdfapp.domain.PdfPageSize
 import io.github.nikhil914.pdfapp.domain.SourceId
-import io.github.nikhil914.pdfapp.engine.PdfSource
+import io.github.nikhil914.pdfapp.engine.DocumentFile
 import io.github.nikhil914.pdfapp.engine.kite.KitePageEditor
 import io.github.nikhil914.pdfapp.engine.pdfium.PdfiumEngine
 import kotlinx.coroutines.CoroutineScope
@@ -31,21 +31,23 @@ class OrganizerStoreTest {
     private val engine = PdfiumEngine()
     private val editor = KitePageEditor()
 
-    private class FakeHost(var file: PdfSource) : OrganizerHost {
+    private class FakeHost(var file: DocumentFile) : OrganizerHost {
         var picks = emptyList<OrganizerFile>()
         val exported = ArrayList<OrganizerFile>()
         val replaced = ArrayList<Pair<String, PageMap?>>()
 
         override suspend fun current() = file
 
-        override suspend fun replace(label: String, pages: PageMap?, change: suspend (PdfSource) -> ByteArray) {
-            file = PdfSource(change(file), file.password)
+        override suspend fun replace(label: String, pages: PageMap?, change: suspend (DocumentFile) -> ByteArray) {
+            file = DocumentFile(change(file), file.password)
             replaced += label to pages
         }
 
         override suspend fun pick(kind: FileKind) = picks
 
         override suspend fun export(files: List<OrganizerFile>): Boolean = exported.addAll(files)
+
+        override fun today() = "26 Dec 2026"
     }
 
     private inner class Fixture(val scope: CoroutineScope, val host: FakeHost, val store: OrganizerStore) {
@@ -71,7 +73,7 @@ class OrganizerStoreTest {
         val document = if (newFile) null else engine.open(bytes)
         val job = Job(coroutineContext[Job])
         val scope = CoroutineScope(coroutineContext + job)
-        val host = FakeHost(PdfSource(bytes))
+        val host = FakeHost(DocumentFile(bytes))
         val fixture = Fixture(scope, host, OrganizerStore(document, "Sample", engine, editor, host, scope))
         fixture.idle()
         fixture.block()
@@ -220,10 +222,10 @@ class OrganizerStoreTest {
 
     @Test
     fun changesATextBoxAfterItsPageMoved() = runBlocking {
-        val marked = editor.addMark(PdfSource(sample("sample.pdf")), setOf(2), PageMark.TextBox("Old", 50f, 50f, 100f))
+        val marked = editor.addMark(DocumentFile(sample("sample.pdf")), setOf(2), PageMark.TextBox("Old", 50f, 50f, 100f))
         val document = engine.open(marked)
         val job = Job(coroutineContext[Job])
-        val host = FakeHost(PdfSource(marked))
+        val host = FakeHost(DocumentFile(marked))
         val store = OrganizerStore(document, "Sample", engine, editor, host, CoroutineScope(coroutineContext + job))
         withTimeout(20_000) { store.state.first { it.busy == null } }
         store.move(setOf(store.state.value.plan.pages[2].id), 0)
@@ -251,11 +253,16 @@ class OrganizerStoreTest {
     @Test
     fun previewsAMarkOnOnePage() = organize {
         val page = store.singlePage(2)
-        val preview = store.preview(page, PageMark.TextBox("Zebra", 50f, 50f, 100f))
-        assertEquals(1, preview.pageCount)
-        assertTrue("Zebra" in preview.text(0).text && "Page 3" in preview.text(0).text)
-        assertTrue(preview.links(0).none { it.target is LinkTarget.Page })
-        preview.close()
+        engine.open(page.bytes).let { file ->
+            assertEquals(1, file.pageCount)
+            assertTrue("Page 3" in file.text(0).text)
+            file.close()
+        }
+        val plain = store.preview(page, null, 400)
+        val marked = store.preview(page, PageMark.TextBox("Zebra", 50f, 300f, 100f), 400)
+        assertEquals(400, maxOf(plain.width, plain.height))
+        assertEquals(plain.width to plain.height, marked.width to marked.height)
+        assertFalse(plain.rgba.contentEquals(marked.rgba))
     }
 
     @Test

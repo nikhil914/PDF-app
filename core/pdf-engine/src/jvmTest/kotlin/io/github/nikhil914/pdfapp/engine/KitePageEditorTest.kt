@@ -17,7 +17,7 @@ import io.github.nikhil914.pdfapp.domain.SearchQuery
 import io.github.nikhil914.pdfapp.domain.SourceId
 import io.github.nikhil914.pdfapp.domain.TextSearcher
 import io.github.nikhil914.pdfapp.domain.ViewRect
-import io.github.nikhil914.pdfapp.engine.PdfEditException.Reason
+import io.github.nikhil914.pdfapp.engine.PageEditException.Reason
 import io.github.nikhil914.pdfapp.engine.kite.KitePageEditor
 import io.github.nikhil914.pdfapp.engine.pdfium.PdfiumEngine
 import io.github.yuroyami.kitepdf.PdfDocument
@@ -47,7 +47,7 @@ import kotlin.test.assertTrue
 /** Every result is read back with PDFium, which shares no code with the editor. */
 class KitePageEditorTest {
     private val editor: PdfPageEditor = KitePageEditor()
-    private val sample = PdfSource(resource("sample.pdf"))
+    private val sample = DocumentFile(resource("sample.pdf"))
     private val plan = PagePlan.of(
         listOf(PdfPageSize(400f, 600f), PdfPageSize(600f, 400f), PdfPageSize(400f, 600f), PdfPageSize(320f, 120f)),
     )
@@ -179,8 +179,8 @@ class KitePageEditorTest {
         val pages = PagePattern.entries.map { NewPage(PageOrigin.Blank(it), a4) } +
             listOf(NewPage(PageOrigin.Picture(png), a4), NewPage(PageOrigin.Picture(jpeg), a4))
         val others = mapOf(
-            png to PdfSource(picture("png", 200, 100, Color(255, 0, 0, 128))),
-            jpeg to PdfSource(picture("jpg", 100, 300, Color.BLUE)),
+            png to DocumentFile(picture("png", 200, 100, Color(255, 0, 0, 128))),
+            jpeg to DocumentFile(picture("jpg", 100, 300, Color.BLUE)),
         )
         read(editor.arrange(null, PagePlan.Empty.insert(0, pages), others)) { document ->
             assertEquals(List(5) { a4 }, document.pageSizes)
@@ -209,21 +209,21 @@ class KitePageEditorTest {
                 assertTrue(rect.width > rect.height, "page $page is sideways: $rect")
             }
         }
-        assertEquals(mark, editor.marks(PdfSource(result)).single().textBox)
+        assertEquals(mark, editor.marks(DocumentFile(result)).single().textBox)
     }
 
     @Test
     fun removingAMarkRestoresThePage() = runBlocking {
         val once = editor.addMark(sample, setOf(0, 1), PageMark.Watermark("Draft"))
-        val twice = editor.addMark(PdfSource(once), setOf(1), PageMark.Watermark("Behind", behind = true))
-        val marks = editor.marks(PdfSource(twice))
+        val twice = editor.addMark(DocumentFile(once), setOf(1), PageMark.Watermark("Behind", behind = true))
+        val marks = editor.marks(DocumentFile(twice))
         assertEquals(listOf(listOf(0, 1), listOf(1)), marks.map { it.pages })
-        val back = editor.removeMarks(PdfSource(twice), setOf(marks[1].id))
+        val back = editor.removeMarks(DocumentFile(twice), setOf(marks[1].id))
         read(back) { document ->
             read(once) { expected -> for (page in 0..3) assertContentEquals(expected.pixels(page).rgba, document.pixels(page).rgba) }
         }
-        val clean = editor.removeMarks(PdfSource(back), setOf(marks[0].id))
-        assertEquals(emptyList(), editor.marks(PdfSource(clean)))
+        val clean = editor.removeMarks(DocumentFile(back), setOf(marks[0].id))
+        assertEquals(emptyList(), editor.marks(DocumentFile(clean)))
         read(clean) { document ->
             read(sample.bytes) { expected -> for (page in 0..3) assertContentEquals(expected.pixels(page).rgba, document.pixels(page).rgba) }
         }
@@ -233,7 +233,7 @@ class KitePageEditorTest {
     fun marksIgnoreTheStateThePageEndsIn() = runBlocking {
         val messy = PdfBuilder().page(300.0, 200.0) { raw("Q q q 0.1 0 0 0.1 500 500 cm 1 1 1 rg") }.build()
         val mark = PageMark.TextBox("Zebra", 50f, 50f, 200f)
-        read(editor.addMark(PdfSource(messy), setOf(0), mark)) { document ->
+        read(editor.addMark(DocumentFile(messy), setOf(0), mark)) { document ->
             val rect = CoordinateMapper(document.geometry(0), 1f)
                 .toView(TextSearcher.compile(SearchQuery("Zebra"))!!.search(0, document.text(0)).single().rects.single())
             assertEquals(50f, rect.left, 2f)
@@ -257,7 +257,7 @@ class KitePageEditorTest {
     @Test
     fun refusesCharactersItCannotDraw() = runBlocking {
         for (text in listOf("日本", "שלום")) {
-            val failure = assertFailsWith<PdfEditException> { editor.addMark(sample, setOf(0), PageMark.Watermark(text)) }
+            val failure = assertFailsWith<PageEditException> { editor.addMark(sample, setOf(0), PageMark.Watermark(text)) }
             assertEquals(Reason.MissingCharacters, failure.reason)
             assertTrue(text.first() in failure.detail)
         }
@@ -275,10 +275,10 @@ class KitePageEditorTest {
 
     @Test
     fun keepsPasswordsAndPermissions() = runBlocking {
-        val locked = PdfSource(resource("encrypted.pdf"), "secret")
+        val locked = DocumentFile(resource("encrypted.pdf"), "secret")
         val one = PagePlan.of(editor.inspect(locked).pageSizes)
         val result = editor.arrange(locked, one.duplicate(one.ids(0)))
-        assertEquals(Reason.WrongPassword, assertFailsWith<PdfEditException> { editor.inspect(PdfSource(result)) }.reason)
+        assertEquals(Reason.WrongPassword, assertFailsWith<PageEditException> { editor.inspect(DocumentFile(result)) }.reason)
         assertFailsWith<PdfOpenException> { PdfiumEngine().open(result) }
         read(result, "secret") { document ->
             assertEquals(one.size + 1, document.pageCount)
@@ -294,18 +294,18 @@ class KitePageEditorTest {
             permissions = PdfPermissions.allowAll.copy(canModifyContents = false, canAssembleDocument = false),
             random = SecureRandom().asKotlinRandom(),
         ).build()
-        val info = editor.inspect(PdfSource(restricted))
+        val info = editor.inspect(DocumentFile(restricted))
         assertFalse(info.mayArrange || info.mayModify)
         val turned = PagePlan.of(info.pageSizes).let { it.rotate(it.ids(0), 1) }
-        assertEquals(Reason.NotAllowed, assertFailsWith<PdfEditException> { editor.arrange(PdfSource(restricted), turned) }.reason)
-        assertNotNull(editor.arrange(PdfSource(restricted, "owner"), turned))
+        assertEquals(Reason.NotAllowed, assertFailsWith<PageEditException> { editor.arrange(DocumentFile(restricted), turned) }.reason)
+        assertNotNull(editor.arrange(DocumentFile(restricted, "owner"), turned))
         Unit
     }
 
     @Test
     fun reportsDamage() = runBlocking {
         for (bytes in listOf(ByteArray(0), "not a pdf".encodeToByteArray())) {
-            assertEquals(Reason.Damaged, assertFailsWith<PdfEditException> { editor.inspect(PdfSource(bytes)) }.reason)
+            assertEquals(Reason.Damaged, assertFailsWith<PageEditException> { editor.inspect(DocumentFile(bytes)) }.reason)
         }
         assertEquals(null, editor.imageSize("not an image".encodeToByteArray()))
         assertEquals(PdfPageSize(30f, 20f), editor.imageSize(picture("png", 30, 20, Color.RED)))
@@ -323,10 +323,10 @@ class KitePageEditorTest {
             pixels[at + 2] = 90
         }
         val photo = PdfBuilder().page(300.0, 300.0) { drawImage(PdfImage.rgb(pixels, side, side), 6.0, 6.0, 288.0, 288.0) }.build()
-        val sizes = Compression.entries.map { editor.compress(PdfSource(photo), it).size }
+        val sizes = Compression.entries.map { editor.compress(DocumentFile(photo), it).size }
         assertEquals(sizes.sortedDescending(), sizes)
         assertTrue(sizes.last() < photo.size / 20, "$sizes of ${photo.size}")
-        read(editor.compress(PdfSource(photo), Compression.Medium)) { document ->
+        read(editor.compress(DocumentFile(photo), Compression.Medium)) { document ->
             read(photo) { original ->
                 val before = original.pixels(0)
                 val after = document.pixels(0)
@@ -351,17 +351,17 @@ class KitePageEditorTest {
                     PdfPageLabel(2),
                 ),
             ).build()
-        val pages = PagePlan.of(editor.inspect(PdfSource(file)).pageSizes)
-        val result = editor.arrange(PdfSource(file), pages.delete(pages.ids(0)))
+        val pages = PagePlan.of(editor.inspect(DocumentFile(file)).pageSizes)
+        val result = editor.arrange(DocumentFile(file), pages.delete(pages.ids(0)))
         assertEquals(listOf("ii", "1"), PdfDocument.open(result).pages.map { it.label })
     }
 
     @Test
     fun sharedFontsAreMergedOnce() = runBlocking {
-        val marked = editor.addMark(PdfSource(simple(*Array(20) { "Page $it" })), (0 until 20).toSet(), PageMark.Watermark("Draft"))
+        val marked = editor.addMark(DocumentFile(simple(*Array(20) { "Page $it" })), (0 until 20).toSet(), PageMark.Watermark("Draft"))
         val other = SourceId(1)
         val pages = PagePlan.Empty.insert(0, List(20) { NewPage(PageOrigin.FromFile(other, it), PdfPageSize(300f, 200f)) })
-        val merged = editor.arrange(null, pages, mapOf(other to PdfSource(marked)))
+        val merged = editor.arrange(null, pages, mapOf(other to DocumentFile(marked)))
         assertTrue(merged.size < marked.size * 1.2, "${marked.size} became ${merged.size}")
     }
 

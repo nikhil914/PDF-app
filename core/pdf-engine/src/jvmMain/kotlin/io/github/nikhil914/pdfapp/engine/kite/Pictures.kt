@@ -2,7 +2,7 @@ package io.github.nikhil914.pdfapp.engine.kite
 
 import io.github.nikhil914.pdfapp.domain.PdfPageSize
 import io.github.nikhil914.pdfapp.domain.ViewRect
-import io.github.nikhil914.pdfapp.engine.PdfEditException
+import io.github.nikhil914.pdfapp.engine.PageEditException
 import io.github.yuroyami.kitepdf.PdfDocument
 import io.github.yuroyami.kitepdf.core.render.KiteImageData
 import io.github.yuroyami.kitepdf.core.render.toRgbaBytes
@@ -48,7 +48,7 @@ internal fun fitInside(width: Float, height: Float, box: ViewRect): ViewRect {
 
 private fun ByteArray.isJpeg() = size > 2 && this[0] == 0xFF.toByte() && this[1] == 0xD8.toByte()
 
-private fun unknownImage() = PdfEditException(PdfEditException.Reason.UnknownImage)
+private fun unknownImage() = PageEditException(PageEditException.Reason.UnknownImage)
 
 private fun shrinkToLimit(width: Int, height: Int): Int {
     var shrink = 1

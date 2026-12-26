@@ -17,12 +17,13 @@ import io.github.nikhil914.pdfapp.domain.SplitPart
 import io.github.nikhil914.pdfapp.engine.Compression
 import io.github.nikhil914.pdfapp.engine.EditInfo
 import io.github.nikhil914.pdfapp.engine.PdfDocumentHandle
-import io.github.nikhil914.pdfapp.engine.PdfEditException
+import io.github.nikhil914.pdfapp.engine.PageEditException
 import io.github.nikhil914.pdfapp.engine.PdfEngine
 import io.github.nikhil914.pdfapp.engine.PdfOpenException
 import io.github.nikhil914.pdfapp.engine.PdfPageEditor
-import io.github.nikhil914.pdfapp.engine.PdfSource
+import io.github.nikhil914.pdfapp.engine.DocumentFile
 import io.github.nikhil914.pdfapp.engine.PlacedMark
+import io.github.nikhil914.pdfapp.engine.RasterImage
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -34,6 +35,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 
 class OrganizerFile(val name: String, val bytes: ByteArray)
 
@@ -42,17 +44,22 @@ enum class FileKind { Pdf, Image }
 /** What the organizer needs from the app around it. */
 interface OrganizerHost {
     /** The open document with every change made so far. */
-    suspend fun current(): PdfSource
+    suspend fun current(): DocumentFile
 
     /** Replaces the open document as one step that the app can undo. [pages] is null when they stay in place. */
-    suspend fun replace(label: String, pages: PageMap?, change: suspend (PdfSource) -> ByteArray)
+    suspend fun replace(label: String, pages: PageMap?, change: suspend (DocumentFile) -> ByteArray)
 
     /** Files the user chose, or none. */
     suspend fun pick(kind: FileKind): List<OrganizerFile>
 
     /** Writes new files where the user says. False when the user changed their mind. */
     suspend fun export(files: List<OrganizerFile>): Boolean
+
+    /** Today's date as the user writes it. */
+    fun today(): String
 }
+
+class ChosenPicture(val bytes: ByteArray, val pixels: PdfPageSize)
 
 data class PasswordPrompt(val fileName: String, val wrong: Boolean)
 
@@ -71,6 +78,8 @@ data class OrganizerState(
     val finished: Boolean = false,
 ) {
     val plan: PagePlan get() = history.state
+    /** There are page changes that [OrganizerStore.apply] has yet to write. */
+    val isChanged: Boolean get() = history.canUndo
     val selectedPages: List<PlannedPage> get() = plan.pages.filter { it.id in selection }
 
     /** The selected positions, or all when nothing is selected. */
@@ -84,7 +93,7 @@ data class OrganizerState(
  */
 class OrganizerStore(
     private val document: PdfDocumentHandle?,
-    private val fileName: String,
+    val fileName: String,
     private val engine: PdfEngine,
     private val editor: PdfPageEditor,
     private val host: OrganizerHost,
@@ -94,7 +103,7 @@ class OrganizerStore(
     private val mutableState = MutableStateFlow(
         OrganizerState(CommandStack(original), sources = document?.let { mapOf(SourceId.Open to it) }.orEmpty()),
     )
-    private val files = HashMap<SourceId, PdfSource>()
+    private val files = HashMap<SourceId, DocumentFile>()
     private var nextSource = 1
     private var anchor: Long? = null
     private var passwordAnswer: CompletableDeferred<String?>? = null
@@ -212,25 +221,72 @@ class OrganizerStore(
         if (pages.isEmpty()) {
             source.bytes
         } else {
-            editor.addMark(PdfSource(editor.removeMarks(source, setOf(old.id)), source.password), pages, mark)
+            editor.addMark(DocumentFile(editor.removeMarks(source, setOf(old.id)), source.password), pages, mark)
         }
     }
 
     fun removeMark(mark: PlacedMark) = replaceDocument("Remove mark") { editor.removeMarks(it, setOf(mark.id)) }
 
-    fun compress(level: Compression) = replaceDocument("Compress document") { editor.compress(it, level) }
-
-    /** Page [position] of the plan as a file of its own, for trying marks on. */
-    suspend fun singlePage(position: Int): PdfSource {
-        val plan = state.value.plan
-        return PdfSource(editor.arrange(baseSource(), plan.keepOnly(setOf(plan.pages[position].id)), files), baseSource()?.password)
+    fun compress(level: Compression) = replaceDocument("Compress document") { source ->
+        editor.compress(source, level).also { small ->
+            say(
+                if (small.size < source.bytes.size) {
+                    "The document went from ${readableSize(source.bytes.size)} to ${readableSize(small.size)}."
+                } else {
+                    "The document is already as small as this setting makes it."
+                },
+            )
+        }
     }
 
-    /** Draws [mark] on a file made by [singlePage] and opens it. The caller closes it. */
-    suspend fun preview(page: PdfSource, mark: PageMark): PdfDocumentHandle =
-        engine.open(editor.addMark(page, setOf(0), mark), page.password)
+    /** Page [position] of the plan as a file of its own, for trying marks on. [without] is left out. */
+    suspend fun singlePage(position: Int, without: PlacedMark? = null): DocumentFile {
+        val plan = state.value.plan
+        val base = baseSource()
+        val page = DocumentFile(editor.arrange(base, plan.keepOnly(setOf(plan.pages[position].id)), files), base?.password)
+        return if (without == null) page else DocumentFile(editor.removeMarks(page, setOf(without.id)), page.password)
+    }
 
-    suspend fun pickImage(): OrganizerFile? = host.pick(FileKind.Image).firstOrNull()
+    /** Draws a file made by [singlePage] with [mark] on it, [longEdge] pixels long. */
+    suspend fun preview(page: DocumentFile, mark: PageMark?, longEdge: Int): RasterImage {
+        val shown = engine.open(if (mark == null) page.bytes else editor.addMark(page, setOf(0), mark), page.password)
+        try {
+            val size = shown.pageSizes.single()
+            val scale = longEdge / maxOf(size.width, size.height)
+            return shown.render(
+                page = 0,
+                pageWidth = (size.width * scale).roundToInt().coerceAtLeast(1),
+                pageHeight = (size.height * scale).roundToInt().coerceAtLeast(1),
+            )
+        } finally {
+            withContext(NonCancellable) { shown.close() }
+        }
+    }
+
+    /** Lets the user choose a picture and hands it over with its size in pixels. */
+    fun pickPicture(onPicked: (ChosenPicture) -> Unit) = run("Reading the picture") {
+        val file = host.pick(FileKind.Image).firstOrNull() ?: return@run
+        val size = editor.imageSize(file.bytes)
+        if (size == null) say("${file.name} is not a picture this app can read.") else onPicked(ChosenPicture(file.bytes, size))
+    }
+
+    /** One part for each chapter, at the places the chapters have in the plan. */
+    fun chapters(): List<SplitPart> {
+        val state = state.value
+        val places = state.plan.toPageMap()
+        val outline = state.info?.outline.orEmpty().mapNotNull { node ->
+            node.page?.let(places::currentIndexOf)?.let { node.copy(page = it) }
+        }
+        return PageSplit.byChapters(outline, state.plan.size)
+    }
+
+    /** Where [mark] shows first in the plan; null when its pages were deleted. */
+    fun positionOf(mark: PlacedMark): Int? {
+        val places = state.value.plan.toPageMap()
+        return mark.pages.firstNotNullOfOrNull(places::currentIndexOf)
+    }
+
+    fun today(): String = host.today()
 
     fun dismissMessage() = mutableState.update { it.copy(message = null) }
 
@@ -242,13 +298,13 @@ class OrganizerStore(
         withContext(NonCancellable) { added.values.forEach { it.close() } }
     }
 
-    private suspend fun baseSource(): PdfSource? = if (isNewFile) null else host.current()
+    private suspend fun baseSource(): DocumentFile? = if (isNewFile) null else host.current()
 
-    private fun replaceDocument(label: String, edit: suspend (PdfSource) -> ByteArray) = run(label) {
+    private fun replaceDocument(label: String, edit: suspend (DocumentFile) -> ByteArray) = run(label) {
         val plan = state.value.plan
         val arranged = plan != original
         host.replace(label, if (arranged) plan.toPageMap() else null) { source ->
-            edit(if (arranged) PdfSource(editor.arrange(source, plan, files), source.password) else source)
+            edit(if (arranged) DocumentFile(editor.arrange(source, plan, files), source.password) else source)
         }
         finish()
     }
@@ -270,7 +326,7 @@ class OrganizerStore(
         while (true) {
             try {
                 val handle = engine.open(file.bytes, password)
-                val source = keep(handle, PdfSource(file.bytes, password))
+                val source = keep(handle, DocumentFile(file.bytes, password))
                 return handle.pageSizes.mapIndexed { index, size -> NewPage(PageOrigin.FromFile(source, index), size) }
             } catch (failure: PdfOpenException) {
                 when (failure.reason) {
@@ -294,13 +350,13 @@ class OrganizerStore(
         val size = if (pixels.width > pixels.height) PdfPageSize(A4.height, A4.width) else A4
         val source = SourceId(nextSource)
         val page = NewPage(PageOrigin.Picture(source), size)
-        val picture = PdfSource(file.bytes)
+        val picture = DocumentFile(file.bytes)
         val drawn = editor.arrange(null, PagePlan.Empty.insert(0, listOf(page)), mapOf(source to picture))
         keep(engine.open(drawn), picture)
         return listOf(page)
     }
 
-    private fun keep(handle: PdfDocumentHandle, source: PdfSource): SourceId {
+    private fun keep(handle: PdfDocumentHandle, source: DocumentFile): SourceId {
         val id = SourceId(nextSource++)
         files[id] = source
         mutableState.update { it.copy(sources = it.sources + (id to handle)) }
@@ -343,7 +399,7 @@ class OrganizerStore(
         work = scope.launch {
             try {
                 block()
-            } catch (failure: PdfEditException) {
+            } catch (failure: PageEditException) {
                 say(failure.explain())
             } finally {
                 mutableState.update { it.copy(busy = null) }
@@ -356,11 +412,16 @@ class OrganizerStore(
     }
 }
 
-internal fun PdfEditException.explain(): String = when (reason) {
-    PdfEditException.Reason.WrongPassword -> "The password for this file did not work."
-    PdfEditException.Reason.Damaged -> "This file is too damaged to change."
-    PdfEditException.Reason.OldEncryption -> "This file uses an old kind of protection (RC4) that can be read but not changed."
-    PdfEditException.Reason.NotAllowed -> "The author of this file does not allow this change."
-    PdfEditException.Reason.UnknownImage -> "This picture is in a format the app cannot read."
-    PdfEditException.Reason.MissingCharacters -> "The built-in font cannot draw: $detail"
+internal fun readableSize(bytes: Int): String = when {
+    bytes >= 1 shl 20 -> "${(bytes * 10L / (1 shl 20)).let { "${it / 10}.${it % 10}" }} MB"
+    else -> "${(bytes + 1023) / 1024} KB"
+}
+
+internal fun PageEditException.explain(): String = when (reason) {
+    PageEditException.Reason.WrongPassword -> "The password for this file did not work."
+    PageEditException.Reason.Damaged -> "This file is too damaged to change."
+    PageEditException.Reason.OldEncryption -> "This file uses an old kind of protection (RC4) that can be read but not changed."
+    PageEditException.Reason.NotAllowed -> "The author of this file does not allow this change."
+    PageEditException.Reason.UnknownImage -> "This picture is in a format the app cannot read."
+    PageEditException.Reason.MissingCharacters -> "The built-in font cannot draw: $detail"
 }

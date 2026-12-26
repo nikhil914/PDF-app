@@ -3,9 +3,9 @@ package io.github.nikhil914.pdfapp.engine.kite
 import io.github.nikhil914.pdfapp.domain.PageGeometry
 import io.github.nikhil914.pdfapp.domain.PageRotation
 import io.github.nikhil914.pdfapp.domain.PdfRect
-import io.github.nikhil914.pdfapp.engine.PdfEditException
-import io.github.nikhil914.pdfapp.engine.PdfEditException.Reason
-import io.github.nikhil914.pdfapp.engine.PdfSource
+import io.github.nikhil914.pdfapp.engine.PageEditException
+import io.github.nikhil914.pdfapp.engine.PageEditException.Reason
+import io.github.nikhil914.pdfapp.engine.DocumentFile
 import io.github.yuroyami.kitepdf.PdfDocument
 import io.github.yuroyami.kitepdf.PdfPage
 import io.github.yuroyami.kitepdf.core.KiteRawApi
@@ -23,27 +23,28 @@ import io.github.yuroyami.kitepdf.writer.PdfEditor
 import java.security.SecureRandom
 import kotlin.random.asKotlinRandom
 
-internal fun PdfSource.openForEditing(): PdfDocument = try {
-    PdfDocument.open(bytes, password.orEmpty()).also { if (it.pages.isEmpty()) throw PdfEditException(Reason.Damaged) }
+internal fun DocumentFile.openForEditing(): PdfDocument = try {
+    PdfDocument.open(bytes, password.orEmpty()).also { if (it.pages.isEmpty()) throw PageEditException(Reason.Damaged) }
 } catch (failure: KiteWrongPasswordException) {
-    throw PdfEditException(Reason.WrongPassword, cause = failure)
+    throw PageEditException(Reason.WrongPassword, cause = failure)
 } catch (failure: PdfFormatException) {
-    throw PdfEditException(Reason.Damaged, cause = failure)
+    throw PageEditException(Reason.Damaged, cause = failure)
 }
 
 @OptIn(KiteRawApi::class)
 internal fun PdfDocument.editor(): PdfEditor = try {
     edit(SecureRandom().asKotlinRandom())
 } catch (failure: IllegalArgumentException) {
-    throw PdfEditException(Reason.OldEncryption, cause = failure)
+    throw PageEditException(Reason.OldEncryption, cause = failure)
 }
 
-internal fun PdfPage.requireReference(): PdfReference = reference ?: throw PdfEditException(Reason.Damaged)
+@OptIn(KiteRawApi::class)
+internal fun PdfPage.requireReference(): PdfReference = reference ?: throw PageEditException(Reason.Damaged)
 
 /** The page's own entries together with those it inherits, without its parent. */
 @OptIn(KiteRawApi::class)
 internal fun PdfDocument.completePage(page: PdfPage): LinkedHashMap<String, PdfObject> {
-    val own = resolve(page.requireReference()) as? PdfDictionary ?: throw PdfEditException(Reason.Damaged)
+    val own = resolve(page.requireReference()) as? PdfDictionary ?: throw PageEditException(Reason.Damaged)
     val entries = LinkedHashMap(own.map)
     entries.remove("Parent")
     if ("MediaBox" !in entries) entries["MediaBox"] = page.mediaBox.toPdfArray()
