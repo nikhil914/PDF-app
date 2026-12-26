@@ -13,6 +13,8 @@ kotlin {
     jvm()
     @OptIn(ExperimentalWasmDsl::class)
     wasmJs { browser() }
+    iosArm64()
+    iosSimulatorArm64()
     android {
         namespace = "io.github.nikhil914.pdfapp.designsystem"
         compileSdk {

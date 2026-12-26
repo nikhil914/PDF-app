@@ -1,4 +1,4 @@
-package io.github.nikhil914.pdfapp.web
+package io.github.nikhil914.pdfapp.viewer
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -38,11 +38,18 @@ import io.github.nikhil914.pdfapp.designsystem.PdfAppTheme
 import io.github.nikhil914.pdfapp.reader.ReaderScreen
 
 @Composable
-fun WebApp(store: WebStore, onPick: () -> Unit) {
+fun ViewerApp(
+    store: ViewerStore,
+    welcome: String,
+    onPick: () -> Unit,
+    onOpenUri: (String) -> Unit,
+    onCopy: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val state by store.state.collectAsState()
     PdfAppTheme {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            Column(Modifier.fillMaxSize()) {
+            Column(modifier.fillMaxSize()) {
                 val document = state.document
                 if (document != null) {
                     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -58,9 +65,9 @@ fun WebApp(store: WebStore, onPick: () -> Unit) {
                 }
                 if (state.opening) LinearProgressIndicator(Modifier.fillMaxWidth())
                 if (document != null) {
-                    key(document) { ReaderScreen(document.session, ::openLink, ::copy) }
+                    key(document) { ReaderScreen(document.session, { if (isSafeLink(it)) onOpenUri(it) }, onCopy) }
                 } else {
-                    Welcome(onPick)
+                    Welcome(welcome, onPick)
                 }
             }
         }
@@ -75,8 +82,11 @@ fun WebApp(store: WebStore, onPick: () -> Unit) {
     }
 }
 
+/** A document must not be able to run scripts or open local files. */
+private fun isSafeLink(uri: String) = uri.substringBefore(':', "").lowercase() in setOf("http", "https", "mailto")
+
 @Composable
-private fun Welcome(onPick: () -> Unit) {
+private fun Welcome(text: String, onPick: () -> Unit) {
     Column(
         Modifier.fillMaxSize().padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
@@ -84,7 +94,7 @@ private fun Welcome(onPick: () -> Unit) {
     ) {
         Text("Read a PDF", style = MaterialTheme.typography.headlineMedium)
         Text(
-            "Choose a file or drop it here. It is read in this browser and not uploaded.\nThe web version is for reading only.",
+            text,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )

@@ -35,6 +35,9 @@ jobs:
         run: |
           npm install --silent --prefix "$RUNNER_TEMP/browser" playwright-core@1
           node packaging/check-web.mjs "$RUNNER_TEMP/browser"
+      - name: Compile the iOS code
+        if: ${{ !cancelled() }}
+        run: ./gradlew :iosApp:compileKotlinIosArm64
       - name: Show screenshots
         if: always()
         run: |

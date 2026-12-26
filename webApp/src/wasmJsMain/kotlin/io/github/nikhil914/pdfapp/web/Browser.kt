@@ -1,5 +1,7 @@
 package io.github.nikhil914.pdfapp.web
 
+import io.github.nikhil914.pdfapp.viewer.FileReadException
+import io.github.nikhil914.pdfapp.viewer.ViewerFile
 import kotlinx.browser.document
 import kotlinx.browser.window
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -13,8 +15,6 @@ import org.w3c.files.FileReader
 import org.w3c.files.get
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-
-class FileReadException : Exception()
 
 /** Shows the browser's file dialog. A cancelled dialog calls nothing. */
 fun pickPdf(onFile: (File) -> Unit) {
@@ -34,20 +34,17 @@ fun acceptDroppedPdfs(onFile: (File) -> Unit) {
     })
 }
 
-suspend fun File.read(): WebFile = suspendCancellableCoroutine { continuation ->
+suspend fun File.read(): ViewerFile = suspendCancellableCoroutine { continuation ->
     val reader = FileReader()
     reader.onload = {
-        continuation.resume(WebFile(name, Int8Array(reader.result as ArrayBuffer).toByteArray()))
+        continuation.resume(ViewerFile(name, Int8Array(reader.result as ArrayBuffer).toByteArray()))
     }
     reader.onerror = { continuation.resumeWithException(FileReadException()) }
     reader.readAsArrayBuffer(this)
 }
 
-/** A document must not be able to run scripts in this page. */
 fun openLink(uri: String) {
-    if (uri.substringBefore(':', "").lowercase() in setOf("http", "https", "mailto")) {
-        window.open(uri, "_blank", "noopener,noreferrer")
-    }
+    window.open(uri, "_blank", "noopener,noreferrer")
 }
 
 fun copy(text: String) {

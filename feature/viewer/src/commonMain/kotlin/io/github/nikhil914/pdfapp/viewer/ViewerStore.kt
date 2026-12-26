@@ -1,4 +1,4 @@
-package io.github.nikhil914.pdfapp.web
+package io.github.nikhil914.pdfapp.viewer
 
 import io.github.nikhil914.pdfapp.engine.PdfEngine
 import io.github.nikhil914.pdfapp.engine.PdfOpenException
@@ -12,28 +12,31 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-class WebFile(val name: String, val bytes: ByteArray)
+class ViewerFile(val name: String, val bytes: ByteArray)
 
 class OpenDocument(val name: String, val session: ReaderSession)
 
-class PasswordRequest(val file: WebFile, val wrong: Boolean)
+/** Thrown while reading a chosen file. */
+class FileReadException : Exception()
 
-data class WebState(
+class PasswordRequest(val file: ViewerFile, val wrong: Boolean)
+
+data class ViewerState(
     val document: OpenDocument? = null,
     val opening: Boolean = false,
     val password: PasswordRequest? = null,
     val error: String? = null,
 )
 
-/** The one open document. A page cannot reopen files by itself, so there is no list of recent ones. */
-class WebStore(private val engine: PdfEngine, private val scope: CoroutineScope) {
-    private val mutableState = MutableStateFlow(WebState())
+/** The one open document, for platforms where the app only reads. */
+class ViewerStore(private val engine: PdfEngine, private val scope: CoroutineScope) {
+    private val mutableState = MutableStateFlow(ViewerState())
     private var openJob: Job? = null
 
-    val state: StateFlow<WebState> = mutableState.asStateFlow()
+    val state: StateFlow<ViewerState> = mutableState.asStateFlow()
 
     /** Opens what [read] returns, unless another file is still opening. */
-    fun open(read: suspend () -> WebFile) {
+    fun open(read: suspend () -> ViewerFile) {
         if (openJob?.isActive == true) return
         openJob = scope.launch {
             val file = try {
@@ -57,7 +60,7 @@ class WebStore(private val engine: PdfEngine, private val scope: CoroutineScope)
 
     fun fail(message: String) = mutableState.update { it.copy(error = message) }
 
-    private suspend fun openFile(file: WebFile, password: String?) {
+    private suspend fun openFile(file: ViewerFile, password: String?) {
         mutableState.update { it.copy(opening = true) }
         try {
             val document = engine.open(file.bytes, password)

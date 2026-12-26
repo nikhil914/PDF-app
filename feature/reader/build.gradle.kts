@@ -13,6 +13,8 @@ kotlin {
     jvm()
     @OptIn(ExperimentalWasmDsl::class)
     wasmJs { browser() }
+    iosArm64()
+    iosSimulatorArm64()
     android {
         namespace = "io.github.nikhil914.pdfapp.reader"
         compileSdk {
@@ -25,6 +27,8 @@ kotlin {
     }
 
     sourceSets {
+        // Compose draws with Skia everywhere but on Android.
+        for (target in listOf(jvmMain, wasmJsMain, iosMain)) target { kotlin.srcDir("src/skikoMain/kotlin") }
         commonMain.dependencies {
             implementation(project(":core:designsystem"))
             implementation(project(":core:pdf-engine"))
