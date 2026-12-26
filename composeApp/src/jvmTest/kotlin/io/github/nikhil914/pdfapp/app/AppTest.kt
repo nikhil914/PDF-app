@@ -45,6 +45,7 @@ import io.github.nikhil914.pdfapp.security.SignatureBook
 import io.github.nikhil914.pdfapp.security.SigningDetails
 import io.github.nikhil914.pdfapp.security.ui.FileKind
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -205,7 +206,7 @@ class AppTest {
         density: Float = 1f,
         drafts: MemoryDrafts = MemoryDrafts(),
         block: suspend Harness.() -> Unit,
-    ): Unit = runBlocking {
+    ): Unit = runBlocking(Dispatchers.Main) { // As in the app: Compose hands state changes over on this thread.
         val job = Job(coroutineContext[Job])
         val harness = Harness(CoroutineScope(coroutineContext + job), storage, drafts, width, height, density)
         try {
