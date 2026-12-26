@@ -43,6 +43,7 @@ class IosApp {
         annotator = KiteAnnotator(BuiltInOutliner()),
         editor = KitePageEditor(),
         security = SecurityTools(KiteSecurity(), identities = null, SignatureBook(DeviceText(settings, "signatures.json"))),
+        ai = null,
         library = library,
         files = files,
         drafts = Drafts(DeviceFolder("drafts")),

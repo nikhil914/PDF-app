@@ -9,8 +9,14 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
+import io.github.nikhil914.pdfapp.ai.AiChoice
+import io.github.nikhil914.pdfapp.ai.AiConnections
+import io.github.nikhil914.pdfapp.ai.AiHttp
+import io.github.nikhil914.pdfapp.ai.AiService
+import io.github.nikhil914.pdfapp.ai.SecretStore
 import io.github.nikhil914.pdfapp.annotator.Annotator
 import io.github.nikhil914.pdfapp.annotator.CommentFormat
+import io.github.nikhil914.pdfapp.assist.AnswerPart
 import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.data.TextStorage
 import io.github.nikhil914.pdfapp.domain.AnnotationShape
@@ -48,6 +54,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.jetbrains.skia.Bitmap
@@ -83,6 +90,41 @@ private class MemoryDrafts(val files: MutableMap<String, ByteArray> = HashMap())
 
     override suspend fun delete(name: String) {
         files.remove(name)
+    }
+}
+
+private class MemorySecrets : SecretStore {
+    private val kept = HashMap<String, String>()
+
+    override suspend fun read(name: String) = kept[name]
+
+    override suspend fun write(name: String, secret: String) {
+        kept[name] = secret
+    }
+
+    override suspend fun delete(name: String) {
+        kept -= name
+    }
+}
+
+/** Gives [answer] to every question. */
+private class FakeModel : AiHttp {
+    var answer = ""
+    val questions = ArrayList<String>()
+
+    override suspend fun get(url: String, headers: Map<String, String>) = "{}"
+
+    override fun post(url: String, headers: Map<String, String>, body: String) = flow {
+        questions += body
+        val text = answer.replace("\n", "\\n")
+        for (event in listOf(
+            """{"type":"content_block_delta","delta":{"type":"text_delta","text":"$text"}}""",
+            """{"type":"message_delta","delta":{"stop_reason":"end_turn"}}""",
+            """{"type":"message_stop"}""",
+        )) {
+            emit("data: $event")
+            emit("")
+        }
     }
 }
 
@@ -127,12 +169,15 @@ class AppTest {
         val saveTargets = ArrayDeque<String>()
         val copied = ArrayList<String>()
         val opened = ArrayList<String>()
+        val model = FakeModel()
+        val ai = AiConnections(MemoryStorage(), MemorySecrets(), model, canRunHere = true)
         val store = AppStore(
             engine = PdfiumEngine(),
             library = library,
             annotator = KiteAnnotator(),
             security = SecurityTools(KiteSecurity(), Pkcs12Reader, SignatureBook(MemoryStorage())),
 
+            ai = ai,
             editor = KitePageEditor(),
             files = FakeFiles(files, saveTargets),
             drafts = Drafts(drafts),
@@ -926,6 +971,57 @@ class AppTest {
         assertEquals(listOf("28/02/2000"), KiteSecurity().form(saved).fields.first { it.name == "born" }.values)
         assertEquals(pages + 1, PdfiumEngine().open(saved.bytes, saved.password).also { it.close() }.pageCount)
     }
+
+    private suspend fun Harness.askAboutTheSurvey() {
+        files["Survey.pdf"] = testPdf(20)
+        open("Survey.pdf")
+        val assistant = assertNotNull(store.state.value.active?.assistant)
+        assistant.toggle()
+        capture("assistant-start-${constraintsName()}")
+        assistant.ask("What happened to the lighthouse?")
+        assertTrue(assistant.state.value.settingUp, "nothing is set up yet")
+        capture("assistant-setup-${constraintsName()}")
+        assistant.setUp(false)
+        ai.use(AiChoice(AiService.Claude, model = "claude-opus-5-6"), "sk-test")
+
+        model.answer = "By noon it was **no longer in sight** [p. 2].\n\n- The wind had turned [p. 3].\n- Nobody spoke about the missing chart [p. 99]."
+        assistant.ask("What happened to the lighthouse?")
+        assertNotNull(assistant.state.value.consent)
+        capture("assistant-consent-${constraintsName()}")
+        assertTrue(model.questions.isEmpty(), "text was sent without consent")
+        assistant.agree(always = false)
+        until("the answer") { !assistant.state.value.running }
+        assertNull(assistant.state.value.turns.single().problem)
+        assertTrue("lighthouse was no longer in sight" in model.questions.single(), "the text of the pages is missing")
+        capture("assistant-answer-${constraintsName()}")
+    }
+
+    private fun Harness.constraintsName() = if (scene.width() > scene.height()) "wide" else "phone"
+
+    @Test
+    fun answersQuestionsOnlyAfterConsent() = run {
+        askAboutTheSurvey()
+        val tab = assertNotNull(store.state.value.active)
+        val assistant = assertNotNull(tab.assistant)
+        fun sources() = assistant.state.value.turns.flatMap { it.answer }.filterIsInstance<AnswerPart.Source>().map { it.page }
+        assertEquals(listOf(1, 2), sources())
+
+        until("the editor") { tab.editor.state.value.canEdit }
+        // Links follow their pages, and lose those that are gone.
+        val before = tab.session
+        tab.editor.replace("Delete a page", PageMap.identity(20).delete(setOf(1))) { file ->
+            DocumentFile(testPdf(19), file.password)
+        }
+        until("the shorter document") { tab.session !== before }
+        until("the links to follow") { sources() == listOf(1) }
+
+        // What was removed for good must not live on in the conversation.
+        tab.editor.replace("Redact", clearsHistory = true) { DocumentFile(testPdf(19), it.password) }
+        until("the conversation to go") { assistant.state.value.turns.isEmpty() }
+    }
+
+    @Test
+    fun assistantFitsAPhone() = run(width = 1080, height = 2200, density = 2.6f) { askAboutTheSurvey() }
 
     @Test
     fun allToolsFitAPhone() = run(width = 1080, height = 2200, density = 2.6f) {

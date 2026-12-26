@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
@@ -69,6 +70,8 @@ import kotlin.math.roundToInt
 class ReaderSlots(
     /** Buttons in the toolbar. */
     val actions: (@Composable RowScope.() -> Unit)? = null,
+    /** Buttons in the toolbar where there is room; the menu must offer the same. */
+    val wideActions: (@Composable RowScope.() -> Unit)? = null,
     /** Entries at the top of the menu; the argument closes it. */
     val menu: (@Composable (() -> Unit) -> Unit)? = null,
     /** A row below the toolbar. */
@@ -81,6 +84,8 @@ class ReaderSlots(
     val canvasModifier: Modifier = Modifier,
     /** The Comments panel, which has a tab only when this is set. */
     val annotations: (@Composable () -> Unit)? = null,
+    /** Shown beside the pages while this is set, or over them on a phone, when the argument is true. */
+    val sidePanel: (@Composable (Modifier, coversPages: Boolean) -> Unit)? = null,
 )
 
 @Composable
@@ -155,7 +160,9 @@ fun ReaderScreen(
                         },
                     )
                 }
+                if (!compact) slots.sidePanel?.invoke(Modifier.width(SIDE_PANEL_WIDTH).fillMaxHeight(), false)
             }
+            if (compact) slots.sidePanel?.invoke(Modifier.fillMaxSize(), true)
             if (sidebar != null && compact) {
                 Box(
                     Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null) {
@@ -239,6 +246,7 @@ private fun Toolbar(session: ReaderSession, state: ReaderState, slots: ReaderSlo
                     TextButton({ askingPage = true }) { Text("${state.currentPage + 1} / ${state.pageCount}") }
                 }
                 Box(Modifier.weight(1f))
+                if (!compact) slots.wideActions?.invoke(this)
                 slots.actions?.invoke(this)
                 if (state.selection != null) TextButton(onCopy) { Text("Copy") }
                 if (!compact) {
@@ -280,7 +288,7 @@ private fun ViewMenu(session: ReaderSession, state: ReaderState, slots: ReaderSl
     @Composable
     fun entry(label: String, checked: Boolean, action: () -> Unit) = DropdownMenuItem(
         text = { Text(label) },
-        trailingIcon = { if (checked) Text("✓") },
+        trailingIcon = { if (checked) Icon(Icons.Default.Check, "Selected") },
         onClick = {
             action()
             onClose()
@@ -364,4 +372,5 @@ private val ReadingMode.label: String
 
 private val COMPACT_WIDTH = 640.dp
 private val SIDEBAR_WIDTH = 300.dp
+private val SIDE_PANEL_WIDTH = 360.dp
 private const val KEY_STEP = 80f
