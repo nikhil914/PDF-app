@@ -10,3 +10,5 @@ suspend fun DocumentTab.currentFile(): DocumentFile {
     commitPending()
     return editor.current()
 }
+
+val DocumentTab.pageCount: Int get() = session.store.state.value.pageCount

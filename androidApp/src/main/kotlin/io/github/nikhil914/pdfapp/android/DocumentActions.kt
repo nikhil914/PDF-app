@@ -15,6 +15,7 @@ import android.print.PrintManager
 import androidx.core.content.FileProvider
 import io.github.nikhil914.pdfapp.app.DocumentTab
 import io.github.nikhil914.pdfapp.app.currentFile
+import io.github.nikhil914.pdfapp.app.pageCount
 import io.github.nikhil914.pdfapp.engine.PdfEditException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -66,9 +67,8 @@ internal suspend fun print(activity: Activity, tab: DocumentTab): String? {
     }
     // The print service reads the file itself and has no way to take a password.
     if (file.password != null) return "Android cannot print password-protected files."
-    val pages = tab.session.store.state.value.pageCount
     activity.getSystemService(PrintManager::class.java)
-        .print(tab.name, FilePrintAdapter(tab.name, file.bytes, pages), null)
+        .print(tab.name, FilePrintAdapter(tab.name, file.bytes, tab.pageCount), null)
     return null
 }
 
