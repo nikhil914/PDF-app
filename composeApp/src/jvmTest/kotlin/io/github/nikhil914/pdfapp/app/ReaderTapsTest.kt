@@ -267,7 +267,7 @@ class ReaderTapsTest {
         closeSheet()
         assertEquals(PdfColor(0x7B3FB5), tab.tools.state.value.settings.recentColors.first())
         assertTrue(shows("Purple"), "the colour used last is not beside the tools")
-        tap("Undo: Add drawing")
+        tap("Undo: Draw")
         until("the undo") { tab.editor.state.value.annotations.items.isEmpty() }
         tap("All tools")
         capture("mark-phone-tools")
