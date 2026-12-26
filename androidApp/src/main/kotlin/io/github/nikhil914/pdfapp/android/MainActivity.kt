@@ -15,8 +15,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.core.content.IntentCompat
@@ -24,6 +22,7 @@ import androidx.lifecycle.lifecycleScope
 import io.github.nikhil914.pdfapp.app.App
 import io.github.nikhil914.pdfapp.app.AppStore
 import io.github.nikhil914.pdfapp.app.TabAction
+import io.github.nikhil914.pdfapp.designsystem.BackStack
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity(), SystemDialogs.Host {
@@ -68,8 +67,8 @@ class MainActivity : ComponentActivity(), SystemDialogs.Host {
             savedInstanceState.getStringArrayList(OPEN_TABS)?.forEach(store::open)
         }
         setContent {
-            val state by store.state.collectAsState()
-            BackHandler(enabled = state.active != null) { store.show(null) }
+            val back = remember { BackStack() }
+            BackHandler(back.enabled) { back.goBack() }
             App(
                 store = store,
                 library = app.library,
@@ -82,6 +81,7 @@ class MainActivity : ComponentActivity(), SystemDialogs.Host {
                         TabAction("Print…") { tab -> lifecycleScope.launch { print(this@MainActivity, tab)?.let(store::fail) } },
                     )
                 },
+                back = back,
             )
         }
     }
