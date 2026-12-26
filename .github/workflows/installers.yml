@@ -58,6 +58,7 @@ jobs:
           STORE_NAME: ${{ vars.STORE_NAME }}
           STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
           STORE_PUBLISHER_NAME: ${{ vars.STORE_PUBLISHER_NAME }}
+          STORE_APP_NAME: ${{ vars.STORE_APP_NAME }}
         run: packaging/build-store-package.ps1
       - uses: actions/upload-artifact@v7
         with:

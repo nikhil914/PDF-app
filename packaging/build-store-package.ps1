@@ -1,5 +1,5 @@
-# Packs the built app as an MSIX for the Microsoft Store, which signs it. The Store gives the three
-# identity values once the app's name is reserved; without them the package is only good for testing.
+# Packs the built app as an MSIX for the Microsoft Store, which signs it. The identity values come from
+# Partner Center, see docs/microsoft-store.md. Without them the package is only good for testing.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 $app = "$root/composeApp/build/compose/binaries/main/app/PDF App"
@@ -11,6 +11,7 @@ $values = @{
     NAME = if ($env:STORE_NAME) { $env:STORE_NAME } else { 'PdfApp.Test' }
     PUBLISHER = if ($env:STORE_PUBLISHER) { $env:STORE_PUBLISHER } else { 'CN=PDF App Test' }
     PUBLISHER_NAME = if ($env:STORE_PUBLISHER_NAME) { $env:STORE_PUBLISHER_NAME } else { 'nikhil914' }
+    APP_NAME = if ($env:STORE_APP_NAME) { $env:STORE_APP_NAME } else { 'PDF App' }
     VERSION = $Matches[1]
     ARCH = $arch
 }
