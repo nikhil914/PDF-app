@@ -29,6 +29,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runSkikoComposeUiTest
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.Density
+import io.github.nikhil914.pdfapp.ai.AiConnections
 import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.designsystem.AppIcons
 import io.github.nikhil914.pdfapp.domain.AnnotationShape
@@ -130,6 +131,7 @@ class ReaderTapsTest {
                         editor = KitePageEditor(),
                         security = SecurityTools(KiteSecurity(), Pkcs12Reader, SignatureBook(MemoryStorage())),
                         library = library,
+                        ai = AiConnections(MemoryStorage(), MemorySecrets(), FakeModel(), canRunHere = true),
                         files = FakeFiles(hashMapOf("Coast survey 2026.pdf" to testPdf(40)), ArrayDeque()),
                         drafts = Drafts(MemoryDrafts()),
                         toolbox = Toolbox(MemoryStorage(), "Ada", { 0L }, { "26 Dec 2026, 12:00" }),

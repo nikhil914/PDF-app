@@ -95,7 +95,7 @@ internal class MemoryDrafts(val files: MutableMap<String, ByteArray> = HashMap()
     }
 }
 
-private class MemorySecrets : SecretStore {
+internal class MemorySecrets : SecretStore {
     private val kept = HashMap<String, String>()
 
     override suspend fun read(name: String) = kept[name]
@@ -110,7 +110,7 @@ private class MemorySecrets : SecretStore {
 }
 
 /** Gives [answer] to every question. */
-private class FakeModel : AiHttp {
+internal class FakeModel : AiHttp {
     var answer = ""
     val questions = ArrayList<String>()
 
@@ -179,7 +179,6 @@ class AppTest {
             library = library,
             annotator = KiteAnnotator(),
             security = SecurityTools(KiteSecurity(), Pkcs12Reader, SignatureBook(MemoryStorage())),
-
             ai = ai,
             editor = KitePageEditor(),
             files = FakeFiles(files, saveTargets),
