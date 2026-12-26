@@ -7,7 +7,7 @@ $copy = "$out\check.msix"
 Copy-Item $package.FullName $copy
 $publisher = ([xml](Get-Content "$root/build/store/AppxManifest.xml")).Package.Identity.Publisher
 $certificate = New-SelfSignedCertificate -Type CodeSigningCert -Subject $publisher -CertStoreLocation Cert:\CurrentUser\My
-Export-Certificate $certificate -FilePath "$out\check.cer" | Out-Null
+Export-Certificate -Cert $certificate -FilePath "$out\check.cer" | Out-Null
 Import-Certificate "$out\check.cer" -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
 $signtool = Get-ChildItem "${env:ProgramFiles(x86)}/Windows Kits/10/bin/10.*/x64/signtool.exe" | Sort-Object FullName | Select-Object -Last 1
 & $signtool.FullName sign /fd SHA256 /sha1 $certificate.Thumbprint $copy
