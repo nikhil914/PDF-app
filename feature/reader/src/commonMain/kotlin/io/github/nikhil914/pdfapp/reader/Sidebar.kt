@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,7 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryScrollableTabRow
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
@@ -63,17 +64,18 @@ internal fun Sidebar(session: ReaderSession, state: ReaderState, tab: SidebarTab
     val dispatch = session.store::dispatch
     Surface(modifier, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.fillMaxSize()) {
-            PrimaryScrollableTabRow(
+            PrimaryTabRow(
                 selectedTabIndex = tab.ordinal,
-                edgePadding = 0.dp,
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
             ) {
                 for (entry in SidebarTab.entries) {
                     Tab(
                         selected = entry == tab,
                         onClick = { dispatch(ReaderAction.ShowSidebar(entry)) },
-                        text = { Text(entry.label, maxLines = 1) },
-                    )
+                        modifier = Modifier.height(48.dp),
+                    ) {
+                        Text(entry.label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                    }
                 }
             }
             when (tab) {

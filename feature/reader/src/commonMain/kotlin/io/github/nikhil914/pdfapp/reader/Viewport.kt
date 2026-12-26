@@ -98,7 +98,9 @@ class Viewport(private val sizes: List<PdfPageSize>, initialPage: Int, options: 
 
     fun zoomIn() = zoomTo(STEPS.firstOrNull { it > zoom * 1.01f } ?: MAX_ZOOM)
 
-    fun zoomOut() = zoomTo(STEPS.lastOrNull { it < zoom * 0.99f } ?: MIN_ZOOM)
+    fun zoomOut() {
+        if (zoom > MIN_ZOOM) zoomTo(STEPS.lastOrNull { it < zoom * 0.99f } ?: MIN_ZOOM)
+    }
 
     /** Scrolls by [delta] and returns how much of it was used. */
     fun scrollBy(delta: Offset): Offset {
@@ -155,7 +157,7 @@ class Viewport(private val sizes: List<PdfPageSize>, initialPage: Int, options: 
         val unit = density * POINTS_TO_DP
         val byWidth = (size.width - gap * 2) / (width * unit)
         val byHeight = (size.height - gap * 2) / (height * unit)
-        return (if (mode == FitMode.Width) byWidth else minOf(byWidth, byHeight)).coerceIn(MIN_ZOOM, MAX_ZOOM)
+        return (if (mode == FitMode.Width) byWidth else minOf(byWidth, byHeight)).coerceIn(MIN_FIT, MAX_ZOOM)
     }
 
     private fun fractionInto(page: Int): Float {
@@ -185,6 +187,9 @@ class Viewport(private val sizes: List<PdfPageSize>, initialPage: Int, options: 
     companion object {
         const val MIN_ZOOM = 0.25f
         const val MAX_ZOOM = 8f
+
+        // Large sheets on a phone need less than the smallest manual zoom to fit.
+        private const val MIN_FIT = 0.02f
         private const val POINTS_TO_DP = 96f / 72f
         private const val GAP = 12f
         private const val MARGIN = 32f

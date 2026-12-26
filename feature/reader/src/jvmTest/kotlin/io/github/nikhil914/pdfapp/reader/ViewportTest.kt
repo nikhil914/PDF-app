@@ -45,6 +45,15 @@ class ViewportTest {
     }
 
     @Test
+    fun largeSheetsStillFitTheWidth() {
+        val viewport = Viewport(listOf(PdfPageSize(3400f, 2400f)), 0, LayoutOptions()).apply { resize(Size(400f, 700f), 1f) }
+        val fitted = viewport.zoom
+        assertTrue(viewport.layout.width <= 400.5f)
+        viewport.zoomOut()
+        assertEquals(fitted, viewport.zoom)
+    }
+
+    @Test
     fun opensOnTheSavedPage() = assertEquals(6, viewport(page = 6).currentPage)
 
     @Test
