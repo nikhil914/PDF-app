@@ -40,13 +40,32 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
       - name: Build
-        run: ./gradlew :composeApp:packageDistributionForCurrentOS
+        if: runner.os != 'macOS'
+        run: ./gradlew :composeApp:packageDistributionForCurrentOS ${{ runner.os == 'Windows' && ':composeApp:createDistributable' || '' }}
+      - name: Build and sign (macOS)
+        if: runner.os == 'macOS'
+        env:
+          MAC_CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
+          MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: packaging/build-macos.sh
+      - name: Build the Microsoft Store package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          STORE_NAME: ${{ vars.STORE_NAME }}
+          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          STORE_PUBLISHER_NAME: ${{ vars.STORE_PUBLISHER_NAME }}
+        run: packaging/build-store-package.ps1
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.name }}
           path: |
             composeApp/build/compose/binaries/main/msi/*.msi
             composeApp/build/compose/binaries/main/exe/*.exe
+            composeApp/build/compose/binaries/main/msix/*.msix
             composeApp/build/compose/binaries/main/dmg/*.dmg
             composeApp/build/compose/binaries/main/deb/*.deb
             composeApp/build/compose/binaries/main/rpm/*.rpm
@@ -55,6 +74,10 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: packaging/check-windows.ps1
+      - name: Install the Store package and open a PDF
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: packaging/check-store-package.ps1
       - name: Install and open a PDF (macOS)
         if: runner.os == 'macOS'
         run: packaging/check-macos.sh
