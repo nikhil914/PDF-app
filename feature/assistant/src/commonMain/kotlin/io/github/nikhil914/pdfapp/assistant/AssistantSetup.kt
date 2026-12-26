@@ -37,6 +37,7 @@ import io.github.nikhil914.pdfapp.ai.AiConnections
 import io.github.nikhil914.pdfapp.ai.AiModel
 import io.github.nikhil914.pdfapp.ai.AiService
 import io.github.nikhil914.pdfapp.assist.AssistException
+import io.github.nikhil914.pdfapp.assist.AssistProblem
 import io.github.nikhil914.pdfapp.assistant.resources.Res
 import io.github.nikhil914.pdfapp.assistant.resources.address
 import io.github.nikhil914.pdfapp.assistant.resources.address_help
@@ -74,7 +75,7 @@ internal fun AssistantSetup(connections: AiConnections, onOpenUri: (String) -> U
     var models by remember { mutableStateOf<List<AiModel>>(emptyList()) }
     var listOpen by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
+    var message by remember { mutableStateOf<AssistProblem?>(null) }
     var warned by remember { mutableStateOf(false) }
     val settings by connections.settings.collectAsState()
     val contextTokens = context.toIntOrNull()?.takeIf { it in 2_000..2_000_000 }
@@ -88,7 +89,7 @@ internal fun AssistantSetup(connections: AiConnections, onOpenUri: (String) -> U
             try {
                 block()
             } catch (failure: AssistException) {
-                message = failure.message
+                message = failure.problem
             } finally {
                 busy = false
             }
@@ -130,7 +131,7 @@ internal fun AssistantSetup(connections: AiConnections, onOpenUri: (String) -> U
                         },
                         Modifier.fillMaxWidth(),
                         label = { Text(stringResource(Res.string.address)) },
-                        supportingText = { Text(choice.addressProblem ?: stringResource(Res.string.address_help)) },
+                        supportingText = { Text(choice.addressProblem?.explanation ?: stringResource(Res.string.address_help)) },
                         isError = choice.address.isNotEmpty() && choice.addressProblem != null,
                         singleLine = true,
                     )
@@ -208,7 +209,7 @@ internal fun AssistantSetup(connections: AiConnections, onOpenUri: (String) -> U
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     )
                 }
-                message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                message?.let { Text(it.explanation, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },
         confirmButton = {

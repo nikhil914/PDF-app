@@ -2,6 +2,7 @@ package io.github.nikhil914.pdfapp.ai
 
 import io.github.nikhil914.pdfapp.assist.AiDocumentAssistant
 import io.github.nikhil914.pdfapp.assist.AssistException
+import io.github.nikhil914.pdfapp.assist.AssistProblem
 import io.github.nikhil914.pdfapp.data.TextStorage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,7 +58,7 @@ class AiConnections(
     suspend fun models(choice: AiChoice, key: String): List<AiModel> {
         choice.addressProblem?.let { throw AssistException(it) }
         val models = chatModel(choice.copy(model = ""), usable(choice, key), http).models()
-        if (models.isEmpty()) throw AssistException("${choice.destination} offers no models. Enter the name of one yourself.")
+        if (models.isEmpty()) throw AssistException(AssistProblem.NoModels(choice.destination))
         return models.sortedByDescending { it.id == choice.service.preferredModel }
     }
 
@@ -67,18 +68,18 @@ class AiConnections(
      *
      * @throws AssistException when something is missing
      */
-    suspend fun use(choice: AiChoice, key: String): String? {
+    suspend fun use(choice: AiChoice, key: String): AssistProblem? {
         choice.addressProblem?.let { throw AssistException(it) }
-        if (choice.model.isBlank()) throw AssistException("Choose a model.")
+        if (choice.model.isBlank()) throw AssistException(AssistProblem.NoModelChosen)
         val entered = usable(choice, key)
-        var warning: String? = null
+        var warning: AssistProblem? = null
         if (key.isNotBlank()) {
             try {
                 secrets.write(choice.host, entered)
                 unsavedKeys -= choice.host
             } catch (failure: SecretException) {
                 unsavedKeys[choice.host] = entered
-                warning = "${failure.message} The key is kept only until you close the app."
+                warning = AssistProblem.KeyNotStored(failure.message.orEmpty())
             }
         }
         update { it.copy(choice = choice) }
@@ -133,9 +134,9 @@ class AiConnections(
                 throw AssistException(failure.message.orEmpty(), failure)
             }
         }
-        if (key.isEmpty() && choice.service.needsKey) throw AssistException("Enter your key for ${choice.service.label}.")
+        if (key.isEmpty() && choice.service.needsKey) throw AssistException(AssistProblem.NoKey(choice.service.label))
         // Anything else cannot be part of a key, and a line break would end the header it is sent in.
-        if (key.any { it !in '!'..'~' }) throw AssistException("The key contains a character that keys never have. Copy it again.")
+        if (key.any { it !in '!'..'~' }) throw AssistException(AssistProblem.KeyInvalid)
         return key
     }
 
@@ -149,7 +150,7 @@ class AiConnections(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            throw AssistException("The AI settings could not be saved: ${failure.message}", failure)
+            throw AssistException(AssistProblem.SettingsNotSaved(failure.message.toString()), failure)
         }
     }
 

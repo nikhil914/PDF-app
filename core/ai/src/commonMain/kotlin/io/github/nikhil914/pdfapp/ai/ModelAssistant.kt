@@ -3,6 +3,7 @@ package io.github.nikhil914.pdfapp.ai
 import io.github.nikhil914.pdfapp.assist.AiDocumentAssistant
 import io.github.nikhil914.pdfapp.assist.AnswerPart
 import io.github.nikhil914.pdfapp.assist.AssistException
+import io.github.nikhil914.pdfapp.assist.AssistProblem
 import io.github.nikhil914.pdfapp.assist.AssistantDocument
 import io.github.nikhil914.pdfapp.assist.Exchange
 import kotlinx.coroutines.Dispatchers
@@ -63,8 +64,9 @@ internal class ModelAssistant(
     private suspend fun read(document: AssistantDocument, pages: IntRange, longest: Int): List<Passage> {
         val passages = pages.flatMap { split(it, document.text(it), longest) }
         if (passages.isEmpty()) {
-            val place = if (pages.first == pages.last) "Page ${pages.first + 1} has" else "These pages have"
-            throw AssistException("$place no text to read. A scan has to go through text recognition first.")
+            throw AssistException(
+                if (pages.first == pages.last) AssistProblem.PageWithoutText(pages.first) else AssistProblem.PagesWithoutText,
+            )
         }
         return passages
     }
@@ -82,7 +84,7 @@ internal class ModelAssistant(
     private suspend fun condense(document: AssistantDocument, notes: List<String>): List<String> {
         if (notes.sumOf(::estimateTokens) <= budget) return notes
         val groups = notes.grouped(budget, ::estimateTokens)
-        if (groups.size >= notes.size) throw AssistException("The document is too long for this model. Choose fewer pages or another model.")
+        if (groups.size >= notes.size) throw AssistException(AssistProblem.DocumentTooLong)
         return condense(document, groups.map { collect(ChatRequest(INSTRUCTIONS, notesMaterial(document, it), false, emptyList(), NOTES)) })
     }
 
@@ -101,7 +103,7 @@ internal class ModelAssistant(
             throw failure
         }
         sources.finish().forEach { emit(it) }
-        if (empty) throw AssistException("The model gave an empty answer.")
+        if (empty) throw AssistException(AssistProblem.EmptyAnswer)
     }
 
     private fun material(document: AssistantDocument, passages: List<Passage>): String = buildString {

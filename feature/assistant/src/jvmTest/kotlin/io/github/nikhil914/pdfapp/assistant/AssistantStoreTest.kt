@@ -5,6 +5,7 @@ import io.github.nikhil914.pdfapp.ai.AiConnections
 import io.github.nikhil914.pdfapp.ai.AiHttp
 import io.github.nikhil914.pdfapp.ai.AiService
 import io.github.nikhil914.pdfapp.ai.SecretStore
+import io.github.nikhil914.pdfapp.assist.AssistProblem
 import io.github.nikhil914.pdfapp.assist.AssistantDocument
 import io.github.nikhil914.pdfapp.data.TextStorage
 import kotlinx.coroutines.awaitCancellation
@@ -102,6 +103,7 @@ class AssistantStoreTest {
         store.stop()
         testScheduler.runCurrent()
         assertFalse(store.state.value.running)
+        assertEquals(AssistProblem.Stopped, store.state.value.turns.single().problem)
         assertEquals("So far", plainText(store.state.value.turns.single().answer))
         assertEquals(1, http.stopped)
     }
