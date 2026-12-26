@@ -4,9 +4,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,7 +35,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,8 +53,10 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import io.github.nikhil914.pdfapp.domain.CoordinateMapper
 import io.github.nikhil914.pdfapp.domain.LayoutMode
@@ -59,12 +65,31 @@ import io.github.nikhil914.pdfapp.domain.ReadingMode
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
+/** Places where editing tools are added to the reader. */
+class ReaderSlots(
+    /** Buttons in the toolbar. */
+    val actions: (@Composable RowScope.() -> Unit)? = null,
+    /** Entries at the top of the menu; the argument closes it. */
+    val menu: (@Composable (() -> Unit) -> Unit)? = null,
+    /** A row below the toolbar. */
+    val toolRow: (@Composable () -> Unit)? = null,
+    /** Drawn over the whole canvas; see [ReaderSession.visiblePages]. */
+    val overlay: (@Composable BoxScope.() -> Unit)? = null,
+    /** Laid over each page on screen and as large as it. The mapper gives positions from the page's corner. */
+    val pageOverlay: (@Composable BoxScope.(page: Int, mapper: CoordinateMapper) -> Unit)? = null,
+    /** Wraps the canvas, so its pointer input sees events first in the initial pass. */
+    val canvasModifier: Modifier = Modifier,
+    /** The Comments panel, which has a tab only when this is set. */
+    val annotations: (@Composable () -> Unit)? = null,
+)
+
 @Composable
 fun ReaderScreen(
     session: ReaderSession,
     onOpenUri: (String) -> Unit,
     onCopy: (String) -> Unit,
     modifier: Modifier = Modifier,
+    slots: ReaderSlots = ReaderSlots(),
 ) {
     val state by session.store.state.collectAsState()
     val focus = remember(session) { FocusRequester() }
@@ -89,7 +114,8 @@ fun ReaderScreen(
     }
 
     Column(modifier.fillMaxSize()) {
-        Toolbar(session, state) { scope.launch { onCopy(session.store.selectedText()) } }
+        Toolbar(session, state, slots) { scope.launch { onCopy(session.store.selectedText()) } }
+        slots.toolRow?.invoke()
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         if (state.repaired) {
             Text(
@@ -102,23 +128,30 @@ fun ReaderScreen(
             val compact = maxWidth < COMPACT_WIDTH
             val sidebar = state.sidebar
             Row(Modifier.fillMaxSize()) {
-                if (sidebar != null && !compact) Sidebar(session, state, sidebar, Modifier.width(SIDEBAR_WIDTH).fillMaxHeight())
-                DocumentCanvas(
-                    session,
-                    state,
-                    onLink = { target ->
-                        when (target) {
-                            is LinkTarget.Page -> session.viewport.goTo(target.index)
-                            is LinkTarget.Uri -> onOpenUri(target.value)
-                        }
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .focusRequester(focus)
-                        .onKeyEvent { handleKey(it, session.viewport, dispatch) }
-                        .focusable(),
-                )
+                if (sidebar != null && !compact) {
+                    Sidebar(session, state, sidebar, slots, Modifier.width(SIDEBAR_WIDTH).fillMaxHeight())
+                }
+                Box(Modifier.weight(1f).fillMaxHeight().then(slots.canvasModifier)) {
+                    DocumentCanvas(
+                        session,
+                        state,
+                        onLink = { target ->
+                            when (target) {
+                                is LinkTarget.Page -> session.viewport.goTo(target.index)
+                                is LinkTarget.Uri -> onOpenUri(target.value)
+                            }
+                        },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .focusRequester(focus)
+                            .onKeyEvent { handleKey(it, session.viewport, dispatch) }
+                            .focusable(),
+                        overlay = {
+                            slots.overlay?.invoke(this)
+                            slots.pageOverlay?.let { PageOverlays(session, state, it) }
+                        },
+                    )
+                }
             }
             if (sidebar != null && compact) {
                 Box(
@@ -126,8 +159,39 @@ fun ReaderScreen(
                         dispatch(ReaderAction.ShowSidebar(null))
                     },
                 )
-                Sidebar(session, state, sidebar, Modifier.width(SIDEBAR_WIDTH).fillMaxHeight())
+                Sidebar(session, state, sidebar, slots, Modifier.width(SIDEBAR_WIDTH).fillMaxHeight())
             }
+        }
+    }
+}
+
+@Composable
+private fun PageOverlays(
+    session: ReaderSession,
+    state: ReaderState,
+    content: @Composable BoxScope.(Int, CoordinateMapper) -> Unit,
+) {
+    val viewport = session.viewport
+    val pages by remember(session) { derivedStateOf { viewport.layout.visible(viewport.visibleRect).map { it.page } } }
+    val scale = viewport.scale
+    for (page in pages) {
+        val geometry = state.content[page]?.geometry ?: continue
+        key(page) {
+            val mapper = remember(geometry, scale) { CoordinateMapper(geometry, scale) }
+            Box(
+                // The place is read while laying out, so scrolling does not recompose the overlay.
+                Modifier.layout { measurable, _ ->
+                    val rect = viewport.layout.placement(page)?.rect
+                    val placeable = measurable.measure(
+                        Constraints.fixed(rect?.width?.roundToInt() ?: 0, rect?.height?.roundToInt() ?: 0),
+                    )
+                    layout(placeable.width, placeable.height) {
+                        if (rect != null) {
+                            placeable.place((rect.left - viewport.offset.x).roundToInt(), (rect.top - viewport.offset.y).roundToInt())
+                        }
+                    }
+                },
+            ) { content(page, mapper) }
         }
     }
 }
@@ -154,7 +218,7 @@ private fun handleKey(event: KeyEvent, viewport: Viewport, dispatch: (ReaderActi
 }
 
 @Composable
-private fun Toolbar(session: ReaderSession, state: ReaderState, onCopy: () -> Unit) {
+private fun Toolbar(session: ReaderSession, state: ReaderState, slots: ReaderSlots, onCopy: () -> Unit) {
     val viewport = session.viewport
     val dispatch = session.store::dispatch
     var menuOpen by remember { mutableStateOf(false) }
@@ -167,6 +231,7 @@ private fun Toolbar(session: ReaderSession, state: ReaderState, onCopy: () -> Un
             }
             TextButton({ askingPage = true }) { Text("${state.currentPage + 1} / ${state.pageCount}") }
             Box(Modifier.weight(1f))
+            slots.actions?.invoke(this)
             if (state.selection != null) TextButton(onCopy) { Text("Copy") }
             TextButton(viewport::zoomOut) { Text("−") }
             Text("${(viewport.zoom * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
@@ -181,7 +246,7 @@ private fun Toolbar(session: ReaderSession, state: ReaderState, onCopy: () -> Un
             }
             Box {
                 IconButton({ menuOpen = true }) { Icon(Icons.Default.MoreVert, "View options") }
-                ViewMenu(session, state, menuOpen) { menuOpen = false }
+                ViewMenu(session, state, slots, menuOpen) { menuOpen = false }
             }
         }
     }
@@ -194,7 +259,7 @@ private fun Toolbar(session: ReaderSession, state: ReaderState, onCopy: () -> Un
 }
 
 @Composable
-private fun ViewMenu(session: ReaderSession, state: ReaderState, open: Boolean, onClose: () -> Unit) {
+private fun ViewMenu(session: ReaderSession, state: ReaderState, slots: ReaderSlots, open: Boolean, onClose: () -> Unit) {
     val viewport = session.viewport
     val dispatch = session.store::dispatch
     val layout = state.layout
@@ -210,6 +275,10 @@ private fun ViewMenu(session: ReaderSession, state: ReaderState, open: Boolean, 
     )
 
     DropdownMenu(open, onClose) {
+        slots.menu?.let {
+            it(onClose)
+            HorizontalDivider()
+        }
         entry("Fit width", viewport.fit == FitMode.Width) { viewport.fitTo(FitMode.Width) }
         entry("Fit page", viewport.fit == FitMode.Page) { viewport.fitTo(FitMode.Page) }
         HorizontalDivider()

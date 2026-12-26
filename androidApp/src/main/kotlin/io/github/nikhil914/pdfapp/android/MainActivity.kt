@@ -20,17 +20,26 @@ import androidx.compose.ui.Modifier
 import io.github.nikhil914.pdfapp.app.App
 import io.github.nikhil914.pdfapp.app.AppStore
 
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity(), SystemDialogs.Host {
     private val app get() = application as PdfApplication
     private val store: AppStore get() = app.store
 
-    private val picker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        uris.forEach(::open)
+    private val documents = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (!app.dialogs.deliver(uris)) uris.forEach(::open)
+    }
+    private val newDocument = registerForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        if (!app.dialogs.deliver(listOfNotNull(uri)) && uri != null) {
+            store.fail("The app was restarted before the file could be saved, so the new file is empty.")
+        }
+    }
+    private val folder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        app.dialogs.deliver(listOfNotNull(uri))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        app.dialogs.host = this
         if (savedInstanceState == null) {
             openFrom(intent)
         } else if (store.state.value.tabs.isEmpty()) {
@@ -43,13 +52,23 @@ class MainActivity : ComponentActivity() {
             App(
                 store = store,
                 library = app.library,
-                onPick = { picker.launch(arrayOf("application/pdf")) },
                 onOpenUri = ::browse,
                 onCopy = ::copy,
                 modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
             )
         }
     }
+
+    override fun onDestroy() {
+        if (app.dialogs.host === this) app.dialogs.host = null
+        super.onDestroy()
+    }
+
+    override fun openDocuments() = documents.launch(arrayOf("application/pdf"))
+
+    override fun createDocument(name: String) = newDocument.launch(name)
+
+    override fun openFolder() = folder.launch(null)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -66,11 +85,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun open(uri: Uri) {
-        try {
-            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        } catch (_: SecurityException) {
-            // Files shared by other apps are readable only while this app stays open.
-        }
+        app.files.keepAccess(uri)
         store.open(uri.toString())
     }
 

@@ -1,0 +1,40 @@
+package io.github.nikhil914.pdfapp.android
+
+import android.net.Uri
+import kotlinx.coroutines.CompletableDeferred
+
+/** Connects code that waits for a file dialog to whichever activity is on screen when it closes. */
+class SystemDialogs {
+    interface Host {
+        fun openDocuments()
+
+        fun createDocument(name: String)
+
+        fun openFolder()
+    }
+
+    var host: Host? = null
+    private var waiting: CompletableDeferred<List<Uri>>? = null
+
+    suspend fun openDocuments(): List<Uri> = ask { openDocuments() }
+
+    suspend fun createDocument(name: String): Uri? = ask { createDocument(name) }.firstOrNull()
+
+    suspend fun openFolder(): Uri? = ask { openFolder() }.firstOrNull()
+
+    /** False when nobody is waiting, because the app was restarted while the dialog was open. */
+    fun deliver(uris: List<Uri>): Boolean = waiting?.complete(uris) ?: false
+
+    private suspend fun ask(show: Host.() -> Unit): List<Uri> {
+        val target = host ?: return emptyList()
+        waiting?.complete(emptyList())
+        val answer = CompletableDeferred<List<Uri>>()
+        waiting = answer
+        target.show()
+        return try {
+            answer.await()
+        } finally {
+            if (waiting === answer) waiting = null
+        }
+    }
+}

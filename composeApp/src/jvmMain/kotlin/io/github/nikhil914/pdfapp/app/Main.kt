@@ -3,6 +3,7 @@ package io.github.nikhil914.pdfapp.app
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -22,6 +23,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import io.github.nikhil914.pdfapp.data.FileTextStorage
 import io.github.nikhil914.pdfapp.data.Library
+import io.github.nikhil914.pdfapp.engine.kite.KiteAnnotator
 import io.github.nikhil914.pdfapp.engine.pdfium.PdfiumEngine
 import io.github.nikhil914.pdfapp.reader.FitMode
 import io.github.nikhil914.pdfapp.reader.ReaderAction
@@ -39,7 +41,8 @@ import java.io.File
 fun main(args: Array<String>) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val library = Library(FileTextStorage(dataFolder().resolve("library.json")))
-    val store = AppStore(PdfiumEngine(), library, DesktopFileReader, scope, CACHE_BYTES, System::currentTimeMillis)
+    val files = DesktopFiles()
+    val store = AppStore(PdfiumEngine(), KiteAnnotator(), library, files, scope, CACHE_BYTES, System::currentTimeMillis)
 
     // macOS hands over double-clicked files as events rather than arguments.
     if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.APP_OPEN_FILE)) {
@@ -51,17 +54,17 @@ fun main(args: Array<String>) {
         val state by store.state.collectAsState()
         Window(
             onCloseRequest = {
-                scope.launch {
-                    store.shutDown()
-                    exitApplication()
-                }
+                scope.launch { if (store.shutDown()) exitApplication() }
             },
-            title = state.active?.let { "${it.name} - PDF App" } ?: "PDF App",
+            title = state.active?.state?.collectAsState()?.let { "${it.value.name} - PDF App" } ?: "PDF App",
             state = rememberWindowState(width = 1200.dp, height = 860.dp),
         ) {
-            val pick = { pickPdfs(window).forEach { store.open(it.absolutePath) } }
-            AppMenu(store, state, pick)
-            App(store, library, pick, ::browse, ::copy, Modifier.acceptPdfs { store.open(it.absolutePath) })
+            DisposableEffect(window) {
+                files.owner = window
+                onDispose { files.owner = null }
+            }
+            AppMenu(store, state)
+            App(store, library, ::browse, ::copy, Modifier.acceptPdfs { store.open(it.absolutePath) })
         }
     }
 }
@@ -71,17 +74,28 @@ private fun copy(text: String) {
 }
 
 @Composable
-private fun FrameWindowScope.AppMenu(store: AppStore, state: AppState, onPick: () -> Unit) {
+private fun FrameWindowScope.AppMenu(store: AppStore, state: AppState) {
     val scope = rememberCoroutineScope()
     val tab = state.active
-    val session = tab?.session
+    val session = tab?.state?.collectAsState()?.value?.session
+    val editor = tab?.editor?.state?.collectAsState()?.value
     val open = tab != null
     MenuBar {
         Menu("File", mnemonic = 'F') {
-            Item("Open…", shortcut = shortcut(Key.O), onClick = onPick)
+            Item("Open…", shortcut = shortcut(Key.O), onClick = store::pick)
+            Item("Save", enabled = editor?.isModified == true, shortcut = shortcut(Key.S)) { tab?.let(store::save) }
+            Item("Save as…", enabled = open, shortcut = shortcut(Key.S, shift = true)) { tab?.let(store::saveAs) }
             Item("Close tab", enabled = open, shortcut = shortcut(Key.W)) { tab?.let(store::close) }
         }
         Menu("Edit", mnemonic = 'E') {
+            Item(editor?.undoLabel?.let { "Undo: $it" } ?: "Undo", enabled = editor?.canUndo == true, shortcut = shortcut(Key.Z)) {
+                tab?.let(store::undo)
+            }
+            Item(
+                editor?.redoLabel?.let { "Redo: $it" } ?: "Redo",
+                enabled = editor?.canRedo == true,
+                shortcut = shortcut(Key.Z, shift = true),
+            ) { tab?.let(store::redo) }
             Item("Copy", enabled = open, shortcut = shortcut(Key.C)) {
                 scope.launch { session?.let { copy(it.store.selectedText()) } }
             }
@@ -99,7 +113,7 @@ private fun FrameWindowScope.AppMenu(store: AppStore, state: AppState, onPick: (
     }
 }
 
-private fun shortcut(key: Key) = KeyShortcut(key, ctrl = !isMac, meta = isMac)
+private fun shortcut(key: Key, shift: Boolean = false) = KeyShortcut(key, ctrl = !isMac, meta = isMac, shift = shift)
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
 @Composable
