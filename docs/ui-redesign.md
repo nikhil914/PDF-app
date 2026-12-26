@@ -51,6 +51,19 @@ The reader, the mark-up tools and signing have an audit of their own with the ph
 | R7 | Long documents have no quick way through | A handle at the edge with the page number and a preview | 3 |
 | R8 | Nothing says that there are changes to save | "Not saved" beside the page number | 3 |
 
+### Mark-up and signing
+
+| Id | Problem | Fix | Phase |
+| --- | --- | --- | --- |
+| M1 | Sixteen tools without labels in a row that scrolls sideways. Most are off screen on a phone | A tray at the bottom with the five used most, and "All tools" in groups with labels | 4 |
+| M2 | Colour, width and opacity in a second row that scrolls sideways too | Five colours beside the tools, and one Style panel with a sample line. The colour used last stays in reach | 4 |
+| M3 | Leaving means finding the pencil icon again | "Done" at the top, with undo and redo beside it | 4 |
+| M4 | "Add signature…" is behind a lock icon | Sign is one of the main tools | 4 |
+| M5 | Every choice at once in one dialog, with the saved signatures in a row that scrolls | Saved signatures first, and one tap uses them. Drawing opens at once when there are none | 4 |
+| M6 | A signature has to be aimed at a page before it can be seen | It appears in the middle of the page, to be dragged and stretched with a handle for a finger | 4 |
+| M7 | Nothing says that signing worked | A note says so and offers to save | 4 |
+| M8 | Signing with a certificate stands beside drawing, with no word on what it does | Under "Advanced", with a line that says what it proves | 4 |
+
 ## Taps
 
 From a cold start on a phone, with a file that was read before. Choosing in the system's file dialog is not counted.
@@ -66,6 +79,7 @@ From a cold start on a phone, with a file that was read before. Choosing in the 
 | Sign, from the start page | 3 | 2 | 1 |
 | Highlight selected text | 2 | 1 | 1, with phase 3 |
 | Find a word in an open document | 1 | 1 | 1 |
+| Sign an open document again | 5 | 3 | 3, with phase 4 |
 | Share or print an open document | 2 | 2 | 2 |
 
 ## Phases

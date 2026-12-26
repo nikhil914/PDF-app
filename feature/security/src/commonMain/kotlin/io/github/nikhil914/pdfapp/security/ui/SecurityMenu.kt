@@ -10,7 +10,6 @@ import io.github.nikhil914.pdfapp.designsystem.MenuEntry
 import io.github.nikhil914.pdfapp.security.SecurityDialog
 import io.github.nikhil914.pdfapp.security.SecurityStore
 import io.github.nikhil914.pdfapp.security.resources.Res
-import io.github.nikhil914.pdfapp.security.resources.menu_certificate
 import io.github.nikhil914.pdfapp.security.resources.menu_flatten_form
 import io.github.nikhil914.pdfapp.security.resources.menu_passwords
 import io.github.nikhil914.pdfapp.security.resources.menu_properties
@@ -37,7 +36,6 @@ fun SecurityEntries(store: SecurityStore, onClose: () -> Unit) {
     entry(Res.string.menu_redact, AppIcons.Redact, state.canChange, store::startRedacting)
     entry(Res.string.menu_passwords, AppIcons.Lock, state.canProtect) { store.show(SecurityDialog.Protection) }
     entry(Res.string.menu_properties, AppIcons.Info, true) { store.show(SecurityDialog.Properties) }
-    if (store.signsWithCertificates) entry(Res.string.menu_certificate, AppIcons.Protect, state.canSign) { store.show(SecurityDialog.Certificate) }
     if (state.form.fillable) {
         HorizontalDivider()
         entry(Res.string.menu_reset_form, AppIcons.Undo, state.canFill) { store.show(SecurityDialog.ResetForm) }
