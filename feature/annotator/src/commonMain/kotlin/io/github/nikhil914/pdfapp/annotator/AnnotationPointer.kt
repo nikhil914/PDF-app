@@ -26,6 +26,7 @@ import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import io.github.nikhil914.pdfapp.domain.CoordinateMapper
 import io.github.nikhil914.pdfapp.domain.MarkupKind
@@ -56,12 +57,12 @@ private fun Modifier.annotationInput(annotator: Annotator, scope: CoroutineScope
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
             if (down.type == PointerType.Mouse && !currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
-            Gesture(this, annotator, scope, down).run()
+            with(Gesture(this, annotator, scope, down)) { run() }
         }
     }
 
 private class Gesture(
-    private val pointer: AwaitPointerEventScope,
+    density: Density,
     private val annotator: Annotator,
     private val scope: CoroutineScope,
     private val down: PointerInputChange,
@@ -69,9 +70,9 @@ private class Gesture(
     private val tools = annotator.tools
     private val stylus = down.type == PointerType.Stylus || down.type == PointerType.Eraser
     private val scale = annotator.reader.viewport.scale
-    private val reach = with(pointer) { (if (down.type == PointerType.Mouse) 5.dp else 12.dp).toPx() } / scale
+    private val reach = with(density) { (if (down.type == PointerType.Mouse) 5.dp else 12.dp).toPx() } / scale
 
-    suspend fun run() {
+    suspend fun AwaitPointerEventScope.run() {
         val tool = tools.state.value.tool
         val settings = tools.state.value.settings
         val freehand = tool == Tool.Pen || tool == Tool.Brush || tool == Tool.Eraser
@@ -88,10 +89,10 @@ private class Gesture(
         down.consume()
         var moved = false
         val finished = track { change ->
-            moved = moved || (change.position - down.position).getDistance() > pointer.viewConfiguration.touchSlop / 2
+            moved = moved || (change.position - down.position).getDistance() > viewConfiguration.touchSlop / 2
             // The points between two frames keep fast strokes round.
             for (earlier in change.historical) locate(earlier.position, change.pressure(), start.page)?.let { tools.drag(it) }
-            val constrain = pointer.currentEvent.keyboardModifiers.isShiftPressed
+            val constrain = currentEvent.keyboardModifiers.isShiftPressed
             if (tool != null || moved) locate(change.position, change.pressure(), start.page)?.let { tools.drag(it, constrain) }
         }
         if (finished) tools.release() else tools.cancel()
@@ -99,9 +100,9 @@ private class Gesture(
     }
 
     /** Follows the first pointer to its release. False when a second finger took over. */
-    private suspend fun track(onMove: (PointerInputChange) -> Unit): Boolean {
+    private suspend fun AwaitPointerEventScope.track(onMove: (PointerInputChange) -> Unit): Boolean {
         while (true) {
-            val event = pointer.awaitPointerEvent(PointerEventPass.Initial)
+            val event = awaitPointerEvent(PointerEventPass.Initial)
             val change = event.changes.firstOrNull { it.id == down.id } ?: return false
             if (stylus) {
                 // The hand resting beside the pen must not zoom the page.
@@ -115,19 +116,19 @@ private class Gesture(
         }
     }
 
-    private suspend fun watchForTap(start: PagePosition) {
+    private suspend fun AwaitPointerEventScope.watchForTap(start: PagePosition) {
         while (true) {
-            val event = pointer.awaitPointerEvent(PointerEventPass.Initial)
+            val event = awaitPointerEvent(PointerEventPass.Initial)
             val change = event.changes.firstOrNull { it.id == down.id } ?: return
             if (event.changes.size > 1) return
-            if ((change.position - down.position).getDistance() > pointer.viewConfiguration.touchSlop) return
+            if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) return
             if (change.pressed) continue
-            if (change.uptimeMillis - down.uptimeMillis < pointer.viewConfiguration.longPressTimeoutMillis) tools.tap(start, reach)
+            if (change.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) tools.tap(start, reach)
             return
         }
     }
 
-    private suspend fun markText(kind: MarkupKind) {
+    private suspend fun AwaitPointerEventScope.markText(kind: MarkupKind) {
         val anchor = textAt(down.position, TEXT_REACH) ?: return
         val store = annotator.reader.store
         down.consume()
