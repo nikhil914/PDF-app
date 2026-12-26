@@ -96,10 +96,8 @@ fun AnnotationToolbar(annotator: Annotator, modifier: Modifier = Modifier) {
                 }
             }
             val selected = state.selected?.let(editing.annotations::get)
-            if (state.tool != null || selected != null) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Options(annotator, state, selected)
-            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Options(annotator, state, selected)
         }
     }
 }
@@ -127,6 +125,7 @@ private fun Separator() = VerticalDivider(
     color = MaterialTheme.colorScheme.outlineVariant,
 )
 
+/** Always there and equally tall, so that choosing something does not move the page under the pointer. */
 @Composable
 private fun Options(annotator: Annotator, state: ToolState, selected: PdfAnnotation?) {
     val tools = annotator.tools
@@ -136,6 +135,9 @@ private fun Options(annotator: Annotator, state: ToolState, selected: PdfAnnotat
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (selected == null && state.tool == null) {
+            Text("Pick a tool, or choose an annotation on the page to change it.", style = MaterialTheme.typography.bodySmall)
+        }
         if (selected != null) {
             Row {
                 Button(ToolIcons.Comment, "Open comment") { tools.openComment(selected.id) }

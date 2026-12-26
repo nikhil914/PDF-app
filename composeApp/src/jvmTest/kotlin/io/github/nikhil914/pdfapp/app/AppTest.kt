@@ -27,6 +27,7 @@ import io.github.nikhil914.pdfapp.editing.tools.Tool
 import io.github.nikhil914.pdfapp.engine.DocumentFile
 import io.github.nikhil914.pdfapp.engine.kite.KiteAnnotator
 import io.github.nikhil914.pdfapp.engine.pdfium.PdfiumEngine
+import io.github.nikhil914.pdfapp.reader.FitMode
 import io.github.nikhil914.pdfapp.reader.ReaderAction
 import io.github.nikhil914.pdfapp.reader.SidebarTab
 import kotlinx.coroutines.CoroutineScope
@@ -484,6 +485,7 @@ class AppTest {
         open(name)
         until("the document to be editable") { tab.editor.state.value.canEdit }
         if (!store.toolbox.shown.value) store.toolbox.toggle()
+        session.viewport.fitTo(FitMode.Page)
         settle()
     }
 
@@ -496,6 +498,7 @@ class AppTest {
             buttons = PointerButtons(isPrimaryPressed = down),
             button = if (kind == PointerEventType.Move) null else PointerButton.Primary,
         )
+        frame().close()
         send(PointerEventType.Press, points.first(), true)
         for (point in points.drop(1)) {
             send(PointerEventType.Move, point, true)
