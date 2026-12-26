@@ -8,6 +8,10 @@ volume=$(hdiutil attach -nobrowse composeApp/build/compose/binaries/main/dmg/*.d
 cp -R "$volume/PDF App.app" /Applications/
 hdiutil detach "$volume" >/dev/null
 cp core/pdf-engine/src/jvmTest/resources/sample.pdf "$out/First file.pdf"
+codesign --verify --deep --strict --verbose=2 '/Applications/PDF App.app' || echo 'No valid signature'
+codesign --display --verbose=2 '/Applications/PDF App.app' 2>&1 | grep -E 'Signature|Authority|TeamIdentifier|Timestamp' || true
+# What macOS decides about a downloaded copy.
+spctl --assess --type execute --verbose=2 '/Applications/PDF App.app' || true
 plutil -extract CFBundleDocumentTypes xml1 -o - '/Applications/PDF App.app/Contents/Info.plist' | tee "$out/association.txt"
 
 open -a '/Applications/PDF App.app' "$out/First file.pdf"
