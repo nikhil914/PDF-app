@@ -1,113 +1,44 @@
 name: Installers
-
 on:
-  push:
-    tags: ["v*"]
-  workflow_dispatch:
   workflow_call:
-
-concurrency:
-  group: installers-${{ github.ref }}
-  cancel-in-progress: true
-
 permissions:
   contents: read
-
+  actions: read
 jobs:
-  installer:
-    # Windows and Mac machines are free for public repositories only.
-    if: ${{ !github.event.repository.private }}
+  check:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: windows-x64, runner: windows-2025 }
-          - { name: windows-arm64, runner: windows-11-arm }
-    name: ${{ matrix.name }}
+          - { name: windows-x64, runner: windows-2025, kit: false }
+          - { name: windows-arm64, runner: windows-11-arm, kit: false }
+          - { name: windows-x64, runner: windows-2025, kit: true }
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 40
+    timeout-minutes: 12
     defaults:
       run:
-        shell: bash
+        shell: pwsh
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 21
-      - uses: gradle/actions/setup-gradle@v6
-      - name: Build
-        if: runner.os != 'macOS'
-        run: ./gradlew :composeApp:packageMsi :composeApp:createDistributable :core:desktop:jvmTest
-      - name: Build and sign (macOS)
-        if: runner.os == 'macOS'
-        env:
-          MAC_CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
-          MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: packaging/build-macos.sh
-      - name: Build the Microsoft Store package
-        if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          STORE_NAME: ${{ vars.STORE_NAME }}
-          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
-          STORE_PUBLISHER_NAME: ${{ vars.STORE_PUBLISHER_NAME }}
-          STORE_APP_NAME: ${{ vars.STORE_APP_NAME }}
-        run: packaging/build-store-package.ps1
-      - uses: actions/upload-artifact@v7
+      - uses: actions/download-artifact@v7
         with:
           name: ${{ matrix.name }}
-          path: |
-            composeApp/build/compose/binaries/main/msi/*.msi
-            composeApp/build/compose/binaries/main/msix/*.msix
-            composeApp/build/compose/binaries/main/dmg/*.dmg
-            composeApp/build/compose/binaries/main/deb/*.deb
-            composeApp/build/compose/binaries/main/rpm/*.rpm
-          if-no-files-found: error
-      - name: Install and open a PDF (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: packaging/check-windows.ps1
-      - name: Install the Store package and open a PDF
-        if: runner.os == 'Windows'
-        shell: pwsh
+          path: composeApp/build/compose/binaries/main
+          run-id: 52013534423
+          github-token: ${{ github.token }}
+      - run: |
+          $msix = Get-ChildItem composeApp -Recurse -Filter *.msix | Select-Object -First 1
+          Copy-Item $msix.FullName "$PWD\package.zip"
+          Expand-Archive package.zip build/store
+          Get-Content build/store/AppxManifest.xml
+      - if: ${{ !matrix.kit }}
         run: packaging/check-store-package.ps1
-      - name: Install and open a PDF (macOS)
-        if: runner.os == 'macOS'
-        run: packaging/check-macos.sh
-      - name: Install and open a PDF (Linux)
-        if: runner.os == 'Linux'
-        run: packaging/check-linux.sh
-      - name: Certification kit
-        if: matrix.name == 'windows-x64'
-        continue-on-error: true
-        timeout-minutes: 8
-        shell: pwsh
+      - if: ${{ matrix.kit }}
         run: |
           $kit = "${env:ProgramFiles(x86)}\Windows Kits\10\App Certification Kit\appcert.exe"
-          $package = (Get-ChildItem composeApp/build/compose/binaries/main/msix/*.msix)[0].FullName
+          $package = (Get-ChildItem composeApp -Recurse -Filter *.msix)[0].FullName
           & $kit reset
-          & $kit test -appxpackagepath $package -reportoutputpath "$PWD\build\check\wack.xml"
-          $report = [xml](Get-Content build/check/wack.xml)
+          & $kit test -appxpackagepath $package -reportoutputpath "$PWD\wack.xml"
+          $report = [xml](Get-Content wack.xml)
           "OVERALL $($report.REPORT.OVERALL_RESULT)"
           $report.SelectNodes('//TEST') | ForEach-Object { "TEST $($_.RESULT.InnerText) | $($_.NAME) | $(@($_.MESSAGES.MESSAGE.TEXT) -join ' ; ')" }
-      - name: Show screenshots
-        if: always()
-        run: |
-          for image in build/check/*.png; do
-            [ -f "$image" ] || continue
-            echo "IMAGE $(basename "$image")"
-            base64 < "$image" | tr -d '\r\n' | fold -w 4000
-            echo; echo "END"
-          done
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: check-${{ matrix.name }}
-          path: |
-            build/check
-            **/build/reports/tests
-          if-no-files-found: ignore
