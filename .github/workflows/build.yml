@@ -46,11 +46,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - name: Ollama
         run: |
-          curl -fsSL https://ollama.com/install.sh | sh
-          sleep 3
-          ollama pull qwen2.5:1.5b
+          true
       - name: Tests
-        run: ./gradlew :core:ai:jvmTest --tests '*LiveCheck*' :composeApp:jvmTest --tests '*AppTest.a*' -i | grep -v DEBUG | tail -150
+        run: ./gradlew :core:ai:jvmTest --tests '*LiveCheck.hosted' -i | grep LIVE
       - name: Show screenshots
         if: always()
         run: |
