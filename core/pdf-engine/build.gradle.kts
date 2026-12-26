@@ -12,9 +12,9 @@ kotlin {
         commonMain.dependencies {
             api(project(":core:domain"))
             implementation(libs.coroutines.core)
+            implementation(libs.kitepdf.pdf)
         }
         jvmMain.dependencies {
-            implementation(libs.kitepdf.pdf)
             implementation(libs.nucleus.pdfium)
         }
         jvmTest.dependencies {
