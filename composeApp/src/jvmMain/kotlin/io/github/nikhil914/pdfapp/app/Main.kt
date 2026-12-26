@@ -95,6 +95,7 @@ fun main(args: Array<String>) {
         now = System::currentTimeMillis,
         today = { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date()) },
         previews = Previews(FileDraftStorage(dataFolder().resolve("previews"))),
+        scanning = ScanTools(storage = FileDraftStorage(dataFolder().resolve("scan"))),
     )
     val printing = PrintController(engine, scope, store::fail)
 
@@ -178,6 +179,7 @@ private fun FrameWindowScope.AppMenu(store: AppStore, state: AppState, onPrint: 
     MenuBar {
         Menu("File", mnemonic = 'F') {
             Item("Open…", shortcut = shortcut(Key.O), onClick = store::pick)
+            Item("Scan to PDF…") { store.start(HomeTool.Scan) }
             Item("Combine files…") { store.start(HomeTool.Combine) }
             Item("Save", enabled = editor?.isModified == true || organizer != null, shortcut = shortcut(Key.S)) { tab?.let(store::save) }
             Item("Save as…", enabled = open, shortcut = shortcut(Key.S, shift = true)) { tab?.let(store::saveAs) }

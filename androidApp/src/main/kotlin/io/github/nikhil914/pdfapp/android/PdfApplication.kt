@@ -6,6 +6,7 @@ import io.github.nikhil914.pdfapp.ai.AiConnections
 import io.github.nikhil914.pdfapp.ai.UrlConnectionHttp
 import io.github.nikhil914.pdfapp.app.AppStore
 import io.github.nikhil914.pdfapp.app.Previews
+import io.github.nikhil914.pdfapp.app.ScanTools
 import io.github.nikhil914.pdfapp.app.Toolbox
 import io.github.nikhil914.pdfapp.data.FileTextStorage
 import io.github.nikhil914.pdfapp.data.Library
@@ -30,6 +31,7 @@ class PdfApplication : Application() {
 
     val dialogs = SystemDialogs()
     val files by lazy { ContentFiles(contentResolver, dialogs) }
+    val camera by lazy { DeviceCamera(this, dialogs) }
 
     val store by lazy {
         val memory = getSystemService(ActivityManager::class.java).memoryClass.toLong() shl 20
@@ -59,6 +61,7 @@ class PdfApplication : Application() {
             now = System::currentTimeMillis,
             today = { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date()) },
             previews = Previews(FileDraftStorage(cacheDir.resolve("previews"))),
+            scanning = ScanTools(camera, FileDraftStorage(filesDir.resolve("scan"))),
         ).also { it.recover() }
     }
 }

@@ -63,6 +63,7 @@ object AppIcons {
     // What can be done with a document
     val MarkUp = lineIcon("mark-up", "M5 16L14.5 5.5L18.5 9L9 19.5L4.5 20Z M12 8.3L16 11.8 M14 20.5H20.5")
     val Sign = lineIcon("sign", "M4 16.5C6 9 8.5 4.5 10.5 5.5C12.5 6.5 8 14.5 9 16C10 17.5 12 11.5 13.5 12.5C15 13.5 13.5 16 15 16.2C16.5 16.4 17.5 14.5 20 14 M4 20.5H20")
+    val Scan = lineIcon("scan", "M4 8.5V4H8.5 M15.5 4H20V8.5 M20 15.5V20H15.5 M8.5 20H4V15.5 M8 7.5H16V16.5H8Z M10.3 10.5H13.7 M10.3 13.5H13.7")
     val Combine = lineIcon("combine", "M4 4H10V10H4Z M4 14H10V20H4Z M10 7H14V17H10 M14 12H20.5 M17.5 9L20.5 12L17.5 15", mirrored = true)
     val Pictures = lineIcon("pictures", "M4 5H20V19H4Z M4 16L9 11L13 15 M12 14L15 11.5L20 16 M15.2 8.5H15.3")
     val Pages = lineIcon("pages", "M8 3.5H20V16.5H8Z M16 16.5V20.5H4V7.5H8")

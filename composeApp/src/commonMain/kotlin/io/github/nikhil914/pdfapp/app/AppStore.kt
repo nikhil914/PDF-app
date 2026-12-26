@@ -24,6 +24,7 @@ import io.github.nikhil914.pdfapp.library.HomeTool
 import io.github.nikhil914.pdfapp.organizer.FileKind
 import io.github.nikhil914.pdfapp.reader.ReaderSession
 import io.github.nikhil914.pdfapp.reader.ReaderState
+import io.github.nikhil914.pdfapp.scan.ScanStore
 import io.github.nikhil914.pdfapp.security.SecurityDialog
 import io.github.nikhil914.pdfapp.security.SecurityTools
 import kotlinx.coroutines.CancellationException
@@ -105,9 +106,13 @@ class AppStore(
     today: () -> String,
     /** Null where files cannot be opened again, which leaves the start page without them. */
     val previews: Previews? = null,
+    private val scanning: ScanTools = ScanTools(),
 ) {
     /** The page organizers that are open, over a document or for a new file. */
     val organizers = Organizers(engine, editor, files, this, scope, today)
+
+    /** The scan that is under way, if there is one. */
+    val scans = ScanStore(AppScanHost(scanning.camera, files, this, today), editor, scanning.storage, scope)
     private val mutableState = MutableStateFlow(AppState())
     private val watchers = HashMap<DocumentTab, Job>()
     private val questions = Mutex()
@@ -123,6 +128,9 @@ class AppStore(
 
     /** The tool that was chosen on the start page for a file that is still being opened. */
     private var waiting: Pair<String, HomeTool>? = null
+
+    /** Where a scan was just saved, until it is open. */
+    private var scanned: String? = null
     private var openJob: Job? = null
     private var locked: Opening? = null
     private var draftsFailed = false
@@ -180,6 +188,10 @@ class AppStore(
     /** Starts [tool] from the start page: first the user chooses files, then the tool opens with them. */
     fun start(tool: HomeTool) {
         when (tool) {
+            HomeTool.Scan -> {
+                show(null)
+                scans.start()
+            }
             HomeTool.Combine, HomeTool.Pictures -> {
                 show(null)
                 organizers.open(null, if (tool == HomeTool.Combine) FileKind.Pdf else FileKind.Image)
@@ -290,6 +302,24 @@ class AppStore(
                 val folder = files.pickFolder() ?: return false
                 documents.forEach { files.create(folder, it.name, it.bytes) }
             }
+            return true
+        } catch (failure: FileAccessException) {
+            fail(failure.message.orEmpty())
+            return false
+        }
+    }
+
+    /** Asks where to keep a new scan, writes it there and opens it. False when it was not written. */
+    internal suspend fun saveScan(document: PdfFile): Boolean {
+        try {
+            val location = files.pickSave(document.name) ?: return false
+            if (state.value.tabs.any { it.location == location }) {
+                fail("That file is open in another tab. Close it first or choose another name.")
+                return false
+            }
+            files.write(location, document.bytes)
+            scanned = location
+            open(location)
             return true
         } catch (failure: FileAccessException) {
             fail(failure.message.orEmpty())
@@ -532,6 +562,10 @@ class AppStore(
         watchers[tab] = scope.launch { watch(tab, draft) }.apply { invokeOnCompletion { toolsJob.cancel() } }
         mutableState.update { it.copy(tabs = it.tabs + tab, active = tab, password = null) }
         begin(tab)
+        if (scanned == location) {
+            scanned = null
+            scanning.onScanned(tab)
+        }
     }
 
     /** One picture of a file at a time, and the newest wins. */

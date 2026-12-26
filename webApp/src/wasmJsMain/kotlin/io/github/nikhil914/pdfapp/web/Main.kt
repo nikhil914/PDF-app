@@ -59,7 +59,7 @@ fun main() {
             "s" to { shift -> store.state.value.active?.let(if (shift) store::saveAs else store::save) },
         ),
     )
-    warnBeforeLeaving { store.state.value.tabs.any { it.editor.state.value.isModified } }
+    warnBeforeLeaving { store.scans.state.value.pages.isNotEmpty() || store.state.value.tabs.any { it.editor.state.value.isModified } }
     onHidden(store::keepDrafts)
     scope.launch { store.title().collect { document.title = it } }
     scope.launch {

@@ -12,6 +12,7 @@ jna = "5.18.1"
 kitepdf = "0.15.0"
 kotlin = "2.5.0"
 kotlinx-browser = "0.6.1"
+mlkit-document-scanner = "16.0.0"
 nucleus-pdfium = "3.1.0-dev-202612111349"
 serialization = "1.13.0"
 
@@ -31,6 +32,7 @@ coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", ve
 jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
 kotlinx-browser = { module = "org.jetbrains.kotlinx:kotlinx-browser", version.ref = "kotlinx-browser" }
 kitepdf-pdf = { module = "io.github.yuroyami:kitepdf-pdf", version.ref = "kitepdf" }
+mlkit-document-scanner = { module = "com.google.android.gms:play-services-mlkit-document-scanner", version.ref = "mlkit-document-scanner" }
 nucleus-pdfium = { module = "dev.nucleusframework:nucleus.pdfium", version.ref = "nucleus-pdfium" }
 serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "serialization" }
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }

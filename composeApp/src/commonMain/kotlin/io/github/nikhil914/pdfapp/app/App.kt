@@ -54,6 +54,7 @@ import io.github.nikhil914.pdfapp.library.LibraryActions
 import io.github.nikhil914.pdfapp.library.LibraryScreen
 import io.github.nikhil914.pdfapp.organizer.OrganizerScreen
 import io.github.nikhil914.pdfapp.reader.ReaderScreen
+import io.github.nikhil914.pdfapp.scan.ScanScreen
 
 @Composable
 fun App(
@@ -72,6 +73,7 @@ fun App(
     val state by store.state.collectAsState()
     val saved by library.data.collectAsState()
     val organizers by store.organizers.state.collectAsState()
+    val scan by store.scans.state.collectAsState()
     // The document stays open in its tab.
     OnBack(state.active != null) { store.show(null) }
     PdfAppTheme(dark) {
@@ -83,6 +85,8 @@ fun App(
                 val organizer = organizers[active]
                 if (organizer != null) {
                     key(organizer) { OrganizerScreen(organizer.store, organizer.title, { store.organizers.leave(active) }, shrink = organizer.shrink) }
+                } else if (active == null && scan.open) {
+                    ScanScreen(store.scans)
                 } else if (active == null) {
                     if (state.ready) Home(store, saved, state.removed, welcome)
                 } else {

@@ -64,7 +64,11 @@ import kotlinx.coroutines.withTimeout
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
+import java.awt.Color
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
 import java.io.File
+import javax.imageio.ImageIO
 import kotlin.coroutines.coroutineContext
 import kotlin.math.abs
 import kotlin.math.sin
@@ -134,6 +138,7 @@ private class FakeModel : AiHttp {
 
 private class FakeFiles(private val files: MutableMap<String, ByteArray>, private val saveTargets: ArrayDeque<String>) : Files {
     var chosen = emptyList<String>()
+    var chosenPictures = emptyList<String>()
 
     override suspend fun read(location: String) =
         PdfFile(location, files[location] ?: throw FileAccessException("$location is no longer there."))
@@ -151,7 +156,7 @@ private class FakeFiles(private val files: MutableMap<String, ByteArray>, privat
 
     override suspend fun pickOther(endings: List<String>) = files.keys.find { it.substringAfterLast('.') in endings }
 
-    override suspend fun pickPictures() = emptyList<String>()
+    override suspend fun pickPictures() = chosenPictures
 
     override suspend fun pickSave(name: String) = saveTargets.removeFirstOrNull()
 
@@ -178,6 +183,7 @@ class AppTest {
         val picker = FakeFiles(files, saveTargets)
         val pictures = MemoryDrafts()
         val back = BackStack()
+        val scanned = ArrayList<DocumentTab>()
         val model = FakeModel()
         val ai = AiConnections(MemoryStorage(), MemorySecrets(), model, canRunHere = true)
         val store = AppStore(
@@ -196,6 +202,7 @@ class AppTest {
             now = { 1L },
             today = { "26 Dec 2026" },
             previews = Previews(pictures),
+            scanning = ScanTools(onScanned = scanned::add),
         )
         val scene = ImageComposeScene(width, height, Density(density), scope.coroutineContext) {
             App(store, library, onOpenUri = opened::add, onCopy = copied::add, dark = dark, back = back)
@@ -454,6 +461,41 @@ class AppTest {
         store.start(HomeTool.Combine)
         settle()
         until("the start page") { store.organizers.of(null) == null }
+    }
+
+    @Test
+    fun aPhotoOfPaperBecomesADocument() = run {
+        val photo = BufferedImage(900, 1200, BufferedImage.TYPE_INT_RGB)
+        with(photo.createGraphics()) {
+            color = Color(0x5B4636)
+            fillRect(0, 0, 900, 1200)
+            color = Color.WHITE
+            fillRect(100, 100, 700, 990)
+            dispose()
+        }
+        files["Photo.jpg"] = ByteArrayOutputStream().also { ImageIO.write(photo, "jpg", it) }.toByteArray()
+        store.start(HomeTool.Scan)
+        settle()
+        assertEquals(false, store.scans.state.value.open, "nothing was chosen")
+
+        picker.chosenPictures = listOf("Photo.jpg")
+        store.start(HomeTool.Scan)
+        until("the page") { store.scans.state.value.run { pages.size == 1 && work == null } }
+        capture("scan-start")
+        // No name was given, so the scan is still there.
+        store.scans.save()
+        until("the document") { store.scans.state.value.work != null }
+        until("the question for a name") { store.scans.state.value.work == null }
+        assertTrue(store.scans.state.value.open)
+
+        saveTargets += "Scan.pdf"
+        store.scans.save()
+        until("the document to open") { store.state.value.active?.name == "Scan.pdf" }
+        assertEquals(1, session.store.state.value.pageCount)
+        until("the scan to close") { !store.scans.state.value.open }
+        assertEquals(listOf(tab), scanned.toList())
+        goBack("the document") { store.state.value.active == null }
+        capture("scan-done")
     }
 
     @Test

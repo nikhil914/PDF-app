@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Only for AI questions, and only after the user has set a service up. -->
+    <!-- For AI questions, once the user has set a service up, and for the usage figures of Google's document scanner. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application

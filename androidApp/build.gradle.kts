@@ -30,4 +30,5 @@ dependencies {
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.foundation)
     implementation(libs.coroutines.android)
+    implementation(libs.mlkit.document.scanner)
 }
