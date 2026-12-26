@@ -1062,6 +1062,8 @@ class AppTest {
         val tab = store.state.value.active!!
         session.viewport.fitTo(FitMode.Page)
         until("the form") { tab.editor.state.value.canEdit && tab.security.state.value.form.fields.isNotEmpty() }
+        // A tool finds its page only once the content of the page is there.
+        until("the page") { session.store.state.value.content[0] != null }
         settle()
         return tab
     }
