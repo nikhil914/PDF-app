@@ -12,7 +12,7 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 
-/** Google's document scanner, or one plain photo at a time from the camera app where Google Play services are missing. */
+/** Google's document scanner, whose pages come already cut out, or one plain photo at a time from the camera app where Google Play services are missing. */
 class DeviceCamera(private val context: Context, private val dialogs: SystemDialogs) : PageCamera {
     private val file = context.cacheDir.resolve("photos/page.jpg")
 

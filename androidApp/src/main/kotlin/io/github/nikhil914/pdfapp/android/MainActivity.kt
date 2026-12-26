@@ -137,7 +137,8 @@ class MainActivity : ComponentActivity(), SystemDialogs.Host {
 
     override fun scanPages(limit: Int?) {
         val options = GmsDocumentScannerOptions.Builder()
-            .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_FULL)
+            // It finds, cuts out and turns pages. Filters are left to the app, where they can still be changed.
+            .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_BASE)
             .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
             .setGalleryImportAllowed(true)
         limit?.let(options::setPageLimit)
