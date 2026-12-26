@@ -32,6 +32,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import io.github.nikhil914.pdfapp.designsystem.AppIcons
+import io.github.nikhil914.pdfapp.designsystem.ToolFamily
+import io.github.nikhil914.pdfapp.designsystem.colors
 import io.github.nikhil914.pdfapp.domain.RedactionArea
 import io.github.nikhil914.pdfapp.domain.SignatureVerdict
 import io.github.nikhil914.pdfapp.security.SecurityDialog
@@ -110,7 +113,16 @@ private fun RedactionTools(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Drag over everything that should be removed.", style = MaterialTheme.typography.bodyMedium)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(AppIcons.Redact, null, Modifier.size(24.dp), tint = ToolFamily.Protect.colors.content)
+                Column {
+                    Text(
+                        if (areas.size == 1) "1 area marked" else if (areas.isNotEmpty()) "${areas.size} areas marked" else "Drag over what should be removed",
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    Text("Nothing is removed until you confirm. After that it is gone for good.", style = MaterialTheme.typography.bodySmall)
+                }
+            }
             if (selection != null) {
                 TextButton({
                     scope.launch {
