@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
@@ -287,7 +288,7 @@ private fun ViewMenu(session: ReaderSession, state: ReaderState, slots: ReaderSl
     @Composable
     fun entry(label: String, checked: Boolean, action: () -> Unit) = DropdownMenuItem(
         text = { Text(label) },
-        trailingIcon = { if (checked) Text("✓") },
+        trailingIcon = { if (checked) Icon(Icons.Default.Check, "Selected") },
         onClick = {
             action()
             onClose()

@@ -79,13 +79,16 @@ class AppStore(
     private val annotator: PdfAnnotator,
     editor: PdfPageEditor,
     private val security: SecurityTools,
-    private val ai: AiConnections,
+    /** Null where the app offers no AI questions. */
+    private val ai: AiConnections?,
     private val library: Library,
     val files: Files,
     private val drafts: Drafts,
     val toolbox: Toolbox,
     private val scope: CoroutineScope,
     private val cacheBytes: Long,
+    /** Memory that each document may hold for undo. */
+    private val historyBytes: Long = 512L shl 20,
     private val now: () -> Long,
     today: () -> String,
 ) {
@@ -97,7 +100,7 @@ class AppStore(
     private val loaded = scope.launch {
         library.load()
         toolbox.load()
-        ai.load()
+        ai?.load()
     }
     private var openJob: Job? = null
     private var locked: Opening? = null
@@ -396,14 +399,14 @@ class AppStore(
             known?.bookmarks.orEmpty().filter { it < document.pageCount },
         )
         val changed = draft?.bytes != null
-        val editor = DocumentEditor(content, annotator, saved = !changed)
+        val editor = DocumentEditor(content, annotator, historyBytes, saved = !changed)
         val toolsJob = SupervisorJob(scope.coroutineContext[Job])
         val tab = DocumentTab(
             initial = TabState(location, file.name, session),
             editor = editor,
             tools = toolbox.tools(editor),
             security = security.storeFor(editor, CoroutineScope(scope.coroutineContext + toolsJob)),
-            assistant = { assistantFor(it, ai, CoroutineScope(scope.coroutineContext + toolsJob)) },
+            assistant = { tab -> ai?.let { assistantFor(tab, it, CoroutineScope(scope.coroutineContext + toolsJob)) } },
             // An edited copy of an older file must not replace the newer one without a question.
             version = if (changed && draft.originChanged) OTHER_VERSION else files.version(location),
             savedFile = content.takeUnless { changed },
@@ -500,7 +503,7 @@ class AppStore(
             next.continueFrom(old, page)
             tab.mutableState.update { it.copy(session = next) }
             val cleared = tab.editor.state.value.clearedHistory
-            tab.assistant.documentChanged(state.pageCount, forget = cleared != tab.seenClearedHistory, follow = ::follow)
+            tab.assistant?.documentChanged(state.pageCount, forget = cleared != tab.seenClearedHistory, follow = ::follow)
             tab.seenClearedHistory = cleared
         } finally {
             withContext(NonCancellable) { (if (tab.session === next) old else next).close() }

@@ -45,7 +45,8 @@ internal fun editingSlots(
     }
     // Another tab may have changed them since this one was last on screen.
     LaunchedEffect(tab) { tab.tools.change(toolbox.settings.value) }
-    val assistant by tab.assistant.state.collectAsState()
+    val assistant = tab.assistant
+    val asking = assistant?.state?.collectAsState()?.value?.visible == true
     val security by tab.security.state.collectAsState()
     // Marking areas and placing a signature need the pointer for themselves.
     val securing = security.redacting || security.placing != null
@@ -62,7 +63,7 @@ internal fun editingSlots(
             ) { Icon(Icons.Default.Edit, "Annotation tools") }
             SecurityMenu(tab.security)
         },
-        wideActions = { TextButton(tab.assistant::toggle) { Text("Ask AI") } },
+        wideActions = if (assistant != null) ({ TextButton(assistant::toggle) { Text("Ask AI") } }) else null,
         menu = { close -> FileMenu(tab, store, actions, close) },
         toolRow = {
             if (annotating && !securing) AnnotationToolbar(annotator)
@@ -81,8 +82,8 @@ internal fun editingSlots(
                 onImport = { store.importText(COMMENT_FILES, annotator::import) },
             )
         },
-        sidePanel = if (assistant.visible) {
-            { modifier, coversPages -> TabAssistantPanel(tab, session, coversPages, onCopy, onOpenUri, modifier) }
+        sidePanel = if (assistant != null && asking) {
+            { modifier, coversPages -> TabAssistantPanel(assistant, tab, session, coversPages, onCopy, onOpenUri, modifier) }
         } else {
             null
         },
@@ -124,7 +125,7 @@ private fun FileMenu(tab: DocumentTab, store: AppStore, actions: List<TabAction>
             onClose()
         },
     )
-    entry("Ask AI…", true) { it.assistant.toggle() }
+    if (tab.assistant != null) entry("Ask AI…", true) { it.assistant?.toggle() }
     entry("Organize pages…", editor.canEdit) { store.organizers.open(it) }
     entry("Save", editor.isModified, store::save)
     entry("Save as…", true, store::saveAs)

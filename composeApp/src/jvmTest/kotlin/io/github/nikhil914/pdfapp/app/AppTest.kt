@@ -975,7 +975,7 @@ class AppTest {
     private suspend fun Harness.askAboutTheSurvey() {
         files["Survey.pdf"] = testPdf(20)
         open("Survey.pdf")
-        val assistant = assertNotNull(store.state.value.active).assistant
+        val assistant = assertNotNull(store.state.value.active?.assistant)
         assistant.toggle()
         capture("assistant-start-${constraintsName()}")
         assistant.ask("What happened to the lighthouse?")
@@ -1002,7 +1002,7 @@ class AppTest {
     fun answersQuestionsOnlyAfterConsent() = run {
         askAboutTheSurvey()
         val tab = assertNotNull(store.state.value.active)
-        val assistant = tab.assistant
+        val assistant = assertNotNull(tab.assistant)
         fun sources() = assistant.state.value.turns.flatMap { it.answer }.filterIsInstance<AnswerPart.Source>().map { it.page }
         assertEquals(listOf(1, 2), sources())
 

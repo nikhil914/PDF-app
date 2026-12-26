@@ -41,6 +41,7 @@ private class TabText(private val tab: DocumentTab) : AssistantDocument {
 
 @Composable
 internal fun TabAssistantPanel(
+    assistant: AssistantStore,
     tab: DocumentTab,
     session: ReaderSession,
     coversPages: Boolean,
@@ -50,13 +51,13 @@ internal fun TabAssistantPanel(
 ) {
     val reader by session.store.state.collectAsState()
     AssistantPanel(
-        tab.assistant,
+        assistant,
         tab.name,
         reader.pageCount,
         reader.currentPage,
         onPage = {
             session.viewport.goTo(it)
-            if (coversPages) tab.assistant.toggle()
+            if (coversPages) assistant.toggle()
         },
         onCopy = onCopy,
         onOpenUri = onOpenUri,

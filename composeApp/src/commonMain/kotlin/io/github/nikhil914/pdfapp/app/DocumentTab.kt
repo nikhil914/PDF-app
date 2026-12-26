@@ -25,7 +25,7 @@ class DocumentTab internal constructor(
     val editor: DocumentEditor,
     val tools: AnnotationTools,
     val security: SecurityStore,
-    assistant: (DocumentTab) -> AssistantStore,
+    assistant: (DocumentTab) -> AssistantStore?,
     internal var version: String?,
     /** The version of the file that is on disk, if it is a known one. Bookmarks are remembered only for that one. */
     internal var savedFile: DocumentFile?,
@@ -41,7 +41,7 @@ class DocumentTab internal constructor(
     val name: String get() = state.value.name
     val session: ReaderSession get() = state.value.session
 
-    val assistant: AssistantStore = assistant(this)
+    val assistant: AssistantStore? = assistant(this)
 
     /** How often [editor] had forgotten its history when the file was last shown. */
     internal var seenClearedHistory = 0

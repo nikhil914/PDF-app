@@ -1,6 +1,6 @@
 # PDF App
 
-An offline PDF reader and editor for desktop and Android, built with Kotlin Multiplatform and Compose Multiplatform.
+An offline PDF reader and editor for desktop, Android and the web, built with Kotlin Multiplatform and Compose Multiplatform.
 
 ## What works
 
@@ -32,7 +32,7 @@ An offline PDF reader and editor for desktop and Android, built with Kotlin Mult
 
 ## AI questions
 
-This is the only part of the app that uses the internet, and it is off until you set it up under "Ask AI". You bring your own key for Claude, OpenAI, Gemini or another service that works like OpenAI's chat completions, and pay that service. On desktop you can also use a model on your own computer, through Ollama or LM Studio, and then nothing leaves it.
+This is the only part of the app that uses the internet, and it is off until you set it up under "Ask AI". You bring your own key for Claude, OpenAI, Gemini or another service that works like OpenAI's chat completions, and pay that service. It is not in the web and iOS versions yet. On desktop you can also use a model on your own computer, through Ollama or LM Studio, and then nothing leaves it.
 
 - The app asks before it sends the text of a document. If you let it send without asking, the AI settings can take that back. It sends the question and the text of the pages it needs, never the file.
 - Keys are encrypted by Windows, or kept in the macOS keychain, the Linux password store (needs `secret-tool`) or the Android keystore. Without such a place the key is forgotten when the app closes.
@@ -46,12 +46,18 @@ This is the only part of the app that uses the internet, and it is off until you
 | --- | --- |
 | Windows, macOS, Linux | Installers that open `.pdf` files. They are not signed, so Windows and macOS warn on first start |
 | Android | App with open-with, share and print. Password-protected files cannot be printed |
-| Web | Reads one document at a time, without editing, printing or recent files. Pages are drawn by KitePDF, which is slower than PDFium |
-| iOS | The same reader as the web. The Kotlin code compiles, but the app has never been built in Xcode or run on a device |
+| Web | The same tabs and editing tools as on desktop, without printing, recent files or signing with a certificate. Chrome and Edge can save into the opened file; other browsers download a copy. Pages are drawn by KitePDF, which is slower than PDFium |
+| iOS | The same screens as the web, with recent files. The Kotlin code compiles, but editing has never been tried in the simulator or on a device |
 
 ## Not there yet
 
-Editing on the web and iOS. Files are read into memory in full, so 2 GB is the limit on desktop and less on phones.
+Files are read into memory in full, so 2 GB is the limit on desktop and less on phones and in browsers.
+
+Limits of the web and iOS versions:
+
+- Text boxes and stamps can be Latin, Greek or Cyrillic. Other letters are saved as question marks.
+- A browser does all work on one thread, so the page stands still during long edits.
+- For text the app's own font cannot show, such as a file name in Arabic, the web page loads a font from Google.
 
 Limits of the annotation tools:
 
@@ -99,8 +105,7 @@ For iOS, open `iosApp/xcode/PDFApp.xcodeproj` in Xcode 16 or newer.
 | `core/data` | Recent files and settings |
 | `core/designsystem` | Theme |
 | `feature/library`, `feature/reader`, `feature/assistant`, `feature/annotator`, `feature/organizer`, `feature/security` | Screens |
-| `feature/viewer` | The read-only app shared by the web and iOS |
-| `composeApp` | Tabs and the desktop app |
+| `composeApp` | Tabs and the app shared by all platforms, and the desktop app |
 | `androidApp` | The Android app |
 | `webApp`, `iosApp` | The web page and the iOS app |
 
