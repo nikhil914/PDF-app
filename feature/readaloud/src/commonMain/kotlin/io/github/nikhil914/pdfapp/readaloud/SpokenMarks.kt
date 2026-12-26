@@ -1,0 +1,125 @@
+package io.github.nikhil914.pdfapp.readaloud
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.dp
+import io.github.nikhil914.pdfapp.domain.CoordinateMapper
+import io.github.nikhil914.pdfapp.domain.PageText
+import io.github.nikhil914.pdfapp.domain.PdfRect
+import io.github.nikhil914.pdfapp.domain.ViewRect
+import io.github.nikhil914.pdfapp.reader.ReaderAction
+import io.github.nikhil914.pdfapp.reader.ReaderSession
+import io.github.nikhil914.pdfapp.speech.Narration
+import io.github.nikhil914.pdfapp.speech.Narrator
+import io.github.nikhil914.pdfapp.speech.Sentence
+import io.github.nikhil914.pdfapp.speech.SpokenDocument
+
+/** Marks the sentence and the word being read. Lies over [page] and is as large as it. */
+@Composable
+fun BoxScope.SpokenMarks(narrator: Narrator, document: SpokenDocument, session: ReaderSession, page: Int, mapper: CoordinateMapper) {
+    val now by narrator.state.collectAsState()
+    val sentence = now.sentence?.takeIf { now.document === document } ?: return
+    val reader by session.store.state.collectAsState()
+    val text = reader.content[page]?.text ?: return
+    val color = MaterialTheme.colorScheme.primary
+    val lines = remember(sentence, text) { text.rects(sentence, page) }
+    val word = remember(sentence, text, now.word) { now.word?.let { text.rects(sentence, page, it) }.orEmpty() }
+    if (lines.isEmpty()) return
+    Canvas(Modifier.matchParentSize()) {
+        for (line in lines) mark(mapper.toView(line), color.copy(alpha = SENTENCE_ALPHA))
+        for (part in word) mark(mapper.toView(part), color.copy(alpha = WORD_ALPHA))
+    }
+}
+
+private fun DrawScope.mark(rect: ViewRect, color: Color) {
+    val margin = 1.dp.toPx()
+    drawRoundRect(
+        color,
+        Offset(rect.left - margin, rect.top - margin),
+        Size(rect.width + 2 * margin, rect.height + 2 * margin),
+        CornerRadius(2.dp.toPx()),
+    )
+}
+
+private fun PageText.rects(sentence: Sentence, page: Int, range: IntRange = sentence.text.indices): List<PdfRect> =
+    sentence.stretches(range)[page].orEmpty().flatMap(::rects)
+
+/** Keeps what is read on screen until the user looks elsewhere, and again once they are back. */
+class SpeechFollower internal constructor(private val session: ReaderSession) {
+    private class Spot(val page: Int, val rect: PdfRect)
+
+    private var spot by mutableStateOf<Spot?>(null)
+
+    /** What is read is out of sight. */
+    val isAway: Boolean by derivedStateOf { spot?.let { !isInView(it) } ?: false }
+
+    fun goBack() {
+        spot?.let(::show)
+    }
+
+    internal fun moveTo(page: Int, rect: PdfRect) {
+        val before = spot
+        val next = Spot(page, rect)
+        val follows = before == null || isInView(before)
+        spot = next
+        if (follows) show(next)
+    }
+
+    private fun show(spot: Spot) {
+        val geometry = session.store.state.value.content[spot.page]?.geometry ?: return session.viewport.goTo(spot.page)
+        session.viewport.reveal(spot.page, CoordinateMapper(geometry, session.viewport.scale).toView(spot.rect))
+    }
+
+    private fun isInView(spot: Spot): Boolean {
+        val shown = session.visiblePages().find { it.page == spot.page } ?: return false
+        val rect = shown.mapper.toView(spot.rect)
+        val viewport = session.viewport
+        val middle = shown.corner.y + (rect.top + rect.bottom) / 2
+        return middle > viewport.coveredTop && middle < viewport.size.height - viewport.coveredBottom
+    }
+}
+
+@Composable
+fun rememberSpeechFollower(narrator: Narrator, document: SpokenDocument, session: ReaderSession): SpeechFollower {
+    val follower = remember(session) { SpeechFollower(session) }
+    val now by narrator.state.collectAsState()
+    val reader by session.store.state.collectAsState()
+    val target = now.takeIf { it.document === document }?.let { target(it) }
+    val text = target?.let { reader.content[it.page]?.text }
+    LaunchedEffect(follower, target, text) {
+        if (target == null) return@LaunchedEffect
+        if (text == null) {
+            session.store.dispatch(ReaderAction.NeedContent(listOf(target.page)))
+        } else {
+            text.rects(target.range).firstOrNull()?.let { follower.moveTo(target.page, it) }
+        }
+    }
+    return follower
+}
+
+private data class Target(val page: Int, val range: IntRange)
+
+/** The word being read, or the beginning of the sentence. */
+private fun target(now: Narration): Target? {
+    val sentence = now.sentence ?: return null
+    val (page, ranges) = sentence.stretches(now.word ?: sentence.text.indices).entries.firstOrNull() ?: return null
+    return Target(page, ranges.first())
+}
+
+private const val SENTENCE_ALPHA = 0.16f
+private const val WORD_ALPHA = 0.34f

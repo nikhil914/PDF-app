@@ -10,6 +10,7 @@ kotlin {
         jvmMain.dependencies {
             api(project(":core:ai"))
             api(project(":core:pdf-engine"))
+            api(project(":core:speech"))
             implementation(libs.coroutines.core)
             implementation(libs.jna.platform)
         }

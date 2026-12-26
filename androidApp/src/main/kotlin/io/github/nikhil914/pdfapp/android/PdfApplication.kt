@@ -6,6 +6,7 @@ import io.github.nikhil914.pdfapp.ai.AiConnections
 import io.github.nikhil914.pdfapp.ai.UrlConnectionHttp
 import io.github.nikhil914.pdfapp.app.AppStore
 import io.github.nikhil914.pdfapp.app.Previews
+import io.github.nikhil914.pdfapp.app.SpeechTools
 import io.github.nikhil914.pdfapp.app.Toolbox
 import io.github.nikhil914.pdfapp.data.FileTextStorage
 import io.github.nikhil914.pdfapp.data.Library
@@ -31,7 +32,12 @@ class PdfApplication : Application() {
     val dialogs = SystemDialogs()
     val files by lazy { ContentFiles(contentResolver, dialogs) }
 
+    /** Null until the store is there, so that asking for it does not open anything. */
+    internal var readAloud: ReadAloud? = null
+        private set
+
     val store by lazy {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         val memory = getSystemService(ActivityManager::class.java).memoryClass.toLong() shl 20
         AppStore(
             engine = PdfiumEngine(),
@@ -54,11 +60,15 @@ class PdfApplication : Application() {
                 now = System::currentTimeMillis,
                 formatDate = { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(it)) },
             ),
-            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            scope = scope,
             cacheBytes = (memory / 3).coerceAtMost(128L shl 20),
             now = System::currentTimeMillis,
             today = { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date()) },
             previews = Previews(FileDraftStorage(cacheDir.resolve("previews"))),
-        ).also { it.recover() }
+            speech = SpeechTools(DeviceSpeech(this), FileTextStorage(filesDir.resolve("speech.json"))),
+        ).also { store ->
+            store.recover()
+            readAloud = store.narrator?.let { ReadAloud(this, it, scope) }
+        }
     }
 }

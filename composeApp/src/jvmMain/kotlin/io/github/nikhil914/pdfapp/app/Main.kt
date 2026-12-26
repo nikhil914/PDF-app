@@ -34,6 +34,7 @@ import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.designsystem.AppIcons
 import io.github.nikhil914.pdfapp.desktop.SingleInstance
 import io.github.nikhil914.pdfapp.desktop.desktopSecrets
+import io.github.nikhil914.pdfapp.desktop.desktopSpeech
 import io.github.nikhil914.pdfapp.editing.Drafts
 import io.github.nikhil914.pdfapp.editing.FileDraftStorage
 import io.github.nikhil914.pdfapp.engine.kite.KiteAnnotator
@@ -96,6 +97,7 @@ fun main(args: Array<String>) {
         now = System::currentTimeMillis,
         today = { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date()) },
         previews = Previews(FileDraftStorage(dataFolder().resolve("previews"))),
+        speech = SpeechTools(desktopSpeech(), FileTextStorage(dataFolder().resolve("speech.json"))),
     )
     val printing = PrintController(engine, scope, store::fail)
 
@@ -205,6 +207,12 @@ private fun FrameWindowScope.AppMenu(store: AppStore, state: AppState, onPrint: 
             Item("Ask AI…", enabled = open && organizer == null) { tab?.assistant?.toggle() }
         }
         Menu("View", mnemonic = 'V') {
+            store.narrator?.let { narrator ->
+                val isRead = tab != null && narrator.isReading(tab)
+                Item(if (isRead) "Stop reading aloud" else "Read aloud", enabled = open && organizer == null, shortcut = shortcut(Key.U, shift = true)) {
+                    tab?.let(narrator::toggle)
+                }
+            }
             Item("Zoom in", enabled = open, shortcut = shortcut(Key.Equals)) { session?.viewport?.zoomIn() }
             Item("Zoom out", enabled = open, shortcut = shortcut(Key.Minus)) { session?.viewport?.zoomOut() }
             Item("Actual size", enabled = open, shortcut = shortcut(Key.One)) { session?.viewport?.zoomTo(1f) }

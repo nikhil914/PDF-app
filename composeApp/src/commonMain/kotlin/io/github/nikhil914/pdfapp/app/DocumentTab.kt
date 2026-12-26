@@ -42,6 +42,7 @@ class DocumentTab internal constructor(
     val session: ReaderSession get() = state.value.session
 
     val assistant: AssistantStore? = assistant(this)
+    internal val spoken = SpokenTab(this)
 
     /** How often [editor] had forgotten its history when the file was last shown. */
     internal var seenClearedHistory = 0
