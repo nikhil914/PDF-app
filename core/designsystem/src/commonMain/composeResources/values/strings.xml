@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="file_locked">Needs a password</string>
+    <string name="file_favourite">Favourite</string>
+    <string name="file_progress">%1$d% read</string>
+</resources>

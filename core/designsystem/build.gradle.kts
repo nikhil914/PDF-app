@@ -24,6 +24,7 @@ kotlin {
         }
         minSdk = libs.versions.android.minSdk.get().toInt()
         compilerOptions { jvmTarget = JvmTarget.JVM_21 }
+        androidResources { enable = true }
     }
 
     sourceSets {
@@ -33,6 +34,11 @@ kotlin {
             api(libs.compose.material3)
             api(libs.compose.runtime)
             api(libs.compose.ui)
+            implementation(libs.compose.resources)
         }
     }
+}
+
+compose.resources {
+    packageOfResClass = "io.github.nikhil914.pdfapp.designsystem.resources"
 }
