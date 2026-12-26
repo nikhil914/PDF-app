@@ -206,7 +206,7 @@ class AppTest {
             scene.press(PointerEventType.Press, at, down = true)
             scene.press(PointerEventType.Release, at, down = false)
         }
-        session.viewport.scrollBy(Offset(0f, 700f))
+        session.viewport.scrollBy(Offset(0f, 1200f))
         settle()
         click(onScreen(0, 200f, 842f - 62f))
         until("the web link") { opened.isNotEmpty() }
