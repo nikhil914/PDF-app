@@ -59,6 +59,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import io.github.nikhil914.pdfapp.designsystem.OnBack
 import io.github.nikhil914.pdfapp.domain.CoordinateMapper
 import io.github.nikhil914.pdfapp.domain.LayoutMode
 import io.github.nikhil914.pdfapp.domain.LinkTarget
@@ -104,6 +105,9 @@ fun ReaderScreen(
     // Not again for a new version of the document, which may arrive while a form field is typed in.
     LaunchedEffect(Unit) { focus.requestFocus() }
     LaunchedEffect(state.layout) { session.viewport.changeLayout(state.layout) }
+
+    OnBack(state.selection != null) { dispatch(ReaderAction.Select(null)) }
+    OnBack(state.sidebar != null) { dispatch(ReaderAction.ShowSidebar(null)) }
 
     // The page is loaded separately, so its content can arrive after the hit is chosen.
     val hit = state.search.activeHit

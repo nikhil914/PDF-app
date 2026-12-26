@@ -19,12 +19,14 @@ import io.github.nikhil914.pdfapp.annotator.CommentFormat
 import io.github.nikhil914.pdfapp.assist.AnswerPart
 import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.data.TextStorage
+import io.github.nikhil914.pdfapp.designsystem.BackStack
 import io.github.nikhil914.pdfapp.domain.AnnotationShape
 import io.github.nikhil914.pdfapp.domain.BoxKind
 import io.github.nikhil914.pdfapp.domain.InkPoint
 import io.github.nikhil914.pdfapp.domain.LayoutMode
 import io.github.nikhil914.pdfapp.domain.PageMap
 import io.github.nikhil914.pdfapp.domain.PagePattern
+import io.github.nikhil914.pdfapp.domain.PdfRect
 import io.github.nikhil914.pdfapp.domain.ProtectionSettings
 import io.github.nikhil914.pdfapp.domain.ReadingMode
 import io.github.nikhil914.pdfapp.domain.RedactionArea
@@ -169,6 +171,7 @@ class AppTest {
         val saveTargets = ArrayDeque<String>()
         val copied = ArrayList<String>()
         val opened = ArrayList<String>()
+        val back = BackStack()
         val model = FakeModel()
         val ai = AiConnections(MemoryStorage(), MemorySecrets(), model, canRunHere = true)
         val store = AppStore(
@@ -188,7 +191,7 @@ class AppTest {
             today = { "26 Dec 2026" },
         )
         val scene = ImageComposeScene(width, height, Density(density), scope.coroutineContext) {
-            App(store, library, onOpenUri = opened::add, onCopy = copied::add)
+            App(store, library, onOpenUri = opened::add, onCopy = copied::add, back = back)
         }
         private var time = 0L
 
@@ -239,6 +242,13 @@ class AppTest {
             store.open(name)
             until("$name to open") { store.state.value.active?.name == name }
             settle()
+        }
+
+        /** Goes back once, as the system's back button does. */
+        suspend fun goBack(closes: String, condition: () -> Boolean) {
+            repeat(3) { frame().close() }
+            assertTrue(back.goBack(), "nothing to go back from, but expected: $closes")
+            until("back to close $closes", condition)
         }
 
         fun close() = scene.close()
@@ -777,6 +787,93 @@ class AppTest {
     }
 
     @Test
+    fun backClosesOneThingAtATime() = run {
+        files["Survey.pdf"] = testPdf(3)
+        frame().close()
+        assertTrue(!back.enabled, "the start page leaves the app")
+        openToAnnotate()
+        val reader = session.store
+        tab.tools.choose(Tool.Pen)
+        reader.dispatch(ReaderAction.Search(SearchQuery("lighthouse")))
+        reader.dispatch(ReaderAction.ShowSidebar(SidebarTab.Search))
+
+        goBack("the search panel") { reader.state.value.sidebar == null }
+        assertEquals(Tool.Pen, tab.tools.state.value.tool)
+        goBack("the pen") { tab.tools.state.value.tool == null }
+        assertTrue(store.toolbox.shown.value)
+        goBack("the annotation tools") { !store.toolbox.shown.value }
+        val open = tab
+        goBack("the document") { store.state.value.active == null }
+        assertEquals(listOf(open), store.state.value.tabs)
+        until("the start page") { !back.enabled }
+    }
+
+    @Test
+    fun backKeepsUnsavedChanges() = run {
+        files["Survey.pdf"] = testPdf(3)
+        openToAnnotate()
+        tab.tools.choose(Tool.Pen)
+        drag(100f to 330f, 150f to 340f, 200f to 330f)
+        val open = tab
+        until("the stroke") { annotations.size == 1 }
+        goBack("the pen") { open.tools.state.value.tool == null }
+        goBack("the annotation tools") { !store.toolbox.shown.value }
+        goBack("the document") { store.state.value.active == null }
+        assertTrue(open.editor.state.value.isModified)
+        store.show(open)
+        settle()
+        assertEquals(1, annotations.size)
+    }
+
+    @Test
+    fun backLeavesTheOrganizerStepByStep() = run {
+        files["Survey.pdf"] = testPdf(3)
+        open("Survey.pdf")
+        until("the document to be editable") { tab.editor.state.value.canEdit }
+        store.organizers.open(tab)
+        until("the organizer") { store.organizers.of(tab).let { it != null && it.store.state.value.busy == null } }
+        val organizer = store.organizers.of(tab)!!.store
+        organizer.toggle(organizer.state.value.plan.pages[0].id)
+        goBack("the selection") { organizer.state.value.selection.isEmpty() }
+        organizer.insertBlank(PagePattern.Blank)
+        organizer.clearSelection()
+
+        // Asks before the new page is lost.
+        repeat(3) { frame().close() }
+        assertTrue(back.goBack())
+        capture("back-organizer-question")
+        assertNotNull(store.organizers.of(tab))
+        assertEquals(4, organizer.state.value.plan.size)
+        organizer.undo()
+        goBack("the organizer") { store.organizers.of(tab) == null }
+        assertNotNull(store.state.value.active)
+    }
+
+    @Test
+    fun backFromCombiningStaysInTheApp() = run {
+        frame().close()
+        store.organizers.open(null)
+        until("the organizer") { store.organizers.of(null) != null }
+        goBack("the organizer") { store.organizers.of(null) == null }
+        until("the start page") { !back.enabled }
+    }
+
+    @Test
+    fun backAsksBeforeForgettingRedactionMarks() = run {
+        files["Survey.pdf"] = testPdf(3)
+        open("Survey.pdf")
+        until("the document to be read") { tab.security.state.value.canChange }
+        tab.security.startRedacting()
+        goBack("redacting without marks") { !tab.security.state.value.redacting }
+        tab.security.mark(listOf(RedactionArea(0, PdfRect(72f, 680f, 300f, 700f))))
+        repeat(3) { frame().close() }
+        assertTrue(back.goBack())
+        capture("back-redaction-question")
+        assertEquals(1, tab.security.state.value.areas.size)
+        assertTrue(tab.security.state.value.redacting)
+    }
+
+    @Test
     fun exportsSeveralFilesWithoutOverwriting() = run {
         val part = testPdf(1)
         files["folder/Part.pdf"] = byteArrayOf(1)
@@ -1018,6 +1115,20 @@ class AppTest {
         // What was removed for good must not live on in the conversation.
         tab.editor.replace("Redact", clearsHistory = true) { DocumentFile(testPdf(19), it.password) }
         until("the conversation to go") { assistant.state.value.turns.isEmpty() }
+    }
+
+    @Test
+    fun backClosesTheAssistantBeforeWhatItCovers() = run(width = 1080, height = 2200, density = 2.6f) {
+        files["Survey.pdf"] = testPdf(3)
+        openToAnnotate()
+        val assistant = assertNotNull(tab.assistant)
+        assistant.toggle()
+        session.store.dispatch(ReaderAction.ShowSidebar(SidebarTab.Search))
+        goBack("the search panel") { session.store.state.value.sidebar == null }
+        assertTrue(assistant.state.value.visible)
+        goBack("the assistant") { !assistant.state.value.visible }
+        assertTrue(store.toolbox.shown.value)
+        assertNotNull(store.state.value.active)
     }
 
     @Test

@@ -8,6 +8,7 @@ import io.github.nikhil914.pdfapp.ai.AiConnections
 import io.github.nikhil914.pdfapp.assist.AssistantDocument
 import io.github.nikhil914.pdfapp.assistant.AssistantPanel
 import io.github.nikhil914.pdfapp.assistant.AssistantStore
+import io.github.nikhil914.pdfapp.designsystem.OnBack
 import io.github.nikhil914.pdfapp.engine.RenderPriority
 import io.github.nikhil914.pdfapp.reader.ReaderSession
 import kotlinx.coroutines.CoroutineScope
@@ -50,6 +51,8 @@ internal fun TabAssistantPanel(
     modifier: Modifier,
 ) {
     val reader by session.store.state.collectAsState()
+    // The sidebar opens over this panel.
+    OnBack(reader.sidebar == null, assistant::toggle)
     AssistantPanel(
         assistant,
         tab.name,

@@ -31,11 +31,11 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":core:data"))
+            api(project(":core:designsystem"))
             api(project(":core:editing"))
             api(project(":core:pdf-engine"))
             api(project(":feature:assistant"))
             api(project(":feature:security"))
-            implementation(project(":core:designsystem"))
             implementation(project(":feature:annotator"))
             implementation(project(":feature:library"))
             api(project(":feature:organizer"))

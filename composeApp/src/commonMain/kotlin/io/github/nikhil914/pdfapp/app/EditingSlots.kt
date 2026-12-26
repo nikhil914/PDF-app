@@ -21,8 +21,10 @@ import io.github.nikhil914.pdfapp.annotator.AnnotationToolbar
 import io.github.nikhil914.pdfapp.annotator.Annotator
 import io.github.nikhil914.pdfapp.annotator.CommentsPanel
 import io.github.nikhil914.pdfapp.annotator.annotationInput
+import io.github.nikhil914.pdfapp.designsystem.OnBack
 import io.github.nikhil914.pdfapp.reader.ReaderSession
 import io.github.nikhil914.pdfapp.reader.ReaderSlots
+import io.github.nikhil914.pdfapp.security.ui.SecurityBack
 import io.github.nikhil914.pdfapp.security.ui.SecurityDialogs
 import io.github.nikhil914.pdfapp.security.ui.SecurityMenu
 import io.github.nikhil914.pdfapp.security.ui.SecurityOverlay
@@ -51,6 +53,10 @@ internal fun editingSlots(
     // Marking areas and placing a signature need the pointer for themselves.
     val securing = security.redacting || security.placing != null
     LaunchedEffect(tab, securing) { if (securing) tab.tools.choose(null) }
+    val tools by tab.tools.state.collectAsState()
+    OnBack(annotating && !securing, toolbox::toggle)
+    OnBack(tools.tool != null || tools.selected != null) { tab.tools.choose(null) }
+    SecurityBack(tab.security)
     return ReaderSlots(
         actions = {
             IconToggleButton(
