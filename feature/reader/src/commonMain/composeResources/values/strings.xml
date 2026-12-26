@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="back">Back</string>
+    <string name="cancel">Cancel</string>
+    <string name="close">Close</string>
+    <string name="more">More</string>
+    <string name="ok">OK</string>
+
+    <string name="contents">Contents</string>
+    <string name="pages">Pages</string>
+    <string name="bookmarks">Bookmarks</string>
+    <string name="search">Search</string>
+    <string name="comments">Comments</string>
+    <string name="page">Page %1$d</string>
+    <string name="page_of">%1$d of %2$d</string>
+    <string name="page_with_status">%1$d of %2$d · %3$s</string>
+    <string name="no_contents">This document has no table of contents. Use Pages to find your place.</string>
+    <string name="untitled">Untitled</string>
+    <string name="bookmark_page">Bookmark page %1$d</string>
+    <string name="unbookmark_page">Remove bookmark from page %1$d</string>
+    <string name="no_bookmarks">Pages you bookmark are listed here.</string>
+    <string name="repaired">This file was damaged and has been rebuilt for viewing. Some content may be missing.</string>
+
+    <string name="go_to_page">Go to page</string>
+    <string name="go_to_page_menu">Go to page…</string>
+    <string name="page_range">1 to %1$d</string>
+    <string name="go">Go</string>
+
+    <string name="find">Find</string>
+    <string name="find_in_document">Find in document</string>
+    <string name="search_options">Search options</string>
+    <string name="match_case">Match case</string>
+    <string name="whole_word">Whole words</string>
+    <string name="regex">Pattern (regex)</string>
+    <string name="previous_result">Previous result</string>
+    <string name="next_result">Next result</string>
+    <string name="all_results">Show all results</string>
+    <string name="bad_pattern">This is not a valid pattern</string>
+    <string name="searching">Searching…</string>
+    <string name="no_results">No results</string>
+    <string name="result_of">%1$d of %2$d</string>
+    <string name="result_of_so_far">%1$d of %2$d, still searching</string>
+
+    <string name="display">Display</string>
+    <string name="page_colour">Page colour</string>
+    <string name="mode_light">Light</string>
+    <string name="mode_sepia">Sepia</string>
+    <string name="mode_dark">Dark</string>
+    <string name="mode_dark_pictures">Dark, photos kept</string>
+    <string name="layout">Layout</string>
+    <string name="layout_scroll">Scroll</string>
+    <string name="layout_single">One page</string>
+    <string name="layout_spread">Two pages</string>
+    <string name="layout_sideways">Sideways</string>
+    <string name="cover_alone">Show the cover on its own</string>
+    <string name="right_to_left">Pages run right to left</string>
+    <string name="size">Size</string>
+    <string name="fit_width">Fit width</string>
+    <string name="fit_page">Fit page</string>
+    <string name="zoom_in">Zoom in</string>
+    <string name="zoom_out">Zoom out</string>
+    <string name="zoom_percent">%1$d%</string>
+
+    <string name="copy">Copy</string>
+</resources>

@@ -31,7 +31,12 @@ kotlin {
             api(project(":core:editing"))
             api(project(":feature:reader"))
             implementation(project(":core:designsystem"))
+            implementation(libs.compose.resources)
             implementation(libs.coroutines.core)
         }
     }
+}
+
+compose.resources {
+    packageOfResClass = "io.github.nikhil914.pdfapp.annotator.resources"
 }

@@ -51,9 +51,14 @@ kotlin {
         }
         jvmTest.dependencies {
             implementation(kotlin("test"))
+            implementation(libs.compose.ui.test)
             implementation(libs.coroutines.test)
         }
     }
+}
+
+compose.resources {
+    packageOfResClass = "io.github.nikhil914.pdfapp.app.resources"
 }
 
 tasks.withType<Test>().configureEach {
