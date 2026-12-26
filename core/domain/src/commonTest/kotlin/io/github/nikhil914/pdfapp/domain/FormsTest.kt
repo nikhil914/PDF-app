@@ -53,17 +53,11 @@ class FormsTest {
     }
 
     @Test
-    fun typingMergesIntoOneUndoStep() {
+    fun aValuePutBackIsNoLongerAChange() {
         val name = field { copy(values = listOf("old")) }
-        val tick = field(FieldKind.Checkbox) { copy(name = "tick") }
-        val stack = CommandStack(FormDraft())
-            .execute(SetFieldCommand(name, listOf("old"), listOf("n")))
-            .execute(SetFieldCommand(name, listOf("n"), listOf("new")))
-            .execute(SetFieldCommand(tick, emptyList(), listOf("On")))
-        assertEquals(mapOf("field" to listOf("new"), "tick" to listOf("On")), stack.state.changes)
-        assertEquals(mapOf("field" to listOf("new")), stack.undo().state.changes)
-        assertEquals(emptyMap(), stack.undo().undo().state.changes)
-        assertEquals(stack.state, stack.undo().undo().redo().redo().state)
+        val draft = FormDraft().with(name, listOf("new"))
+        assertEquals(listOf("new"), draft.valuesOf(name))
+        assertEquals(FormDraft(), draft.with(name, listOf("old")))
     }
 
     @Test

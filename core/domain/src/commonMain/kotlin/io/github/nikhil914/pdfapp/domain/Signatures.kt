@@ -4,6 +4,9 @@ import kotlinx.serialization.Serializable
 import kotlin.math.max
 import kotlin.math.min
 
+/** A quadratic curve of a pen stroke. */
+class InkCurve(val from: InkPoint, val control: InkPoint, val to: InkPoint, val width: Float)
+
 /** What a signature looks like. The origin is top-left. */
 sealed interface SignatureArt {
     val aspectRatio: Float
@@ -18,6 +21,23 @@ sealed interface SignatureArt {
         val color: Int,
     ) : SignatureArt {
         override val aspectRatio: Float get() = width / height
+
+        /** The strokes as smooth curves, each with its own line width. A dot starts and ends in one place. */
+        fun curves(): List<InkCurve> = strokes.flatMap { points ->
+            if (points.isEmpty()) return@flatMap emptyList()
+            var from = points.first()
+            if (points.size == 1) return@flatMap listOf(InkCurve(from, from, from, widthAt(from)))
+            (1..points.lastIndex).map { index ->
+                val last = index == points.lastIndex
+                val to = if (last) points[index] else middle(points[index - 1], points[index])
+                InkCurve(from, if (last) middle(from, to) else points[index - 1], to, widthAt(to)).also { from = to }
+            }
+        }
+
+        private fun widthAt(point: InkPoint) = penWidth * (0.5f + point.pressure)
+
+        private fun middle(a: InkPoint, b: InkPoint) =
+            InkPoint((a.x + b.x) / 2, (a.y + b.y) / 2, (a.pressure + b.pressure) / 2)
 
         /** Cuts the box down to the strokes, so an empty margin does not shrink the signature. */
         fun trimmed(): Ink? {

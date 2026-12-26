@@ -86,10 +86,16 @@ data class DocumentForm(
     val calculated: Boolean = false,
     /** The document also carries an XFA form, which is dropped once a value changes. */
     val xfa: Boolean = false,
-)
+) {
+    val fillable: Boolean get() = fields.any { it.fillable }
+}
 
 /** Values typed into a form and not yet written to the document, by field name. */
 data class FormDraft(val changes: Map<String, List<String>> = emptyMap()) {
+    /** Values equal to the stored ones are no change. */
+    fun with(field: FormField, values: List<String>) =
+        copy(changes = if (values == field.values) changes - field.name else changes + (field.name to values))
+
     fun valuesOf(field: FormField): List<String> = changes[field.name] ?: field.values
 
     fun problems(form: DocumentForm): Map<String, FieldProblem> = buildMap {
@@ -97,27 +103,4 @@ data class FormDraft(val changes: Map<String, List<String>> = emptyMap()) {
             if (field.fillable) field.problemWith(valuesOf(field))?.let { put(field.name, it) }
         }
     }
-}
-
-/** Sets one field. Typing in the same field merges into one step. */
-data class SetFieldCommand(
-    val target: FormField,
-    val before: List<String>,
-    val after: List<String>,
-) : Command<FormDraft> {
-    override val label: String get() = "Fill ${target.label}"
-
-    override fun apply(state: FormDraft): FormDraft = state.with(after)
-
-    override fun revert(state: FormDraft): FormDraft = state.with(before)
-
-    override fun mergeWith(next: Command<FormDraft>): Command<FormDraft>? =
-        if (target.kind == FieldKind.Text && next is SetFieldCommand && next.target.name == target.name) {
-            copy(after = next.after)
-        } else {
-            null
-        }
-
-    private fun FormDraft.with(values: List<String>) =
-        copy(changes = if (values == target.values) changes - target.name else changes + (target.name to values))
 }

@@ -1,6 +1,5 @@
 package io.github.nikhil914.pdfapp.engine.kite
 
-import io.github.nikhil914.pdfapp.domain.InkPoint
 import io.github.nikhil914.pdfapp.domain.PageRotation
 import io.github.nikhil914.pdfapp.domain.SignatureArt
 import java.io.ByteArrayOutputStream
@@ -43,32 +42,19 @@ internal class SignatureDrawing(width: Double, height: Double, private val turn:
     private fun StringBuilder.ink(art: SignatureArt.Ink, scale: Double) {
         append("${n(scale)} 0 0 ${n(-scale)} 0 ${n(art.height * scale)} cm\n1 J 1 j\n")
         append(color(art.color shr 16, art.color shr 8, art.color)).append(" RG\n")
-        for (stroke in art.strokes) {
-            val points = stroke.ifEmpty { continue }
-            if (points.size == 1) {
-                val dot = points[0]
-                append("${n(art.penWidth * (0.5 + dot.pressure))} w ${n(dot.x)} ${n(dot.y)} m ${n(dot.x)} ${n(dot.y)} l S\n")
-                continue
-            }
-            var from = points.first()
-            for (index in 1 until points.size) {
-                val control = points[index - 1]
-                val to = if (index == points.lastIndex) points[index] else middle(points[index - 1], points[index])
-                segment(art, from, if (index == points.lastIndex) middle(from, to) else control, to, to.pressure)
-                from = to
+        fun third(a: Float, b: Float) = n(a + (b - a) * 2.0 / 3)
+        for (curve in art.curves()) {
+            val (from, control, to) = Triple(curve.from, curve.control, curve.to)
+            append("${n(curve.width)} w ${n(from.x)} ${n(from.y)} m ")
+            if (from == to) {
+                append("${n(to.x)} ${n(to.y)} l S\n")
+            } else {
+                // PDF has cubic curves only.
+                append("${third(from.x, control.x)} ${third(from.y, control.y)} ${third(to.x, control.x)} ${third(to.y, control.y)} ")
+                append("${n(to.x)} ${n(to.y)} c S\n")
             }
         }
     }
-
-    /** A quadratic curve; PDF has cubic ones only. */
-    private fun StringBuilder.segment(art: SignatureArt.Ink, from: InkPoint, control: InkPoint, to: InkPoint, pressure: Float) {
-        fun third(a: Float, b: Float) = n(a + (b - a) * 2.0 / 3)
-        append("${n(art.penWidth * (0.5 + pressure))} w ${n(from.x)} ${n(from.y)} m ")
-        append("${third(from.x, control.x)} ${third(from.y, control.y)} ${third(to.x, control.x)} ${third(to.y, control.y)} ")
-        append("${n(to.x)} ${n(to.y)} c S\n")
-    }
-
-    private fun middle(a: InkPoint, b: InkPoint) = InkPoint((a.x + b.x) / 2, (a.y + b.y) / 2, (a.pressure + b.pressure) / 2)
 
     /** Inline images have no soft mask, so ink on nothing becomes a stencil and anything else sits on white. */
     private fun StringBuilder.picture(source: SignatureArt.Picture) {
