@@ -1,6 +1,5 @@
 package io.github.nikhil914.pdfapp.reader
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -10,6 +9,8 @@ import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.rememberScrollableState
 import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -21,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -81,6 +83,7 @@ internal fun DocumentCanvas(
     state: ReaderState,
     onLink: (LinkTarget) -> Unit,
     modifier: Modifier = Modifier,
+    overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     val viewport = session.viewport
     val images = session.images
@@ -112,7 +115,8 @@ internal fun DocumentCanvas(
     }
     val horizontal = rememberScrollableState { delta -> -viewport.scrollBy(Offset(-delta, 0f)).x }
 
-    Canvas(
+    // Overlays are children, so the wheel and pinches still reach the page through them.
+    Box(
         modifier
             .clipToBounds()
             .background(colors.desk)
@@ -193,19 +197,21 @@ internal fun DocumentCanvas(
                 }
             }
             .scrollable(vertical, Orientation.Vertical)
-            .scrollable(horizontal, Orientation.Horizontal),
-    ) {
-        // Bitmaps arrive outside the snapshot system; this read ties drawing to them.
-        images.revision
-        for (placement in viewport.layout.visible(viewport.visibleRect)) {
-            val frame = placement.frame(viewport.offset)
-            drawPage(frame, session, state, colors)
-            if (images.hasFailed(frame.page)) drawFailure(frame, measurer)
-        }
-    }
+            .scrollable(horizontal, Orientation.Horizontal)
+            .drawBehind {
+                // Bitmaps arrive outside the snapshot system; this read ties drawing to them.
+                images.revision
+                for (placement in viewport.layout.visible(viewport.visibleRect)) {
+                    val frame = placement.frame(viewport.offset)
+                    drawPage(frame, session, state, colors)
+                    if (images.hasFailed(frame.page)) drawFailure(frame, measurer)
+                }
+            },
+        content = overlay,
+    )
 }
 
-private fun wanted(viewport: Viewport): Pair<List<TileKey>, List<Int>> {
+internal fun wanted(viewport: Viewport): Pair<List<TileKey>, List<Int>> {
     val visible = viewport.layout.visible(viewport.visibleRect)
     if (visible.isEmpty() || viewport.size == Size.Zero) return emptyList<TileKey>() to emptyList()
     val tiles = visible.flatMap { tiles(it.frame(viewport.offset), viewport.size) }
@@ -294,9 +300,7 @@ private fun DrawScope.drawBitmaps(frame: PageFrame, images: PageImages, filter: 
     }
 }
 
-private class Hit(val page: Int, val content: PageContent, val mapper: CoordinateMapper, val point: ViewPoint)
-
-private fun hitTest(viewport: Viewport, state: ReaderState, position: Offset): Hit? {
+internal fun hitTest(viewport: Viewport, state: ReaderState, position: Offset): PageHit? {
     val point = ViewPoint(position.x + viewport.offset.x, position.y + viewport.offset.y)
     val placement = viewport.layout.visible(viewport.visibleRect).minByOrNull {
         val dx = maxOf(it.rect.left - point.x, 0f, point.x - it.rect.right)
@@ -305,7 +309,7 @@ private fun hitTest(viewport: Viewport, state: ReaderState, position: Offset): H
     } ?: return null
     val content = state.content[placement.page] ?: return null
     val mapper = CoordinateMapper(content.geometry, placement.rect.width / content.geometry.displaySize.width)
-    return Hit(placement.page, content, mapper, ViewPoint(point.x - placement.rect.left, point.y - placement.rect.top))
+    return PageHit(placement.page, content, mapper, ViewPoint(point.x - placement.rect.left, point.y - placement.rect.top))
 }
 
 private fun textAt(viewport: Viewport, state: ReaderState, position: Offset, reach: Float): TextPosition? {

@@ -61,9 +61,12 @@ class ReaderStore(
                 val page = state.currentPage
                 state.copy(bookmarks = if (page in state.bookmarks) state.bookmarks - page else (state.bookmarks + page).sorted())
             }
-            is ReaderAction.Search -> search(action.query)
+            is ReaderAction.Search -> search(action.query, action.reveal)
             is ReaderAction.StepSearch -> step(if (action.forward) 1 else -1)
-            is ReaderAction.SelectHit -> mutableState.update { it.copy(search = it.search.copy(active = action.index)) }
+            is ReaderAction.SelectHit -> mutableState.update {
+                it.copy(search = it.search.copy(active = action.index, revealing = true))
+            }
+            ReaderAction.HitRevealed -> mutableState.update { it.copy(search = it.search.copy(revealing = false)) }
             is ReaderAction.Select -> mutableState.update { it.copy(selection = action.selection) }
             is ReaderAction.NeedContent -> action.pages.forEach(::load)
         }
@@ -99,11 +102,13 @@ class ReaderStore(
         }
     }
 
-    private fun search(query: SearchQuery) {
+    private fun search(query: SearchQuery, reveal: Boolean) {
         searchJob?.cancel()
         val searcher = TextSearcher.compile(query)
         val invalid = searcher == null && query.text.isNotBlank()
-        mutableState.update { it.copy(search = SearchState(query, running = searcher != null, invalid = invalid)) }
+        mutableState.update {
+            it.copy(search = SearchState(query, running = searcher != null, invalid = invalid, revealing = reveal))
+        }
         if (searcher == null) return
         val from = state.value.currentPage
         searchJob = scope.launch {
@@ -132,7 +137,7 @@ class ReaderStore(
     private fun step(by: Int) = mutableState.update { state ->
         val search = state.search
         if (search.hits.isEmpty()) return@update state
-        state.copy(search = search.copy(active = (search.active + by).mod(search.hits.size)))
+        state.copy(search = search.copy(active = (search.active + by).mod(search.hits.size), revealing = true))
     }
 
     /** One unreadable page must not take the reader down. */

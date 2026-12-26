@@ -52,7 +52,6 @@ import io.github.nikhil914.pdfapp.reader.ReaderScreen
 fun App(
     store: AppStore,
     library: Library,
-    onPick: () -> Unit,
     onOpenUri: (String) -> Unit,
     onCopy: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -66,15 +65,22 @@ fun App(
                 if (state.opening) LinearProgressIndicator(Modifier.fillMaxWidth())
                 val active = state.active
                 if (active == null) {
-                    LibraryScreen(saved.recent, onPick, { store.open(it.location) }, { store.forget(it.location) })
+                    LibraryScreen(saved.recent, store::pick, { store.open(it.location) }, { store.forget(it.location) })
                 } else {
                     key(active) {
-                        ReaderScreen(active.session, onOpenUri = { if (isSafeLink(it)) onOpenUri(it) }, onCopy = onCopy)
+                        val tab by active.state.collectAsState()
+                        ReaderScreen(
+                            session = tab.session,
+                            onOpenUri = { if (isSafeLink(it)) onOpenUri(it) },
+                            onCopy = onCopy,
+                            slots = editingSlots(active, store),
+                        )
                     }
                 }
             }
         }
         state.password?.let { PasswordDialog(it, store::submitPassword, store::cancelPassword) }
+        state.question?.let { QuestionDialog(it) }
         state.error?.let { message ->
             AlertDialog(
                 onDismissRequest = store::dismissError,
@@ -103,6 +109,8 @@ private fun TabStrip(state: AppState, store: AppStore) {
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
                 for (tab in state.tabs) {
                     val selected = tab == state.active
+                    val shown by tab.state.collectAsState()
+                    val editor by tab.editor.state.collectAsState()
                     Row(
                         Modifier
                             .background(if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer)
@@ -111,13 +119,13 @@ private fun TabStrip(state: AppState, store: AppStore) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            tab.name,
+                            if (editor.isModified) "• ${shown.name}" else shown.name,
                             Modifier.widthIn(max = 200.dp),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.labelLarge,
                         )
-                        IconButton({ store.close(tab) }) { Icon(Icons.Default.Close, "Close ${tab.name}", Modifier.size(16.dp)) }
+                        IconButton({ store.close(tab) }) { Icon(Icons.Default.Close, "Close ${shown.name}", Modifier.size(16.dp)) }
                     }
                 }
             }

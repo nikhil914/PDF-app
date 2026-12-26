@@ -11,8 +11,11 @@ import androidx.compose.ui.unit.Density
 import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.data.TextStorage
 import io.github.nikhil914.pdfapp.domain.LayoutMode
+import io.github.nikhil914.pdfapp.domain.PageMap
 import io.github.nikhil914.pdfapp.domain.ReadingMode
 import io.github.nikhil914.pdfapp.domain.SearchQuery
+import io.github.nikhil914.pdfapp.engine.DocumentFile
+import io.github.nikhil914.pdfapp.engine.kite.KiteAnnotator
 import io.github.nikhil914.pdfapp.engine.pdfium.PdfiumEngine
 import io.github.nikhil914.pdfapp.reader.ReaderAction
 import io.github.nikhil914.pdfapp.reader.SidebarTab
@@ -28,6 +31,7 @@ import java.io.File
 import kotlin.coroutines.coroutineContext
 import kotlin.math.abs
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -41,24 +45,52 @@ private class MemoryStorage(var text: String? = null) : TextStorage {
     }
 }
 
+private class FakeFiles(private val files: MutableMap<String, ByteArray>, private val saveTargets: ArrayDeque<String>) : Files {
+    override suspend fun read(location: String) =
+        PdfFile(location, files[location] ?: throw FileAccessException("$location is no longer there."))
+
+    override suspend fun write(location: String, bytes: ByteArray) {
+        if (location == "Locked.pdf") throw FileAccessException("Locked.pdf is read-only.")
+        files[location] = bytes
+    }
+
+    override suspend fun version(location: String) = files[location]?.contentHashCode()?.toString()
+
+    override suspend fun name(location: String) = location
+
+    override suspend fun pickDocuments() = emptyList<String>()
+
+    override suspend fun pickSave(name: String) = saveTargets.removeFirstOrNull()
+
+    override suspend fun pickFolder() = "folder"
+
+    override suspend fun create(folder: String, name: String, bytes: ByteArray): String {
+        val location = "$folder/" + freeName(name) { "$folder/$it" in files }
+        files[location] = bytes
+        return location
+    }
+}
+
 /** Drives the real app and the real engine, drawing off screen. */
 @OptIn(ExperimentalComposeUiApi::class)
 class AppTest {
     private class Harness(scope: CoroutineScope, storage: TextStorage, width: Int, height: Int, density: Float) {
         val library = Library(storage)
         val files = HashMap<String, ByteArray>()
+        val saveTargets = ArrayDeque<String>()
         val copied = ArrayList<String>()
         val opened = ArrayList<String>()
         val store = AppStore(
             engine = PdfiumEngine(),
             library = library,
-            files = { location -> PdfFile(location, files[location] ?: throw FileReadException("$location is no longer there.")) },
+            annotator = KiteAnnotator(),
+            files = FakeFiles(files, saveTargets),
             scope = scope,
             cacheBytes = CACHE,
             now = { 1L },
         )
         val scene = ImageComposeScene(width, height, Density(density), scope.coroutineContext) {
-            App(store, library, onPick = {}, onOpenUri = opened::add, onCopy = copied::add)
+            App(store, library, onOpenUri = opened::add, onCopy = copied::add)
         }
         private var time = 0L
 
@@ -120,11 +152,12 @@ class AppTest {
         height: Int = 860,
         density: Float = 1f,
         block: suspend Harness.() -> Unit,
-    ) = runBlocking {
+    ): Unit = runBlocking {
         val job = Job(coroutineContext[Job])
         val harness = Harness(CoroutineScope(coroutineContext + job), storage, width, height, density)
         try {
             harness.block()
+            harness.store.state.value.tabs.forEach { it.editor.markSaved() }
             harness.store.shutDown()
         } finally {
             harness.close()
@@ -309,6 +342,7 @@ class AppTest {
         assertEquals("One.pdf", store.state.value.active?.name)
         assertEquals(2, store.state.value.tabs.size)
         store.close(store.state.value.tabs.first())
+        until("the tab to close") { store.state.value.tabs.size == 1 }
         assertEquals("Two.pdf", store.state.value.active?.name)
         store.open("Gone.pdf")
         until("the error") { store.state.value.error != null }
@@ -319,6 +353,106 @@ class AppTest {
         until("the error") { store.state.value.error != null }
         assertEquals(1, store.state.value.tabs.size)
         assertNull(store.state.value.password)
+    }
+
+    /** Removes the first two pages, as the page tools do. */
+    private suspend fun Harness.dropTwoPages(pages: Int): ByteArray {
+        val tab = assertNotNull(store.state.value.active)
+        until("the document to be editable") { tab.editor.state.value.canEdit }
+        val bytes = testPdf(pages - 2)
+        val before = tab.session
+        tab.editor.replace("Delete pages", PageMap.identity(pages).delete(setOf(0, 1))) { DocumentFile(bytes) }
+        until("the new version") { tab.session !== before }
+        return bytes
+    }
+
+    @Test
+    fun aChangedFileKeepsPlaceZoomAndBookmarks() = run {
+        files["Survey.pdf"] = testPdf(20)
+        open("Survey.pdf")
+        val first = session
+        first.viewport.goTo(7)
+        first.viewport.zoomTo(2f)
+        first.viewport.scrollBy(Offset(0f, 300f))
+        until("page 8") { first.store.state.value.currentPage == 7 }
+        first.store.dispatch(ReaderAction.ToggleBookmark)
+        // An open search must not pull the changed document to one of its hits.
+        first.store.dispatch(ReaderAction.Search(SearchQuery("lighthouse"), reveal = false))
+        until("the search to finish") { !first.store.state.value.search.running }
+        val offset = first.viewport.offset.y - first.viewport.layout.placement(7)!!.rect.top
+        dropTwoPages(20)
+        until("the new search to finish") { session.store.state.value.search.let { !it.running && it.hits.isNotEmpty() } }
+        settle()
+        assertEquals(18, session.store.state.value.pageCount)
+        assertEquals(5, session.viewport.currentPage)
+        assertEquals(listOf(5), session.store.state.value.bookmarks)
+        assertEquals(2f, session.viewport.zoom)
+        assertEquals(offset, session.viewport.offset.y - session.viewport.layout.placement(5)!!.rect.top, 1f)
+        val changed = session
+        store.undo(store.state.value.active!!)
+        until("the undone version") { session !== changed }
+        assertEquals(20, session.store.state.value.pageCount)
+        assertEquals(listOf(7), session.store.state.value.bookmarks)
+        assertEquals(7, session.viewport.currentPage)
+    }
+
+    @Test
+    fun savesExactlyTheEditedBytes() = run {
+        val original = testPdf(20)
+        files["Survey.pdf"] = original
+        open("Survey.pdf")
+        val tab = store.state.value.active!!
+        val edited = dropTwoPages(20)
+        assertTrue(tab.editor.state.value.isModified)
+        capture("unsaved")
+        store.save(tab)
+        until("saving") { !tab.editor.state.value.isModified }
+        assertContentEquals(edited, files["Survey.pdf"])
+
+        // Another program writes the file, so the next save has to ask.
+        store.undo(tab)
+        until("the undone version") { session.store.state.value.pageCount == 20 }
+        files["Survey.pdf"] = testPdf(3)
+        store.save(tab)
+        until("the question") { store.state.value.question?.kind == Question.Kind.ChangedOnDisk }
+        saveTargets += "Copy.pdf"
+        store.state.value.question!!.answer(Answer.SaveAs)
+        until("the copy") { tab.name == "Copy.pdf" }
+        assertContentEquals(original, files["Copy.pdf"])
+        assertContentEquals(testPdf(3), files["Survey.pdf"])
+    }
+
+    @Test
+    fun closingAsksAboutUnsavedChanges() = run {
+        files["Locked.pdf"] = testPdf(20)
+        open("Locked.pdf")
+        val tab = store.state.value.active!!
+        dropTwoPages(20)
+        suspend fun closeAnd(answer: Answer) {
+            store.close(tab)
+            until("the question") { store.state.value.question != null }
+            store.state.value.question!!.answer(answer)
+        }
+        closeAnd(Answer.Cancel)
+        until("the question to go") { store.state.value.question == null }
+        assertEquals(1, store.state.value.tabs.size)
+        // The file cannot be written, so the tab must stay open.
+        closeAnd(Answer.Save)
+        until("the error") { store.state.value.error != null }
+        assertEquals("Locked.pdf is read-only.", store.state.value.error)
+        assertEquals(1, store.state.value.tabs.size)
+        store.dismissError()
+        closeAnd(Answer.Discard)
+        until("the tab to close") { store.state.value.tabs.isEmpty() }
+    }
+
+    @Test
+    fun exportsSeveralFilesWithoutOverwriting() = run {
+        val part = testPdf(1)
+        files["folder/Part.pdf"] = byteArrayOf(1)
+        assertTrue(store.export(listOf(PdfFile("Part.pdf", part), PdfFile("Other.pdf", part))))
+        assertEquals(setOf("folder/Part.pdf", "folder/Part (2).pdf", "folder/Other.pdf"), files.keys.toSet())
+        assertContentEquals(byteArrayOf(1), files["folder/Part.pdf"])
     }
 
     @Test
