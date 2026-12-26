@@ -27,6 +27,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,6 +45,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.nikhil914.pdfapp.data.Library
+import io.github.nikhil914.pdfapp.designsystem.BackStack
+import io.github.nikhil914.pdfapp.designsystem.LocalBackStack
+import io.github.nikhil914.pdfapp.designsystem.OnBack
 import io.github.nikhil914.pdfapp.designsystem.PdfAppTheme
 import io.github.nikhil914.pdfapp.library.LibraryScreen
 import io.github.nikhil914.pdfapp.organizer.OrganizerScreen
@@ -57,10 +61,14 @@ fun App(
     onCopy: (String) -> Unit,
     modifier: Modifier = Modifier,
     actions: List<TabAction> = emptyList(),
-) {
+    /** Tells the system's back button what there is to close. */
+    back: BackStack = remember { BackStack() },
+) = CompositionLocalProvider(LocalBackStack provides back) {
     val state by store.state.collectAsState()
     val saved by library.data.collectAsState()
     val organizers by store.organizers.state.collectAsState()
+    // The document stays open in its tab.
+    OnBack(state.active != null) { store.show(null) }
     PdfAppTheme {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(modifier.fillMaxSize()) {
