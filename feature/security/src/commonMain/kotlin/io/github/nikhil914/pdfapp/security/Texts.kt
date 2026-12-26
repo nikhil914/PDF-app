@@ -1,11 +1,40 @@
 package io.github.nikhil914.pdfapp.security
 
+import androidx.compose.runtime.Composable
 import io.github.nikhil914.pdfapp.domain.FieldProblem
 import io.github.nikhil914.pdfapp.domain.ProtectionProblem
 import io.github.nikhil914.pdfapp.domain.SignatureReport
 import io.github.nikhil914.pdfapp.domain.SignatureVerdict
 import io.github.nikhil914.pdfapp.engine.IdentityException
 import io.github.nikhil914.pdfapp.engine.PdfSecurityException.Reason
+import io.github.nikhil914.pdfapp.security.resources.Res
+import io.github.nikhil914.pdfapp.security.resources.field_date
+import io.github.nikhil914.pdfapp.security.resources.field_missing
+import io.github.nikhil914.pdfapp.security.resources.field_not_number
+import io.github.nikhil914.pdfapp.security.resources.field_not_option
+import io.github.nikhil914.pdfapp.security.resources.field_one_choice
+import io.github.nikhil914.pdfapp.security.resources.field_too_long
+import io.github.nikhil914.pdfapp.security.resources.identity_no_key
+import io.github.nikhil914.pdfapp.security.resources.identity_unsupported
+import io.github.nikhil914.pdfapp.security.resources.identity_wrong
+import io.github.nikhil914.pdfapp.security.resources.protection_no_password
+import io.github.nikhil914.pdfapp.security.resources.protection_owner_needed
+import io.github.nikhil914.pdfapp.security.resources.protection_same
+import io.github.nikhil914.pdfapp.security.resources.protection_too_long
+import io.github.nikhil914.pdfapp.security.resources.report_allowed_changes
+import io.github.nikhil914.pdfapp.security.resources.report_broken
+import io.github.nikhil914.pdfapp.security.resources.report_expired
+import io.github.nikhil914.pdfapp.security.resources.report_not_allowed
+import io.github.nikhil914.pdfapp.security.resources.report_revoked
+import io.github.nikhil914.pdfapp.security.resources.report_unchanged
+import io.github.nikhil914.pdfapp.security.resources.report_unknown
+import io.github.nikhil914.pdfapp.security.resources.signed
+import io.github.nikhil914.pdfapp.security.resources.verdict_invalid
+import io.github.nikhil914.pdfapp.security.resources.verdict_trusted
+import io.github.nikhil914.pdfapp.security.resources.verdict_uncertain
+import io.github.nikhil914.pdfapp.security.resources.verdict_unknown
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 internal val Reason.explanation: String
     get() = when (this) {
@@ -19,47 +48,48 @@ internal val Reason.explanation: String
     }
 
 internal val IdentityException.Reason.explanation: String
-    get() = when (this) {
-        IdentityException.Reason.WrongPasswordOrDamaged -> "The password is wrong, or this is not a certificate file."
-        IdentityException.Reason.NoPrivateKey -> "This file has no private key, so it cannot sign."
-        IdentityException.Reason.UnsupportedKey -> "This kind of key is not supported. RSA and elliptic curve keys are."
+    @Composable get() = when (this) {
+        IdentityException.Reason.WrongPasswordOrDamaged -> stringResource(Res.string.identity_wrong)
+        IdentityException.Reason.NoPrivateKey -> stringResource(Res.string.identity_no_key)
+        IdentityException.Reason.UnsupportedKey -> stringResource(Res.string.identity_unsupported)
     }
 
 internal val FieldProblem.explanation: String
-    get() = when (this) {
-        FieldProblem.Missing -> "Needs a value"
-        FieldProblem.NotANumber -> "Not a number"
-        FieldProblem.NotAnOption -> "Not one of the choices"
-        FieldProblem.TooManyChoices -> "Only one choice is allowed"
-        is FieldProblem.TooLong -> "At most $limit characters"
-        is FieldProblem.NotADate -> "Write the date as $pattern"
+    @Composable get() = when (this) {
+        FieldProblem.Missing -> stringResource(Res.string.field_missing)
+        FieldProblem.NotANumber -> stringResource(Res.string.field_not_number)
+        FieldProblem.NotAnOption -> stringResource(Res.string.field_not_option)
+        FieldProblem.TooManyChoices -> stringResource(Res.string.field_one_choice)
+        is FieldProblem.TooLong -> stringResource(Res.string.field_too_long, limit)
+        is FieldProblem.NotADate -> stringResource(Res.string.field_date, pattern)
     }
 
 internal val ProtectionProblem.explanation: String
-    get() = when (this) {
-        ProtectionProblem.NoPassword -> "Enter at least one password."
-        ProtectionProblem.TooLong -> "Passwords can have at most 127 characters, fewer with accents or symbols."
-        ProtectionProblem.OwnerPasswordNeeded -> "Limits need an owner password, or anyone could lift them."
-        ProtectionProblem.SamePasswords -> "The two passwords must differ, or the limits have no effect."
+    @Composable get() = when (this) {
+        ProtectionProblem.NoPassword -> stringResource(Res.string.protection_no_password)
+        ProtectionProblem.TooLong -> stringResource(Res.string.protection_too_long)
+        ProtectionProblem.OwnerPasswordNeeded -> stringResource(Res.string.protection_owner_needed)
+        ProtectionProblem.SamePasswords -> stringResource(Res.string.protection_same)
     }
 
+@Composable
 internal fun SignatureVerdict.headline(count: Int): String {
-    val signed = if (count == 1) "Signed" else "$count signatures"
+    val signed = pluralStringResource(Res.plurals.signed, count, count)
     return when (this) {
-        SignatureVerdict.Trusted -> "$signed. Unchanged since signing, by a signer you trust."
-        SignatureVerdict.UnknownSigner -> "$signed. Unchanged since signing, but you have not confirmed who signed."
-        SignatureVerdict.Uncertain -> "$signed, but this app cannot fully check it."
-        SignatureVerdict.Invalid -> "$signed, but not valid. The document may have been changed since."
+        SignatureVerdict.Trusted -> stringResource(Res.string.verdict_trusted, signed)
+        SignatureVerdict.UnknownSigner -> stringResource(Res.string.verdict_unknown, signed)
+        SignatureVerdict.Uncertain -> stringResource(Res.string.verdict_uncertain, signed)
+        SignatureVerdict.Invalid -> stringResource(Res.string.verdict_invalid, signed)
     }
 }
 
 internal val SignatureReport.explanation: String
-    get() = when {
-        state == SignatureReport.State.Broken -> "Not valid: the signed content was changed."
-        revoked -> "Not valid: the certificate was revoked."
-        changes == SignatureReport.Changes.NotAllowed -> "Not valid: later changes go beyond what the signer allowed."
-        state == SignatureReport.State.Unknown -> "This app cannot check this kind of signature."
-        expired -> "The certificate was not valid at the time given for signing."
-        changes == SignatureReport.Changes.Allowed -> "The signed content is unchanged. Changes the signer allows were added later."
-        else -> "The document is unchanged since this signature."
+    @Composable get() = when {
+        state == SignatureReport.State.Broken -> stringResource(Res.string.report_broken)
+        revoked -> stringResource(Res.string.report_revoked)
+        changes == SignatureReport.Changes.NotAllowed -> stringResource(Res.string.report_not_allowed)
+        state == SignatureReport.State.Unknown -> stringResource(Res.string.report_unknown)
+        expired -> stringResource(Res.string.report_expired)
+        changes == SignatureReport.Changes.Allowed -> stringResource(Res.string.report_allowed_changes)
+        else -> stringResource(Res.string.report_unchanged)
     }

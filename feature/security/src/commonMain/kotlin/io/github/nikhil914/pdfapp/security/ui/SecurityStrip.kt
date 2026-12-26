@@ -41,7 +41,27 @@ import io.github.nikhil914.pdfapp.security.Placing
 import io.github.nikhil914.pdfapp.security.SecurityDialog
 import io.github.nikhil914.pdfapp.security.SecurityStore
 import io.github.nikhil914.pdfapp.security.headline
+import io.github.nikhil914.pdfapp.security.resources.Res
+import io.github.nikhil914.pdfapp.security.resources.cancel
+import io.github.nikhil914.pdfapp.security.resources.details
+import io.github.nikhil914.pdfapp.security.resources.form_scripts
+import io.github.nikhil914.pdfapp.security.resources.ok
+import io.github.nikhil914.pdfapp.security.resources.place
+import io.github.nikhil914.pdfapp.security.resources.placing_move
+import io.github.nikhil914.pdfapp.security.resources.placing_start
+import io.github.nikhil914.pdfapp.security.resources.redact
+import io.github.nikhil914.pdfapp.security.resources.redact_clear
+import io.github.nikhil914.pdfapp.security.resources.redact_marked
+import io.github.nikhil914.pdfapp.security.resources.redact_note
+import io.github.nikhil914.pdfapp.security.resources.redact_results
+import io.github.nikhil914.pdfapp.security.resources.redact_selection
+import io.github.nikhil914.pdfapp.security.resources.redact_start
+import io.github.nikhil914.pdfapp.security.resources.redact_too_many
+import io.github.nikhil914.pdfapp.security.resources.redact_unreadable
+import io.github.nikhil914.pdfapp.security.resources.sign
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Notices and tools shown between the toolbar and the pages.
@@ -67,18 +87,18 @@ fun SecurityStrip(
             Strip {
                 Icon(verdict.icon, null, Modifier.size(20.dp), tint = verdict.tint)
                 Text(verdict.headline(state.reports.size), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                TextButton({ store.show(SecurityDialog.SignatureDetails) }) { Text("Details") }
+                TextButton({ store.show(SecurityDialog.SignatureDetails) }) { Text(stringResource(Res.string.details)) }
             }
         }
         if (state.form.calculated && state.form.fillable && !formNoteClosed) {
             Strip {
                 Icon(Icons.Default.Info, null, Modifier.size(20.dp))
                 Text(
-                    "This form works out some values with scripts, which this app does not run. Check totals yourself.",
+                    stringResource(Res.string.form_scripts),
                     Modifier.weight(1f),
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                TextButton({ formNoteClosed = true }) { Text("OK") }
+                TextButton({ formNoteClosed = true }) { Text(stringResource(Res.string.ok)) }
             }
         }
         when {
@@ -104,13 +124,13 @@ private fun Strip(content: @Composable RowScope.() -> Unit) {
 @Composable
 private fun PlacingTools(store: SecurityStore, placing: Placing, working: Boolean) = Strip {
     Text(
-        if (placing.placement == null) "Click where the signature should go." else "Drag to move it, or pull the corner to change its size.",
+        if (placing.placement == null) stringResource(Res.string.placing_start) else stringResource(Res.string.placing_move),
         Modifier.weight(1f),
         style = MaterialTheme.typography.bodyMedium,
     )
-    TextButton(store::cancelPlacing, enabled = !working) { Text("Cancel") }
+    TextButton(store::cancelPlacing, enabled = !working) { Text(stringResource(Res.string.cancel)) }
     Button(store::finishPlacing, enabled = placing.placement != null && !working) {
-        Text(if (placing.signing == null) "Place" else "Sign")
+        Text(if (placing.signing == null) stringResource(Res.string.place) else stringResource(Res.string.sign))
     }
 }
 
@@ -125,6 +145,8 @@ private fun RedactionTools(
     working: Boolean,
 ) {
     val scope = rememberCoroutineScope()
+    val unreadable = stringResource(Res.string.redact_unreadable)
+    val tooMany = stringResource(Res.string.redact_too_many)
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         FlowRow(
             Modifier.fillMaxWidth().padding(16.dp, 4.dp),
@@ -135,29 +157,29 @@ private fun RedactionTools(
                 Icon(AppIcons.Redact, null, Modifier.size(24.dp), tint = ToolFamily.Protect.colors.content)
                 Column {
                     Text(
-                        if (areas.size == 1) "1 area marked" else if (areas.isNotEmpty()) "${areas.size} areas marked" else "Drag over what should be removed",
+                        if (areas.isEmpty()) stringResource(Res.string.redact_start) else pluralStringResource(Res.plurals.redact_marked, areas.size, areas.size),
                         style = MaterialTheme.typography.titleSmall,
                     )
-                    Text("Nothing is removed until you confirm. After that it is gone for good.", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(Res.string.redact_note), style = MaterialTheme.typography.bodySmall)
                 }
             }
             if (selection != null) {
                 TextButton({
                     scope.launch {
                         val areas = selection()
-                        if (areas == null) store.tell("Part of the selected text cannot be read, so nothing was marked.") else store.mark(areas)
+                        if (areas == null) store.tell(unreadable) else store.mark(areas)
                     }
-                }) { Text("Mark selected text") }
+                }) { Text(stringResource(Res.string.redact_selection)) }
             }
             if (found.isNotEmpty()) {
                 TextButton({
                     store.mark(found)
-                    if (!foundEverywhere) store.tell("There are too many results to list, so only the first ones are marked. Search again after redacting.")
-                }) { Text("Mark all search results") }
+                    if (!foundEverywhere) store.tell(tooMany)
+                }) { Text(stringResource(Res.string.redact_results)) }
             }
-            if (areas.isNotEmpty()) TextButton(store::clearMarks) { Text("Clear marks") }
-            TextButton(store::stopRedacting, enabled = !working) { Text("Cancel") }
-            Button({ store.show(SecurityDialog.Redact) }, enabled = areas.isNotEmpty() && !working) { Text("Redact…") }
+            if (areas.isNotEmpty()) TextButton(store::clearMarks) { Text(stringResource(Res.string.redact_clear)) }
+            TextButton(store::stopRedacting, enabled = !working) { Text(stringResource(Res.string.cancel)) }
+            Button({ store.show(SecurityDialog.Redact) }, enabled = areas.isNotEmpty() && !working) { Text(stringResource(Res.string.redact)) }
         }
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

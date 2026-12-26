@@ -65,7 +65,61 @@ import io.github.nikhil914.pdfapp.designsystem.ToolFamily
 import io.github.nikhil914.pdfapp.designsystem.colors
 import io.github.nikhil914.pdfapp.domain.PagePattern
 import io.github.nikhil914.pdfapp.engine.PlacedMark
+import io.github.nikhil914.pdfapp.organizer.resources.Res
+import io.github.nikhil914.pdfapp.organizer.resources.add
+import io.github.nikhil914.pdfapp.organizer.resources.add_pdfs
+import io.github.nikhil914.pdfapp.organizer.resources.add_pictures
+import io.github.nikhil914.pdfapp.organizer.resources.add_to_pages
+import io.github.nikhil914.pdfapp.organizer.resources.clear_selection
+import io.github.nikhil914.pdfapp.organizer.resources.close_organizer
+import io.github.nikhil914.pdfapp.organizer.resources.crop
+import io.github.nikhil914.pdfapp.organizer.resources.crop_menu
+import io.github.nikhil914.pdfapp.organizer.resources.delete
+import io.github.nikhil914.pdfapp.organizer.resources.discard
+import io.github.nikhil914.pdfapp.organizer.resources.discard_new_text
+import io.github.nikhil914.pdfapp.organizer.resources.discard_new_title
+import io.github.nikhil914.pdfapp.organizer.resources.discard_text
+import io.github.nikhil914.pdfapp.organizer.resources.discard_title
+import io.github.nikhil914.pdfapp.organizer.resources.done
+import io.github.nikhil914.pdfapp.organizer.resources.duplicate
+import io.github.nikhil914.pdfapp.organizer.resources.empty_text
+import io.github.nikhil914.pdfapp.organizer.resources.empty_title
+import io.github.nikhil914.pdfapp.organizer.resources.extract
+import io.github.nikhil914.pdfapp.organizer.resources.insert
+import io.github.nikhil914.pdfapp.organizer.resources.insert_blank
+import io.github.nikhil914.pdfapp.organizer.resources.insert_grid
+import io.github.nikhil914.pdfapp.organizer.resources.insert_lined
+import io.github.nikhil914.pdfapp.organizer.resources.insert_pdf
+import io.github.nikhil914.pdfapp.organizer.resources.insert_pictures
+import io.github.nikhil914.pdfapp.organizer.resources.keep_editing
+import io.github.nikhil914.pdfapp.organizer.resources.make_smaller
+import io.github.nikhil914.pdfapp.organizer.resources.menu_added
+import io.github.nikhil914.pdfapp.organizer.resources.menu_header
+import io.github.nikhil914.pdfapp.organizer.resources.menu_picture
+import io.github.nikhil914.pdfapp.organizer.resources.menu_text
+import io.github.nikhil914.pdfapp.organizer.resources.menu_watermark
+import io.github.nikhil914.pdfapp.organizer.resources.more
+import io.github.nikhil914.pdfapp.organizer.resources.notice_arrange
+import io.github.nikhil914.pdfapp.organizer.resources.notice_modify
+import io.github.nikhil914.pdfapp.organizer.resources.notice_signed
+import io.github.nikhil914.pdfapp.organizer.resources.ok
+import io.github.nikhil914.pdfapp.organizer.resources.page_count
+import io.github.nikhil914.pdfapp.organizer.resources.pages_selected
+import io.github.nikhil914.pdfapp.organizer.resources.password_skip
+import io.github.nikhil914.pdfapp.organizer.resources.password_title
+import io.github.nikhil914.pdfapp.organizer.resources.password_wrong
+import io.github.nikhil914.pdfapp.organizer.resources.redo
+import io.github.nikhil914.pdfapp.organizer.resources.redo_step
+import io.github.nikhil914.pdfapp.organizer.resources.rotate_left
+import io.github.nikhil914.pdfapp.organizer.resources.rotate_right
+import io.github.nikhil914.pdfapp.organizer.resources.save
+import io.github.nikhil914.pdfapp.organizer.resources.select_all
+import io.github.nikhil914.pdfapp.organizer.resources.split
+import io.github.nikhil914.pdfapp.organizer.resources.undo
+import io.github.nikhil914.pdfapp.organizer.resources.undo_step
 import kotlinx.coroutines.flow.first
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** The tool that is open over the page grid. */
 private sealed interface Tool {
@@ -150,18 +204,18 @@ fun OrganizerScreen(
     if (discarding) {
         AlertDialog(
             onDismissRequest = { discarding = false },
-            title = { Text(if (store.isNewFile) "Discard the new document?" else "Discard page changes?") },
+            title = { Text(if (store.isNewFile) stringResource(Res.string.discard_new_title) else stringResource(Res.string.discard_title)) },
             text = {
                 Text(
                     if (store.isNewFile) {
-                        "It has not been saved yet."
+                        stringResource(Res.string.discard_new_text)
                     } else {
-                        "The changes you made to the pages have not been applied to the document."
+                        stringResource(Res.string.discard_text)
                     },
                 )
             },
-            confirmButton = { TextButton(onClose) { Text("Discard") } },
-            dismissButton = { TextButton({ discarding = false }) { Text("Keep editing") } },
+            confirmButton = { TextButton(onClose) { Text(stringResource(Res.string.discard)) } },
+            dismissButton = { TextButton({ discarding = false }) { Text(stringResource(Res.string.keep_editing)) } },
         )
     }
 }
@@ -204,7 +258,7 @@ private fun OpenTool(
 @Composable
 private fun TitleBar(store: OrganizerStore, state: OrganizerState, title: String, onLeave: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(4.dp, 4.dp, 12.dp, 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconAction(AppIcons.Close, "Close the page organizer", onLeave)
+        IconAction(AppIcons.Close, stringResource(Res.string.close_organizer), onLeave)
         Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
             Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
             Text(
@@ -213,10 +267,10 @@ private fun TitleBar(store: OrganizerStore, state: OrganizerState, title: String
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        IconAction(AppIcons.Undo, state.history.undoLabel?.let { "Undo: $it" } ?: "Undo", store::undo, enabled = state.history.canUndo)
-        IconAction(AppIcons.Redo, state.history.redoLabel?.let { "Redo: $it" } ?: "Redo", store::redo, enabled = state.history.canRedo)
+        IconAction(AppIcons.Undo, state.history.undoLabel?.let { stringResource(Res.string.undo_step, it) } ?: stringResource(Res.string.undo), store::undo, enabled = state.history.canUndo)
+        IconAction(AppIcons.Redo, state.history.redoLabel?.let { stringResource(Res.string.redo_step, it) } ?: stringResource(Res.string.redo), store::redo, enabled = state.history.canRedo)
         Button(store::apply, Modifier.padding(start = 4.dp), enabled = state.busy == null && state.plan.size > 0) {
-            Text(if (store.isNewFile) "Save" else "Done")
+            Text(if (store.isNewFile) stringResource(Res.string.save) else stringResource(Res.string.done))
         }
     }
 }
@@ -242,19 +296,19 @@ private fun ActionBar(store: OrganizerStore, state: OrganizerState, compact: Boo
                 val size = if (compact) Modifier.weight(1f) else Modifier
                 if (selecting) {
                     if (!compact) Selected(store, state, Modifier.padding(start = 12.dp, end = 12.dp))
-                    ToolButton(AppIcons.RotateRight, "Rotate right", { store.rotate(1) }, size, enabled = mayArrange)
-                    ToolButton(AppIcons.Duplicate, "Duplicate", store::duplicate, size, enabled = mayArrange)
-                    ToolButton(AppIcons.Extract, "Extract", store::extract, size, enabled = mayArrange)
-                    ToolButton(AppIcons.Delete, "Delete", store::delete, size, enabled = mayArrange)
+                    ToolButton(AppIcons.RotateRight, stringResource(Res.string.rotate_right), { store.rotate(1) }, size, enabled = mayArrange)
+                    ToolButton(AppIcons.Duplicate, stringResource(Res.string.duplicate), store::duplicate, size, enabled = mayArrange)
+                    ToolButton(AppIcons.Extract, stringResource(Res.string.extract), store::extract, size, enabled = mayArrange)
+                    ToolButton(AppIcons.Delete, stringResource(Res.string.delete), store::delete, size, enabled = mayArrange)
                     if (!compact) {
-                        ToolButton(AppIcons.RotateLeft, "Rotate left", { store.rotate(-1) }, enabled = mayArrange)
-                        ToolButton(AppIcons.Crop, "Crop", { onTool(Tool.Crop) }, enabled = mayArrange)
+                        ToolButton(AppIcons.RotateLeft, stringResource(Res.string.rotate_left), { store.rotate(-1) }, enabled = mayArrange)
+                        ToolButton(AppIcons.Crop, stringResource(Res.string.crop), { onTool(Tool.Crop) }, enabled = mayArrange)
                         InsertMenu(store, mayArrange, size)
                         AddMenu(store, state, mayMark, size, onTool)
                     } else {
-                        MenuTool(AppIcons.More, "More", enabled = true, size) { entry ->
-                            entry("Rotate left", AppIcons.RotateLeft, mayArrange) { store.rotate(-1) }
-                            entry("Crop…", AppIcons.Crop, mayArrange) { onTool(Tool.Crop) }
+                        MenuTool(AppIcons.More, stringResource(Res.string.more), enabled = true, size) { entry ->
+                            entry(stringResource(Res.string.rotate_left), AppIcons.RotateLeft, mayArrange) { store.rotate(-1) }
+                            entry(stringResource(Res.string.crop_menu), AppIcons.Crop, mayArrange) { onTool(Tool.Crop) }
                             HorizontalDivider()
                             InsertEntries(store, mayArrange, entry)
                             if (mayMark) {
@@ -266,9 +320,9 @@ private fun ActionBar(store: OrganizerStore, state: OrganizerState, compact: Boo
                 } else {
                     InsertMenu(store, mayArrange, size)
                     if (!store.isNewFile) AddMenu(store, state, mayMark, size, onTool)
-                    ToolButton(AppIcons.Check, "Select all", store::selectAll, size, enabled = state.plan.size > 0)
-                    ToolButton(AppIcons.Split, "Split", { onTool(Tool.Split) }, size, enabled = state.plan.size > 0)
-                    if (!store.isNewFile) ToolButton(AppIcons.Shrink, "Make smaller", { onTool(Tool.Compress) }, size, enabled = mayMark)
+                    ToolButton(AppIcons.Check, stringResource(Res.string.select_all), store::selectAll, size, enabled = state.plan.size > 0)
+                    ToolButton(AppIcons.Split, stringResource(Res.string.split), { onTool(Tool.Split) }, size, enabled = state.plan.size > 0)
+                    if (!store.isNewFile) ToolButton(AppIcons.Shrink, stringResource(Res.string.make_smaller), { onTool(Tool.Compress) }, size, enabled = mayMark)
                 }
             }
         }
@@ -279,14 +333,13 @@ private fun ActionBar(store: OrganizerStore, state: OrganizerState, compact: Boo
 private fun Selected(store: OrganizerStore, state: OrganizerState, modifier: Modifier) {
     val color = ToolFamily.Organize.colors.content
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        val count = state.selection.size
         Text(
-            if (count == 1) "1 page selected" else "$count pages selected",
+            pluralStringResource(Res.plurals.pages_selected, state.selection.size, state.selection.size),
             Modifier.weight(1f, fill = false),
             color = color,
             style = MaterialTheme.typography.labelLarge,
         )
-        IconAction(AppIcons.Close, "Clear the selection", store::clearSelection, tint = color)
+        IconAction(AppIcons.Close, stringResource(Res.string.clear_selection), store::clearSelection, tint = color)
     }
 }
 
@@ -294,28 +347,28 @@ private typealias Entry = @Composable (text: String, icon: ImageVector, enabled:
 
 @Composable
 private fun InsertMenu(store: OrganizerStore, enabled: Boolean, modifier: Modifier) =
-    MenuTool(AppIcons.Add, "Insert", enabled, modifier) { entry -> InsertEntries(store, true, entry) }
+    MenuTool(AppIcons.Add, stringResource(Res.string.insert), enabled, modifier) { entry -> InsertEntries(store, true, entry) }
 
 @Composable
 private fun InsertEntries(store: OrganizerStore, enabled: Boolean, entry: Entry) {
-    entry("Pages from a PDF…", AppIcons.Document, enabled) { store.insertFiles(FileKind.Pdf) }
-    entry("Pictures as pages…", AppIcons.Pictures, enabled) { store.insertFiles(FileKind.Image) }
-    entry("Blank page", AppIcons.BlankPage, enabled) { store.insertBlank(PagePattern.Blank) }
-    entry("Lined page", AppIcons.LinedPage, enabled) { store.insertBlank(PagePattern.Lined) }
-    entry("Grid page", AppIcons.GridPage, enabled) { store.insertBlank(PagePattern.Grid) }
+    entry(stringResource(Res.string.insert_pdf), AppIcons.Document, enabled) { store.insertFiles(FileKind.Pdf) }
+    entry(stringResource(Res.string.insert_pictures), AppIcons.Pictures, enabled) { store.insertFiles(FileKind.Image) }
+    entry(stringResource(Res.string.insert_blank), AppIcons.BlankPage, enabled) { store.insertBlank(PagePattern.Blank) }
+    entry(stringResource(Res.string.insert_lined), AppIcons.LinedPage, enabled) { store.insertBlank(PagePattern.Lined) }
+    entry(stringResource(Res.string.insert_grid), AppIcons.GridPage, enabled) { store.insertBlank(PagePattern.Grid) }
 }
 
 @Composable
 private fun AddMenu(store: OrganizerStore, state: OrganizerState, enabled: Boolean, modifier: Modifier, onTool: (Tool) -> Unit) =
-    MenuTool(AppIcons.MarkUp, "Add to pages", enabled, modifier) { entry -> AddEntries(store, state, entry, onTool) }
+    MenuTool(AppIcons.MarkUp, stringResource(Res.string.add_to_pages), enabled, modifier) { entry -> AddEntries(store, state, entry, onTool) }
 
 @Composable
 private fun AddEntries(store: OrganizerStore, state: OrganizerState, entry: Entry, onTool: (Tool) -> Unit) {
-    entry("Text…", AppIcons.PageText, true) { onTool(Tool.TextBox()) }
-    entry("Picture…", AppIcons.Pictures, true) { store.pickPicture { onTool(Tool.Picture(it)) } }
-    entry("Watermark…", AppIcons.Watermark, true) { onTool(Tool.Watermark) }
-    entry("Header, footer and page numbers…", AppIcons.HeaderFooter, true) { onTool(Tool.HeaderFooter) }
-    if (state.marks.isNotEmpty()) entry("Added items…", AppIcons.List, true) { onTool(Tool.Marks) }
+    entry(stringResource(Res.string.menu_text), AppIcons.PageText, true) { onTool(Tool.TextBox()) }
+    entry(stringResource(Res.string.menu_picture), AppIcons.Pictures, true) { store.pickPicture { onTool(Tool.Picture(it)) } }
+    entry(stringResource(Res.string.menu_watermark), AppIcons.Watermark, true) { onTool(Tool.Watermark) }
+    entry(stringResource(Res.string.menu_header), AppIcons.HeaderFooter, true) { onTool(Tool.HeaderFooter) }
+    if (state.marks.isNotEmpty()) entry(stringResource(Res.string.menu_added), AppIcons.List, true) { onTool(Tool.Marks) }
 }
 
 /** A tool that opens a menu. */
@@ -349,11 +402,11 @@ private fun MenuTool(
 @Composable
 private fun Notices(state: OrganizerState) {
     val info = state.info ?: return
-    if (info.signed) Banner("This document is signed. Any change made here ends the validity of its signatures.", tone = Tone.Warning)
+    if (info.signed) Banner(stringResource(Res.string.notice_signed), tone = Tone.Warning)
     if (!info.mayArrange) {
-        Banner("The author of this document does not allow its pages to be rearranged. The owner password lifts this.")
+        Banner(stringResource(Res.string.notice_arrange))
     } else if (!info.mayModify) {
-        Banner("The author of this document does not allow anything to be added to its pages. The owner password lifts this.")
+        Banner(stringResource(Res.string.notice_modify))
     }
 }
 
@@ -362,12 +415,12 @@ private fun EmptyPlan(store: OrganizerStore, modifier: Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
         EmptyState(
             AppIcons.Combine,
-            "Put a new PDF together",
-            "Add PDFs or pictures, then put their pages in order.",
+            stringResource(Res.string.empty_title),
+            stringResource(Res.string.empty_text),
             family = ToolFamily.Organize,
         ) {
-            Button({ store.insertFiles(FileKind.Pdf) }) { Text("Add PDFs") }
-            OutlinedButton({ store.insertFiles(FileKind.Image) }) { Text("Add pictures") }
+            Button({ store.insertFiles(FileKind.Pdf) }) { Text(stringResource(Res.string.add_pdfs)) }
+            OutlinedButton({ store.insertFiles(FileKind.Image) }) { Text(stringResource(Res.string.add_pictures)) }
         }
     }
 }
@@ -379,7 +432,7 @@ private fun ResultDialog(message: String, success: String?, onDismiss: () -> Uni
     icon = success?.let { { ToolBadge(AppIcons.Done, ToolFamily.Organize, size = 56.dp) } },
     title = success?.let { { Text(it) } },
     text = { Text(message) },
-    confirmButton = { Button(onDismiss) { Text("OK") } },
+    confirmButton = { Button(onDismiss) { Text(stringResource(Res.string.ok)) } },
 )
 
 /** Covers the screen, so nothing can be changed halfway through. */
@@ -389,7 +442,7 @@ private fun Busy(label: String) {
     Box(Modifier.fillMaxSize().clickable(interaction, indication = null) {}) {
         Column(Modifier.fillMaxWidth()) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
-            Text(
+            if (label.isNotEmpty()) Text(
                 "$label…",
                 Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(16.dp, 6.dp),
                 style = MaterialTheme.typography.labelMedium,
@@ -405,13 +458,13 @@ private fun PasswordDialog(prompt: PasswordPrompt, onAnswer: (String?) -> Unit) 
     LaunchedEffect(Unit) { focus.requestFocus() }
     AlertDialog(
         onDismissRequest = { onAnswer(null) },
-        title = { Text("Password needed") },
+        title = { Text(stringResource(Res.string.password_title)) },
         text = {
             OutlinedTextField(
                 password,
                 { password = it },
                 label = { Text(prompt.fileName, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                supportingText = { if (prompt.wrong) Text("That password did not work.") },
+                supportingText = { if (prompt.wrong) Text(stringResource(Res.string.password_wrong)) },
                 isError = prompt.wrong,
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
@@ -420,11 +473,12 @@ private fun PasswordDialog(prompt: PasswordPrompt, onAnswer: (String?) -> Unit) 
                 modifier = Modifier.focusRequester(focus),
             )
         },
-        confirmButton = { Button({ onAnswer(password) }) { Text("Add") } },
-        dismissButton = { TextButton({ onAnswer(null) }) { Text("Skip this file") } },
+        confirmButton = { Button({ onAnswer(password) }) { Text(stringResource(Res.string.add)) } },
+        dismissButton = { TextButton({ onAnswer(null) }) { Text(stringResource(Res.string.password_skip)) } },
     )
 }
 
-internal fun pageCount(count: Int) = if (count == 1) "1 page" else "$count pages"
+@Composable
+internal fun pageCount(count: Int) = pluralStringResource(Res.plurals.page_count, count, count)
 
 private val COMPACT_WIDTH = 720.dp

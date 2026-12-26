@@ -64,11 +64,32 @@ import io.github.nikhil914.pdfapp.engine.DocumentFile
 import io.github.nikhil914.pdfapp.engine.PageEditException
 import io.github.nikhil914.pdfapp.engine.PdfOpenException
 import io.github.nikhil914.pdfapp.engine.PlacedMark
+import io.github.nikhil914.pdfapp.organizer.resources.Res
+import io.github.nikhil914.pdfapp.organizer.resources.bold
+import io.github.nikhil914.pdfapp.organizer.resources.cancel
+import io.github.nikhil914.pdfapp.organizer.resources.color_black
+import io.github.nikhil914.pdfapp.organizer.resources.color_blue
+import io.github.nikhil914.pdfapp.organizer.resources.color_green
+import io.github.nikhil914.pdfapp.organizer.resources.color_grey
+import io.github.nikhil914.pdfapp.organizer.resources.color_orange
+import io.github.nikhil914.pdfapp.organizer.resources.color_red
+import io.github.nikhil914.pdfapp.organizer.resources.color_white
+import io.github.nikhil914.pdfapp.organizer.resources.opacity
+import io.github.nikhil914.pdfapp.organizer.resources.page_preview
+import io.github.nikhil914.pdfapp.organizer.resources.page_unreadable
+import io.github.nikhil914.pdfapp.organizer.resources.percent
+import io.github.nikhil914.pdfapp.organizer.resources.points
+import io.github.nikhil914.pdfapp.organizer.resources.size
+import io.github.nikhil914.pdfapp.organizer.resources.target_all
+import io.github.nikhil914.pdfapp.organizer.resources.target_one
+import io.github.nikhil914.pdfapp.organizer.resources.target_some
 import io.github.nikhil914.pdfapp.reader.toImageBitmap
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 
 /** A tool that covers the organizer: a page to look at beside its settings, or above them on a phone. */
 @Composable
@@ -85,7 +106,7 @@ internal fun ToolPane(
         Column {
             Row(Modifier.fillMaxWidth().padding(16.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                TextButton(onDismiss) { Text("Cancel") }
+                TextButton(onDismiss) { Text(stringResource(Res.string.cancel)) }
                 Button(onConfirm, Modifier.padding(start = 8.dp), enabled = enabled) { Text(confirm) }
             }
             BoxWithConstraints(Modifier.weight(1f)) {
@@ -133,7 +154,7 @@ internal fun MarkPreview(
         } catch (failure: PageEditException) {
             failure.explain()
         } catch (_: PdfOpenException) {
-            "This page cannot be shown."
+            getString(Res.string.page_unreadable)
         }
     }
     LaunchedEffect(position, without) { attempt { file = store.singlePage(position, without) } }
@@ -149,7 +170,7 @@ internal fun MarkPreview(
 
     Column(modifier) {
         PageStage(page, Modifier.weight(1f).fillMaxWidth()) { scale ->
-            image?.let { Image(it, "Page ${position + 1} with the change", Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
+            image?.let { Image(it, stringResource(Res.string.page_preview, position + 1), Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
             overlay(scale)
         }
         problem?.let {
@@ -235,9 +256,9 @@ internal fun Hint(text: String) =
 @Composable
 internal fun TargetHint(state: OrganizerState) = Hint(
     when {
-        state.selection.isEmpty() -> "Goes on every page. Select pages first to choose some of them."
-        state.targets.size == 1 -> "Goes on the selected page."
-        else -> "Goes on the ${state.targets.size} selected pages."
+        state.selection.isEmpty() -> stringResource(Res.string.target_all)
+        state.targets.size == 1 -> stringResource(Res.string.target_one)
+        else -> stringResource(Res.string.target_some, state.targets.size)
     },
 )
 
@@ -254,11 +275,12 @@ internal fun LabeledSlider(label: String, shown: String, value: Float, range: Cl
 
 @Composable
 internal fun StyleSettings(style: MarkStyle, sizes: ClosedFloatingPointRange<Float>, onChange: (MarkStyle) -> Unit) {
-    LabeledSlider("Size", "${style.size.roundToInt()} pt", style.size, sizes) { onChange(style.copy(size = it.roundToInt().toFloat())) }
-    LabeledSlider("Opacity", "${(style.opacity * 100).roundToInt()}%", style.opacity, 0.05f..1f) { onChange(style.copy(opacity = it)) }
+    LabeledSlider(stringResource(Res.string.size), stringResource(Res.string.points, style.size.roundToInt()), style.size, sizes) { onChange(style.copy(size = it.roundToInt().toFloat())) }
+    LabeledSlider(stringResource(Res.string.opacity), stringResource(Res.string.percent, (style.opacity * 100).roundToInt()), style.opacity, 0.05f..1f) { onChange(style.copy(opacity = it)) }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((name, color) in COLORS) {
             val chosen = style.color == color
+            val colorName = stringResource(name)
             Box(
                 Modifier
                     .size(32.dp)
@@ -267,13 +289,13 @@ internal fun StyleSettings(style: MarkStyle, sizes: ClosedFloatingPointRange<Flo
                     .background(Color(0xFF000000 or color.toLong()), CircleShape)
                     .clickable { onChange(style.copy(color = color)) }
                     .semantics {
-                        contentDescription = name
+                        contentDescription = colorName
                         selected = chosen
                     },
             )
         }
     }
-    CheckRow("Bold", style.bold) { onChange(style.copy(bold = it)) }
+    CheckRow(stringResource(Res.string.bold), style.bold) { onChange(style.copy(bold = it)) }
 }
 
 @Composable
@@ -318,13 +340,13 @@ internal fun NumberField(label: String, value: Long?, modifier: Modifier = Modif
 }
 
 private val COLORS = listOf(
-    "Black" to 0x000000,
-    "Grey" to 0x808080,
-    "Red" to 0xC62828,
-    "Blue" to 0x1565C0,
-    "Green" to 0x2E7D32,
-    "Orange" to 0xE65100,
-    "White" to 0xFFFFFF,
+    Res.string.color_black to 0x000000,
+    Res.string.color_grey to 0x808080,
+    Res.string.color_red to 0xC62828,
+    Res.string.color_blue to 0x1565C0,
+    Res.string.color_green to 0x2E7D32,
+    Res.string.color_orange to 0xE65100,
+    Res.string.color_white to 0xFFFFFF,
 )
 private val WIDE = 720.dp
 private val SETTINGS_WIDTH = 340.dp

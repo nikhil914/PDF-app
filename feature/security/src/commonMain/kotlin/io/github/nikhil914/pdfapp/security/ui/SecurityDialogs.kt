@@ -56,7 +56,89 @@ import io.github.nikhil914.pdfapp.security.SecurityState
 import io.github.nikhil914.pdfapp.security.SecurityStore
 import io.github.nikhil914.pdfapp.security.SigningDetails
 import io.github.nikhil914.pdfapp.security.explanation
+import io.github.nikhil914.pdfapp.security.resources.Res
+import io.github.nikhil914.pdfapp.security.resources.advanced
+import io.github.nikhil914.pdfapp.security.resources.advanced_text
+import io.github.nikhil914.pdfapp.security.resources.allow
+import io.github.nikhil914.pdfapp.security.resources.allow_comments
+import io.github.nikhil914.pdfapp.security.resources.allow_content
+import io.github.nikhil914.pdfapp.security.resources.allow_copy
+import io.github.nikhil914.pdfapp.security.resources.allow_forms
+import io.github.nikhil914.pdfapp.security.resources.allow_pages
+import io.github.nikhil914.pdfapp.security.resources.allow_print
+import io.github.nikhil914.pdfapp.security.resources.attached_files
+import io.github.nikhil914.pdfapp.security.resources.cancel
+import io.github.nikhil914.pdfapp.security.resources.certificate_facts
+import io.github.nikhil914.pdfapp.security.resources.certificate_password
+import io.github.nikhil914.pdfapp.security.resources.certificate_text
+import io.github.nikhil914.pdfapp.security.resources.certificate_title
+import io.github.nikhil914.pdfapp.security.resources.change
+import io.github.nikhil914.pdfapp.security.resources.choose_file
+import io.github.nikhil914.pdfapp.security.resources.choose_look
+import io.github.nikhil914.pdfapp.security.resources.choose_other_file
+import io.github.nikhil914.pdfapp.security.resources.close
+import io.github.nikhil914.pdfapp.security.resources.continue_signing
+import io.github.nikhil914.pdfapp.security.resources.distrust
+import io.github.nikhil914.pdfapp.security.resources.fact_issuer
+import io.github.nikhil914.pdfapp.security.resources.fact_place
+import io.github.nikhil914.pdfapp.security.resources.fact_reason
+import io.github.nikhil914.pdfapp.security.resources.fact_time
+import io.github.nikhil914.pdfapp.security.resources.flatten
+import io.github.nikhil914.pdfapp.security.resources.flatten_text
+import io.github.nikhil914.pdfapp.security.resources.flatten_title
+import io.github.nikhil914.pdfapp.security.resources.go_back
+import io.github.nikhil914.pdfapp.security.resources.has_scripts
+import io.github.nikhil914.pdfapp.security.resources.hidden_remove
+import io.github.nikhil914.pdfapp.security.resources.hidden_text
+import io.github.nikhil914.pdfapp.security.resources.hidden_title
+import io.github.nikhil914.pdfapp.security.resources.leftovers_more
+import io.github.nikhil914.pdfapp.security.resources.leftovers_text
+import io.github.nikhil914.pdfapp.security.resources.leftovers_title
+import io.github.nikhil914.pdfapp.security.resources.ok
+import io.github.nikhil914.pdfapp.security.resources.password_again
+import io.github.nikhil914.pdfapp.security.resources.password_open
+import io.github.nikhil914.pdfapp.security.resources.password_owner
+import io.github.nikhil914.pdfapp.security.resources.password_show
+import io.github.nikhil914.pdfapp.security.resources.passwords_differ
+import io.github.nikhil914.pdfapp.security.resources.place_field
+import io.github.nikhil914.pdfapp.security.resources.place_optional
+import io.github.nikhil914.pdfapp.security.resources.place_outline
+import io.github.nikhil914.pdfapp.security.resources.place_page
+import io.github.nikhil914.pdfapp.security.resources.place_property
+import io.github.nikhil914.pdfapp.security.resources.properties_title
+import io.github.nikhil914.pdfapp.security.resources.property_author
+import io.github.nikhil914.pdfapp.security.resources.property_creator
+import io.github.nikhil914.pdfapp.security.resources.property_keywords
+import io.github.nikhil914.pdfapp.security.resources.property_producer
+import io.github.nikhil914.pdfapp.security.resources.property_subject
+import io.github.nikhil914.pdfapp.security.resources.property_title
+import io.github.nikhil914.pdfapp.security.resources.protect
+import io.github.nikhil914.pdfapp.security.resources.protect_change
+import io.github.nikhil914.pdfapp.security.resources.protect_remove
+import io.github.nikhil914.pdfapp.security.resources.protect_replaces
+import io.github.nikhil914.pdfapp.security.resources.protect_text
+import io.github.nikhil914.pdfapp.security.resources.protect_title
+import io.github.nikhil914.pdfapp.security.resources.protect_warning
+import io.github.nikhil914.pdfapp.security.resources.reason_optional
+import io.github.nikhil914.pdfapp.security.resources.redact_confirm
+import io.github.nikhil914.pdfapp.security.resources.redact_text
+import io.github.nikhil914.pdfapp.security.resources.redact_title
+import io.github.nikhil914.pdfapp.security.resources.redact_warning
+import io.github.nikhil914.pdfapp.security.resources.remove
+import io.github.nikhil914.pdfapp.security.resources.reset
+import io.github.nikhil914.pdfapp.security.resources.reset_text
+import io.github.nikhil914.pdfapp.security.resources.reset_title
+import io.github.nikhil914.pdfapp.security.resources.sign_invisibly
+import io.github.nikhil914.pdfapp.security.resources.signatures_lost
+import io.github.nikhil914.pdfapp.security.resources.signatures_offline
+import io.github.nikhil914.pdfapp.security.resources.signatures_title
+import io.github.nikhil914.pdfapp.security.resources.signing_time
+import io.github.nikhil914.pdfapp.security.resources.trust
+import io.github.nikhil914.pdfapp.security.resources.trust_text
+import io.github.nikhil914.pdfapp.security.resources.unknown_signer
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 enum class FileKind { Picture, Certificate }
 
@@ -76,17 +158,16 @@ fun SecurityDialogs(store: SecurityStore, picker: FilePicker) {
         SecurityDialog.Properties -> PropertiesDialog(store, state)
         SecurityDialog.ResetForm -> Confirmation(
             store,
-            "Reset the form?",
-            "Every field goes back to the value it had when the form was made. You can undo this.",
-            "Reset",
+            stringResource(Res.string.reset_title),
+            stringResource(Res.string.reset_text),
+            stringResource(Res.string.reset),
             store::resetForm,
         )
         SecurityDialog.FlattenForm -> Confirmation(
             store,
-            "Flatten the form?",
-            "The values become part of the pages and can no longer be edited as fields. You can undo this until you close the document." +
-                state.signatureWarning,
-            "Flatten",
+            stringResource(Res.string.flatten_title),
+            stringResource(Res.string.flatten_text) + state.signatureWarning,
+            stringResource(Res.string.flatten),
             store::flattenForm,
         )
         SecurityDialog.Redact -> RedactionDialog(store, state)
@@ -97,13 +178,14 @@ fun SecurityDialogs(store: SecurityStore, picker: FilePicker) {
         AlertDialog(
             onDismissRequest = store::dismissMessage,
             text = { Text(message) },
-            confirmButton = { TextButton(store::dismissMessage) { Text("OK") } },
+            confirmButton = { TextButton(store::dismissMessage) { Text(stringResource(Res.string.ok)) } },
         )
     }
 }
 
+/** What follows a warning when the document is signed. */
 private val SecurityState.signatureWarning: String
-    get() = if ((details?.signatures ?: 0) > 0) " The digital signatures in this document will no longer be valid." else ""
+    @Composable get() = if ((details?.signatures ?: 0) > 0) " " + stringResource(Res.string.signatures_lost) else ""
 
 @Composable
 private fun Confirmation(store: SecurityStore, title: String, text: String, action: String, onConfirm: () -> Unit) = AlertDialog(
@@ -111,27 +193,26 @@ private fun Confirmation(store: SecurityStore, title: String, text: String, acti
     title = { Text(title) },
     text = { Text(text) },
     confirmButton = { Button(onConfirm) { Text(action) } },
-    dismissButton = { TextButton({ store.show(null) }) { Text("Cancel") } },
+    dismissButton = { TextButton({ store.show(null) }) { Text(stringResource(Res.string.cancel)) } },
 )
 
 @Composable
 private fun RedactionDialog(store: SecurityStore, state: SecurityState) = AlertDialog(
     onDismissRequest = { store.show(null) },
     icon = { ToolBadge(AppIcons.Redact, ToolFamily.Protect) },
-    title = { Text("Redact ${if (state.areas.size == 1) "1 area" else "${state.areas.size} areas"}?") },
+    title = { Text(pluralStringResource(Res.plurals.redact_title, state.areas.size, state.areas.size)) },
     text = {
         Body {
-            Text("Text, drawings and parts of pictures in the marked areas are taken out of the document, not just covered.")
+            Text(stringResource(Res.string.redact_text))
             Banner(
-                "This cannot be undone, and neither can any earlier step. Your file changes when you save. " +
-                    "Save under a new name to keep the original." + state.signatureWarning,
+                stringResource(Res.string.redact_warning) + state.signatureWarning,
                 Modifier.clip(MaterialTheme.shapes.small),
                 tone = Tone.Warning,
             )
         }
     },
-    confirmButton = { Button(store::redact) { Text("Redact for good") } },
-    dismissButton = { TextButton({ store.show(null) }) { Text("Go back") } },
+    confirmButton = { Button(store::redact) { Text(stringResource(Res.string.redact_confirm)) } },
+    dismissButton = { TextButton({ store.show(null) }) { Text(stringResource(Res.string.go_back)) } },
 )
 
 @Composable
@@ -166,33 +247,33 @@ private fun CertificateDialog(store: SecurityStore, picker: FilePicker) {
     var file by remember { mutableStateOf<ByteArray?>(null) }
     var password by remember { mutableStateOf("") }
     var identity by remember { mutableStateOf<SigningIdentity?>(null) }
-    var problem by remember { mutableStateOf<String?>(null) }
+    var problem by remember { mutableStateOf<IdentityException.Reason?>(null) }
     var reason by remember { mutableStateOf("") }
     var location by remember { mutableStateOf("") }
     val ready = identity
 
     AlertDialog(
         onDismissRequest = { store.show(null) },
-        title = { Text("Sign with a certificate") },
+        title = { Text(stringResource(Res.string.certificate_title)) },
         text = {
             Body {
                 if (ready == null) {
-                    Text("Choose the certificate file you sign with (.p12 or .pfx) and enter its password. Neither is stored.")
+                    Text(stringResource(Res.string.certificate_text))
                     TextButton({
                         scope.launch {
                             file = picker.pick(FileKind.Certificate) ?: return@launch
                             problem = null
                         }
-                    }) { Text(if (file == null) "Choose a file…" else "Choose another file…") }
-                    if (file != null) PasswordField(password, "Password of the file", visible = false) { password = it }
-                    problem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    }) { Text(if (file == null) stringResource(Res.string.choose_file) else stringResource(Res.string.choose_other_file)) }
+                    if (file != null) PasswordField(password, stringResource(Res.string.certificate_password), visible = false) { password = it }
+                    problem?.let { Text(it.explanation, color = MaterialTheme.colorScheme.error) }
                 } else {
                     Text(ready.name, style = MaterialTheme.typography.titleMedium)
-                    Text("Issued by ${ready.issuer}. Valid from ${day(ready.validFrom)} to ${day(ready.validUntil)}.")
-                    OutlinedTextField(reason, { reason = it }, Modifier.fillMaxWidth(), label = { Text("Reason (optional)") }, singleLine = true)
-                    OutlinedTextField(location, { location = it }, Modifier.fillMaxWidth(), label = { Text("Place (optional)") }, singleLine = true)
+                    Text(stringResource(Res.string.certificate_facts, ready.issuer, day(ready.validFrom), day(ready.validUntil)))
+                    OutlinedTextField(reason, { reason = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(Res.string.reason_optional)) }, singleLine = true)
+                    OutlinedTextField(location, { location = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(Res.string.place_optional)) }, singleLine = true)
                     Text(
-                        "The signing time is taken from this device. Signing includes all your changes so far.",
+                        stringResource(Res.string.signing_time),
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -207,21 +288,21 @@ private fun CertificateDialog(store: SecurityStore, picker: FilePicker) {
                             try {
                                 identity = store.openIdentity(bytes, password)
                             } catch (failure: IdentityException) {
-                                problem = failure.reason.explanation
+                                problem = failure.reason
                             }
                         }
                     },
                     enabled = file != null,
-                ) { Text("Continue") }
+                ) { Text(stringResource(Res.string.continue_signing)) }
             } else {
                 val details = { SigningDetails(ready, reason.trim(), location.trim()) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton({ store.signInvisibly(details()) }) { Text("Sign invisibly") }
-                    Button({ store.chooseLook(details()) }) { Text("Choose a look") }
+                    TextButton({ store.signInvisibly(details()) }) { Text(stringResource(Res.string.sign_invisibly)) }
+                    Button({ store.chooseLook(details()) }) { Text(stringResource(Res.string.choose_look)) }
                 }
             }
         },
-        dismissButton = { TextButton({ store.show(null) }) { Text("Cancel") } },
+        dismissButton = { TextButton({ store.show(null) }) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 
@@ -232,7 +313,7 @@ private val DAY_PATTERN = requireNotNull(DatePattern.of("d mmm yyyy"))
 @Composable
 private fun SignatureDetailsDialog(store: SecurityStore, state: SecurityState) = AlertDialog(
     onDismissRequest = { store.show(null) },
-    title = { Text("Digital signatures") },
+    title = { Text(stringResource(Res.string.signatures_title)) },
     text = {
         Body {
             state.reports.forEachIndexed { index, report ->
@@ -240,34 +321,34 @@ private fun SignatureDetailsDialog(store: SecurityStore, state: SecurityState) =
                 SignatureDetails(store, report)
             }
             Text(
-                "This app works offline, so it does not ask the issuer whether a certificate was revoked since. It trusts only the signers you choose.",
+                stringResource(Res.string.signatures_offline),
                 style = MaterialTheme.typography.bodySmall,
             )
         }
     },
-    confirmButton = { TextButton({ store.show(null) }) { Text("Close") } },
+    confirmButton = { TextButton({ store.show(null) }) { Text(stringResource(Res.string.close)) } },
 )
 
 @Composable
 private fun SignatureDetails(store: SecurityStore, report: SignatureReport) {
-    Text(report.signer ?: "Unknown signer", style = MaterialTheme.typography.titleMedium)
+    Text(report.signer ?: stringResource(Res.string.unknown_signer), style = MaterialTheme.typography.titleMedium)
     Text(report.explanation)
     val facts = listOfNotNull(
-        report.issuer?.let { "Certificate issued by $it" },
-        report.signedAt?.let { "Signed $it, by the signer's own clock" },
-        report.reason?.let { "Reason: $it" },
-        report.location?.let { "Place: $it" },
+        report.issuer?.let { stringResource(Res.string.fact_issuer, it) },
+        report.signedAt?.let { stringResource(Res.string.fact_time, it) },
+        report.reason?.let { stringResource(Res.string.fact_reason, it) },
+        report.location?.let { stringResource(Res.string.fact_place, it) },
     )
     for (fact in facts) Text(fact, style = MaterialTheme.typography.bodySmall)
     val certificate = report.certificate ?: return
     if (report.trusted) {
-        TextButton({ store.distrust(certificate) }) { Text("Stop trusting this signer") }
+        TextButton({ store.distrust(certificate) }) { Text(stringResource(Res.string.distrust)) }
     } else if (report.state == SignatureReport.State.Intact) {
         Text(
-            "Trust this signer only if you know that the certificate is really theirs. Anyone can make a certificate with any name.",
+            stringResource(Res.string.trust_text),
             style = MaterialTheme.typography.bodySmall,
         )
-        TextButton({ store.trust(certificate) }) { Text("Trust this signer") }
+        TextButton({ store.trust(certificate) }) { Text(stringResource(Res.string.trust)) }
     }
 }
 
@@ -287,44 +368,43 @@ private fun ProtectionDialog(store: SecurityStore, state: SecurityState) {
     AlertDialog(
         onDismissRequest = { store.show(null) },
         icon = { ToolBadge(AppIcons.Protect, ToolFamily.Protect) },
-        title = { Text(if (encrypted) "Change the password" else "Protect with a password") },
+        title = { Text(if (encrypted) stringResource(Res.string.protect_change) else stringResource(Res.string.protect_title)) },
         text = {
             Body {
                 if (encrypted) {
-                    Text("This document has a password. A new one replaces it.")
-                    OutlinedButton(store::removeProtection) { Text("Remove the password") }
+                    Text(stringResource(Res.string.protect_replaces))
+                    OutlinedButton(store::removeProtection) { Text(stringResource(Res.string.protect_remove)) }
                 } else {
-                    Text("The document then opens only with this password. Nobody can recover it, so keep it somewhere safe.")
+                    Text(stringResource(Res.string.protect_text))
                 }
-                PasswordField(open, "Password to open", visible) { open = it }
-                if (!visible && open.isNotEmpty()) PasswordField(repeated, "The same password again", visible = false) { repeated = it }
-                Tick("Show what I type", visible) { visible = it }
+                PasswordField(open, stringResource(Res.string.password_open), visible) { open = it }
+                if (!visible && open.isNotEmpty()) PasswordField(repeated, stringResource(Res.string.password_again), visible = false) { repeated = it }
+                Tick(stringResource(Res.string.password_show), visible) { visible = it }
                 Advanced(owner.isNotEmpty() || allowed != DocumentPermissions()) {
                     Text(
-                        "A second password for full access lets you limit what others may do. Other apps may ignore these limits. " +
-                            "Only the password to open really locks the document.",
+                        stringResource(Res.string.advanced_text),
                         style = MaterialTheme.typography.bodySmall,
                     )
-                    PasswordField(owner, "Password for full access", visible) { owner = it }
-                    Text("Without it, allow", style = MaterialTheme.typography.labelLarge)
-                    Tick("Printing", allowed.print) { allowed = allowed.copy(print = it, printHighQuality = it) }
-                    Tick("Copying text", allowed.copyText) { allowed = allowed.copy(copyText = it) }
-                    Tick("Comments", allowed.annotate) { allowed = allowed.copy(annotate = it) }
-                    Tick("Filling in forms", allowed.fillForms) { allowed = allowed.copy(fillForms = it) }
-                    Tick("Changing the content", allowed.changeContent) { allowed = allowed.copy(changeContent = it) }
-                    Tick("Adding, removing and turning pages", allowed.organizePages) { allowed = allowed.copy(organizePages = it) }
+                    PasswordField(owner, stringResource(Res.string.password_owner), visible) { owner = it }
+                    Text(stringResource(Res.string.allow), style = MaterialTheme.typography.labelLarge)
+                    Tick(stringResource(Res.string.allow_print), allowed.print) { allowed = allowed.copy(print = it, printHighQuality = it) }
+                    Tick(stringResource(Res.string.allow_copy), allowed.copyText) { allowed = allowed.copy(copyText = it) }
+                    Tick(stringResource(Res.string.allow_comments), allowed.annotate) { allowed = allowed.copy(annotate = it) }
+                    Tick(stringResource(Res.string.allow_forms), allowed.fillForms) { allowed = allowed.copy(fillForms = it) }
+                    Tick(stringResource(Res.string.allow_content), allowed.changeContent) { allowed = allowed.copy(changeContent = it) }
+                    Tick(stringResource(Res.string.allow_pages), allowed.organizePages) { allowed = allowed.copy(organizePages = it) }
                 }
                 if (problem != null && problem != ProtectionProblem.NoPassword) Text(problem.explanation, color = MaterialTheme.colorScheme.error)
-                if (mistyped && repeated.isNotEmpty()) Text("The two passwords are not the same yet.", color = MaterialTheme.colorScheme.error)
+                if (mistyped && repeated.isNotEmpty()) Text(stringResource(Res.string.passwords_differ), color = MaterialTheme.colorScheme.error)
                 Banner(
-                    "Earlier steps can no longer be undone after this. Your file changes when you save." + state.signatureWarning,
+                    stringResource(Res.string.protect_warning) + state.signatureWarning,
                     Modifier.clip(MaterialTheme.shapes.small),
                     tone = Tone.Warning,
                 )
             }
         },
-        confirmButton = { Button({ store.protect(settings) }, enabled = problem == null && !mistyped) { Text("Protect") } },
-        dismissButton = { TextButton({ store.show(null) }) { Text("Cancel") } },
+        confirmButton = { Button({ store.protect(settings) }, enabled = problem == null && !mistyped) { Text(stringResource(Res.string.protect)) } },
+        dismissButton = { TextButton({ store.show(null) }) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 
@@ -336,7 +416,7 @@ private fun Advanced(used: Boolean, content: @Composable () -> Unit) {
         Modifier.fillMaxWidth().heightIn(min = TouchTarget).clickable(role = Role.Button) { open = !open },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Advanced", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(Res.string.advanced), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
         Icon(if (open) AppIcons.ChevronUp else AppIcons.ChevronDown, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (open) content()
@@ -361,60 +441,59 @@ private fun PropertiesDialog(store: SecurityStore, state: SecurityState) {
     if (confirming) {
         Confirmation(
             store,
-            "Remove hidden data?",
-            "The properties, hidden metadata, attached files and scripts are removed from the document for good. This cannot be undone, " +
-                "and earlier steps can no longer be undone either. Comments and form values stay." + state.signatureWarning,
-            "Remove",
+            stringResource(Res.string.hidden_title),
+            stringResource(Res.string.hidden_text) + state.signatureWarning,
+            stringResource(Res.string.remove),
             store::removeHiddenData,
         )
         return
     }
     AlertDialog(
         onDismissRequest = { store.show(null) },
-        title = { Text("Properties and hidden data") },
+        title = { Text(stringResource(Res.string.properties_title)) },
         text = {
             Body {
-                entry("Title", properties.title) { properties = properties.copy(title = it) }
-                entry("Author", properties.author) { properties = properties.copy(author = it) }
-                entry("Subject", properties.subject) { properties = properties.copy(subject = it) }
-                entry("Keywords", properties.keywords) { properties = properties.copy(keywords = it) }
-                entry("Made with", properties.creator) { properties = properties.copy(creator = it) }
-                entry("PDF written by", properties.producer) { properties = properties.copy(producer = it) }
+                entry(stringResource(Res.string.property_title), properties.title) { properties = properties.copy(title = it) }
+                entry(stringResource(Res.string.property_author), properties.author) { properties = properties.copy(author = it) }
+                entry(stringResource(Res.string.property_subject), properties.subject) { properties = properties.copy(subject = it) }
+                entry(stringResource(Res.string.property_keywords), properties.keywords) { properties = properties.copy(keywords = it) }
+                entry(stringResource(Res.string.property_creator), properties.creator) { properties = properties.copy(creator = it) }
+                entry(stringResource(Res.string.property_producer), properties.producer) { properties = properties.copy(producer = it) }
                 for ((name, value) in details.otherProperties) Text("$name: $value", style = MaterialTheme.typography.bodySmall)
                 if (details.attachments.isNotEmpty()) {
-                    Text("Attached files: ${details.attachments.joinToString()}", style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(Res.string.attached_files, details.attachments.joinToString()), style = MaterialTheme.typography.bodySmall)
                 }
-                if (details.hasScripts) Text("Contains scripts, which this app never runs.", style = MaterialTheme.typography.bodySmall)
-                if (state.canChange) TextButton({ confirming = true }) { Text("Remove all hidden data…") }
+                if (details.hasScripts) Text(stringResource(Res.string.has_scripts), style = MaterialTheme.typography.bodySmall)
+                if (state.canChange) TextButton({ confirming = true }) { Text(stringResource(Res.string.hidden_remove)) }
             }
         },
         confirmButton = {
-            Button({ store.setProperties(properties) }, enabled = state.canChange && properties != details.properties) { Text("Change") }
+            Button({ store.setProperties(properties) }, enabled = state.canChange && properties != details.properties) { Text(stringResource(Res.string.change)) }
         },
-        dismissButton = { TextButton({ store.show(null) }) { Text("Close") } },
+        dismissButton = { TextButton({ store.show(null) }) { Text(stringResource(Res.string.close)) } },
     )
 }
 
 @Composable
 private fun LeftoversDialog(store: SecurityStore, state: SecurityState) = AlertDialog(
     onDismissRequest = { store.show(null) },
-    title = { Text("The same words are still elsewhere") },
+    title = { Text(stringResource(Res.string.leftovers_title)) },
     text = {
         Body {
-            Text("The marked areas are gone, but words from them can still be read in these places:")
+            Text(stringResource(Res.string.leftovers_text))
             for (leftover in state.leftovers.take(MAX_LEFTOVERS)) {
                 val place = when (leftover) {
-                    is RedactionLeftover.Page -> "Page ${leftover.index + 1}"
-                    is RedactionLeftover.Bookmark -> "Table of contents"
-                    is RedactionLeftover.Property -> "Property “${leftover.name}”"
-                    is RedactionLeftover.Field -> "Form field “${leftover.name}”"
+                    is RedactionLeftover.Page -> stringResource(Res.string.place_page, leftover.index + 1)
+                    is RedactionLeftover.Bookmark -> stringResource(Res.string.place_outline)
+                    is RedactionLeftover.Property -> stringResource(Res.string.place_property, leftover.name)
+                    is RedactionLeftover.Field -> stringResource(Res.string.place_field, leftover.name)
                 }
                 Text("$place: ${leftover.text}", style = MaterialTheme.typography.bodyMedium)
             }
-            if (state.leftovers.size > MAX_LEFTOVERS) Text("and ${state.leftovers.size - MAX_LEFTOVERS} more")
+            if (state.leftovers.size > MAX_LEFTOVERS) Text(stringResource(Res.string.leftovers_more, state.leftovers.size - MAX_LEFTOVERS))
         }
     },
-    confirmButton = { TextButton({ store.show(null) }) { Text("Close") } },
+    confirmButton = { TextButton({ store.show(null) }) { Text(stringResource(Res.string.close)) } },
 )
 
 private const val MAX_LEFTOVERS = 30

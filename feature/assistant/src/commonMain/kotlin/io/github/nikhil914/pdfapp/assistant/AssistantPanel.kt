@@ -48,6 +48,38 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.nikhil914.pdfapp.ai.AiChoice
 import io.github.nikhil914.pdfapp.assist.AnswerPart
+import io.github.nikhil914.pdfapp.assistant.resources.Res
+import io.github.nikhil914.pdfapp.assistant.resources.ai_settings
+import io.github.nikhil914.pdfapp.assistant.resources.ask_ai
+import io.github.nikhil914.pdfapp.assistant.resources.cancel
+import io.github.nikhil914.pdfapp.assistant.resources.check_pages
+import io.github.nikhil914.pdfapp.assistant.resources.clear_conversation
+import io.github.nikhil914.pdfapp.assistant.resources.close_panel
+import io.github.nikhil914.pdfapp.assistant.resources.consent_always
+import io.github.nikhil914.pdfapp.assistant.resources.consent_no
+import io.github.nikhil914.pdfapp.assistant.resources.consent_once
+import io.github.nikhil914.pdfapp.assistant.resources.consent_text
+import io.github.nikhil914.pdfapp.assistant.resources.consent_title
+import io.github.nikhil914.pdfapp.assistant.resources.copy
+import io.github.nikhil914.pdfapp.assistant.resources.introduction
+import io.github.nikhil914.pdfapp.assistant.resources.introduction_terms
+import io.github.nikhil914.pdfapp.assistant.resources.no_page_marks
+import io.github.nikhil914.pdfapp.assistant.resources.on_this_computer
+import io.github.nikhil914.pdfapp.assistant.resources.page_number
+import io.github.nikhil914.pdfapp.assistant.resources.pages_label
+import io.github.nikhil914.pdfapp.assistant.resources.pages_read
+import io.github.nikhil914.pdfapp.assistant.resources.pages_title
+import io.github.nikhil914.pdfapp.assistant.resources.question_hint
+import io.github.nikhil914.pdfapp.assistant.resources.reading
+import io.github.nikhil914.pdfapp.assistant.resources.reading_part
+import io.github.nikhil914.pdfapp.assistant.resources.send
+import io.github.nikhil914.pdfapp.assistant.resources.set_up
+import io.github.nikhil914.pdfapp.assistant.resources.some_pages
+import io.github.nikhil914.pdfapp.assistant.resources.stop
+import io.github.nikhil914.pdfapp.assistant.resources.summarize
+import io.github.nikhil914.pdfapp.assistant.resources.whole_document
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 /** Questions about the open document and their answers. */
 @Composable
@@ -68,10 +100,10 @@ fun AssistantPanel(
         Column(Modifier.fillMaxSize().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Ask AI", style = MaterialTheme.typography.titleMedium)
+                    Text(stringResource(Res.string.ask_ai), style = MaterialTheme.typography.titleMedium)
                     if (choice != null) {
                         Text(
-                            "${choice.model} · ${if (choice.staysHere) "on this computer" else choice.service.label}",
+                            "${choice.model} · ${if (choice.staysHere) stringResource(Res.string.on_this_computer) else choice.service.label}",
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.labelSmall,
@@ -79,9 +111,9 @@ fun AssistantPanel(
                         )
                     }
                 }
-                if (state.turns.isNotEmpty()) IconButton(store::clear) { Icon(Icons.Default.Delete, "Clear the conversation") }
-                IconButton({ store.setUp(true) }) { Icon(Icons.Default.Settings, "AI settings") }
-                IconButton(store::toggle) { Icon(Icons.Default.Close, "Close Ask AI") }
+                if (state.turns.isNotEmpty()) IconButton(store::clear) { Icon(Icons.Default.Delete, stringResource(Res.string.clear_conversation)) }
+                IconButton({ store.setUp(true) }) { Icon(Icons.Default.Settings, stringResource(Res.string.ai_settings)) }
+                IconButton(store::toggle) { Icon(Icons.Default.Close, stringResource(Res.string.close_panel)) }
             }
             if (choice == null) {
                 Introduction { store.setUp(true) }
@@ -98,14 +130,13 @@ fun AssistantPanel(
 @Composable
 private fun Introduction(onSetUp: () -> Unit) {
     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Get a summary of this document, or ask about it. Answers link to the pages they come from.")
+        Text(stringResource(Res.string.introduction))
         Text(
-            "You bring your own key for Claude, OpenAI, Gemini or another service, and pay that service for what you use. " +
-                "Nothing leaves this device until you agree to it.",
+            stringResource(Res.string.introduction_terms),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Button(onSetUp) { Text("Set up") }
+        Button(onSetUp) { Text(stringResource(Res.string.set_up)) }
     }
 }
 
@@ -131,11 +162,11 @@ private fun Conversation(
 private fun Suggestions(store: AssistantStore, pageCount: Int, currentPage: Int) {
     var choosing by remember { mutableStateOf(false) }
     Column {
-        Text("Summarize", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedButton({ store.summarize(0 until pageCount) }) { Text("The whole document") }
+        Text(stringResource(Res.string.summarize), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedButton({ store.summarize(0 until pageCount) }) { Text(stringResource(Res.string.whole_document)) }
         if (pageCount > 1) {
-            OutlinedButton({ store.summarize(currentPage..currentPage) }) { Text("Page ${currentPage + 1}") }
-            OutlinedButton({ choosing = true }) { Text("Some pages…") }
+            OutlinedButton({ store.summarize(currentPage..currentPage) }) { Text(stringResource(Res.string.page_number, currentPage + 1)) }
+            OutlinedButton({ choosing = true }) { Text(stringResource(Res.string.some_pages)) }
         }
     }
     if (choosing) {
@@ -152,18 +183,18 @@ private fun PagesDialog(pageCount: Int, onDismiss: () -> Unit, onPages: (IntRang
     val pages = pageRange(text, pageCount)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Summarize pages") },
+        title = { Text(stringResource(Res.string.pages_title)) },
         text = {
             OutlinedTextField(
                 text,
                 { text = it },
-                label = { Text("Such as 3-12, up to $pageCount") },
+                label = { Text(stringResource(Res.string.pages_label, pageCount)) },
                 singleLine = true,
                 isError = text.isNotEmpty() && pages == null,
             )
         },
-        confirmButton = { TextButton({ pages?.let(onPages) }, enabled = pages != null) { Text("Summarize") } },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton({ pages?.let(onPages) }, enabled = pages != null) { Text(stringResource(Res.string.summarize)) } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 
@@ -180,7 +211,7 @@ private fun TurnRow(turn: Turn, working: Boolean, pageCount: Int, onPage: (Int) 
             Text(remember(turn.answer, color) { answerText(turn.answer, color, onPage) }, style = MaterialTheme.typography.bodyMedium)
         } else if (working) {
             Text(
-                turn.progress?.let { "Reading part ${it.step} of ${it.steps}…" } ?: "Reading…",
+                turn.progress?.let { stringResource(Res.string.reading_part, it.step, it.steps) } ?: stringResource(Res.string.reading),
                 style = MaterialTheme.typography.bodySmall,
             )
             LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -188,30 +219,28 @@ private fun TurnRow(turn: Turn, working: Boolean, pageCount: Int, onPage: (Int) 
         turn.problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         if (!turn.running && turn.answer.isNotEmpty()) {
             if (turn.pages == null && turn.pagesRead.size < pageCount) {
-                Note("Only ${count(turn.pagesRead.size)} of $pageCount ${if (turn.pagesRead.size == 1) "was" else "were"} read, chosen by the words of the question.")
+                Note(pluralStringResource(Res.plurals.pages_read, turn.pagesRead.size, turn.pagesRead.size, pageCount))
             }
             if (turn.answer.none { it is AnswerPart.Source } && turn.pagesRead.size in 1..MAX_LINKS) {
                 // Small models often leave the page marks out.
                 val color = MaterialTheme.colorScheme.primary
-                val read = listOf(AnswerPart.Text("The answer names no pages. It was given")) + turn.pagesRead.map(AnswerPart::Source)
+                val read = listOf(AnswerPart.Text(stringResource(Res.string.no_page_marks))) + turn.pagesRead.map(AnswerPart::Source)
                 Text(answerText(read, color, onPage), style = MaterialTheme.typography.bodySmall)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "AI can be wrong. Check the pages.",
+                    stringResource(Res.string.check_pages),
                     Modifier.weight(1f),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TextButton({ onCopy(plainText(turn.answer)) }) { Text("Copy") }
+                TextButton({ onCopy(plainText(turn.answer)) }) { Text(stringResource(Res.string.copy)) }
             }
         }
     }
 }
 
 private const val MAX_LINKS = 10
-
-private fun count(pages: Int) = if (pages == 1) "1 page" else "$pages pages"
 
 @Composable
 private fun Note(text: String) =
@@ -221,14 +250,14 @@ private fun Note(text: String) =
 private fun Consent(choice: AiChoice, name: String, store: AssistantStore) {
     Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(12.dp), modifier = Modifier.padding(16.dp, 8.dp)) {
         Column(Modifier.padding(16.dp, 12.dp)) {
-            Text("Send the text of $name to ${choice.destination}?", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(Res.string.consent_title, name, choice.destination), style = MaterialTheme.typography.titleSmall)
             Text(
-                "The service receives your question and the text of the pages it needs, not the file. Its own terms say what it does with them.",
+                stringResource(Res.string.consent_text),
                 style = MaterialTheme.typography.bodySmall,
             )
-            TextButton({ store.agree(always = false) }) { Text("Send for this document") }
-            TextButton({ store.agree(always = true) }) { Text("Always send without asking") }
-            TextButton(store::decline) { Text("Don't send") }
+            TextButton({ store.agree(always = false) }) { Text(stringResource(Res.string.consent_once)) }
+            TextButton({ store.agree(always = true) }) { Text(stringResource(Res.string.consent_always)) }
+            TextButton(store::decline) { Text(stringResource(Res.string.consent_no)) }
         }
     }
 }
@@ -251,13 +280,13 @@ private fun QuestionField(running: Boolean, onAsk: (String) -> Unit, onStop: () 
                 if (enter && event.type == KeyEventType.KeyDown) send()
                 enter
             },
-            placeholder = { Text("Ask about this document") },
+            placeholder = { Text(stringResource(Res.string.question_hint)) },
             maxLines = 5,
         )
         if (running) {
-            TextButton(onStop) { Text("Stop") }
+            TextButton(onStop) { Text(stringResource(Res.string.stop)) }
         } else {
-            IconButton(send, enabled = text.isNotBlank()) { Icon(Icons.AutoMirrored.Filled.Send, "Send") }
+            IconButton(send, enabled = text.isNotBlank()) { Icon(Icons.AutoMirrored.Filled.Send, stringResource(Res.string.send)) }
         }
     }
 }

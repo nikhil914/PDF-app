@@ -24,12 +24,14 @@ kotlin {
         }
         minSdk = libs.versions.android.minSdk.get().toInt()
         compilerOptions { jvmTarget = JvmTarget.JVM_21 }
+        androidResources { enable = true }
     }
 
     sourceSets {
         commonMain.dependencies {
             api(project(":core:ai"))
             implementation(project(":core:designsystem"))
+            implementation(libs.compose.resources)
             implementation(libs.coroutines.core)
         }
         jvmTest.dependencies {
@@ -37,4 +39,8 @@ kotlin {
             implementation(libs.coroutines.test)
         }
     }
+}
+
+compose.resources {
+    packageOfResClass = "io.github.nikhil914.pdfapp.assistant.resources"
 }
