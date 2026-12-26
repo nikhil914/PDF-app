@@ -529,9 +529,13 @@ class AppTest {
         until("the text dialog") { tools.state.value.textRequest != null }
         capture("annotate-text-dialog")
         tools.submitText("Check the depth here.\nDôležité: žltý kôň, Ελλάδα")
+        // The dialog takes the pointer until it has faded out.
+        settle()
+        assertEquals(8, annotations.size)
         tools.choose(Tool.Stamp)
         tools.change(tools.state.value.settings.copy(stamp = StampChoice.Presets.first { it.signed }))
         drag(420f to 560f, 420f to 560f)
+        assertEquals(9, annotations.size)
         tools.choose(Tool.Note)
         drag(500f to 330f, 500f to 330f)
         until("the note dialog") { tools.state.value.textRequest != null }
@@ -541,6 +545,7 @@ class AppTest {
         tools.openComment(note.id)
         capture("annotate-note")
         tools.choose(null)
+        settle()
         assertEquals(10, annotations.size)
     }
 
