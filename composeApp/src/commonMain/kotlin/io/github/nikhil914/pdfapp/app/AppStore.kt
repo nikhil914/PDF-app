@@ -84,6 +84,8 @@ class AppStore(
     val toolbox: Toolbox,
     private val scope: CoroutineScope,
     private val cacheBytes: Long,
+    /** Memory that each document may hold for undo. */
+    private val historyBytes: Long = 512L shl 20,
     private val now: () -> Long,
     today: () -> String,
 ) {
@@ -393,7 +395,7 @@ class AppStore(
             known?.bookmarks.orEmpty().filter { it < document.pageCount },
         )
         val changed = draft?.bytes != null
-        val editor = DocumentEditor(content, annotator, saved = !changed)
+        val editor = DocumentEditor(content, annotator, historyBytes, saved = !changed)
         val securityJob = SupervisorJob(scope.coroutineContext[Job])
         val tab = DocumentTab(
             initial = TabState(location, file.name, session),

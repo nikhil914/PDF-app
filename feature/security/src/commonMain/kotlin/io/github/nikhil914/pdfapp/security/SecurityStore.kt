@@ -40,7 +40,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** What the forms, signatures and redaction of every document share. */
-class SecurityTools(private val security: PdfSecurity, private val identities: SigningIdentityReader, private val book: SignatureBook) {
+class SecurityTools(
+    private val security: PdfSecurity,
+    /** Null where certificate files cannot be read, which leaves signing with one out. */
+    private val identities: SigningIdentityReader?,
+    private val book: SignatureBook,
+) {
     fun storeFor(editor: DocumentEditor, scope: CoroutineScope) = SecurityStore(editor, security, identities, book, scope)
 }
 
@@ -51,7 +56,7 @@ class SecurityTools(private val security: PdfSecurity, private val identities: S
 class SecurityStore(
     private val editor: DocumentEditor,
     private val security: PdfSecurity,
-    private val identities: SigningIdentityReader,
+    private val identities: SigningIdentityReader?,
     val book: SignatureBook,
     private val scope: CoroutineScope,
 ) {
@@ -62,6 +67,8 @@ class SecurityStore(
     private var file: DocumentFile? = null
 
     val state: StateFlow<SecurityState> = mutableState.asStateFlow()
+
+    val signsWithCertificates: Boolean get() = identities != null
 
     init {
         scope.launch {
@@ -205,7 +212,8 @@ class SecurityStore(
         SigningRequest(identity, placement, art, reason, location)
 
     /** Throws [IdentityException] when the file or password is not right. */
-    suspend fun openIdentity(bytes: ByteArray, password: String): SigningIdentity = identities.read(bytes, password)
+    suspend fun openIdentity(bytes: ByteArray, password: String): SigningIdentity =
+        checkNotNull(identities) { "no certificates here" }.read(bytes, password)
 
     fun keepSignature(art: SignatureArt) = remember { book.add(art) }
 

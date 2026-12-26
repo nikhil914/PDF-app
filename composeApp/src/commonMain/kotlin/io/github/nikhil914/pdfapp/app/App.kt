@@ -57,6 +57,8 @@ fun App(
     onCopy: (String) -> Unit,
     modifier: Modifier = Modifier,
     actions: List<TabAction> = emptyList(),
+    /** Shown on the start page in place of recent files, where files cannot be opened again. */
+    welcome: String? = null,
 ) {
     val state by store.state.collectAsState()
     val saved by library.data.collectAsState()
@@ -72,11 +74,12 @@ fun App(
                     key(organizer) { OrganizerScreen(organizer.store, organizer.title, { store.organizers.leave(active) }) }
                 } else if (active == null) {
                     LibraryScreen(
-                        saved.recent,
+                        if (welcome == null) saved.recent else null,
                         store::pick,
                         { store.open(it.location) },
                         { store.forget(it.location) },
                         onCombine = { store.organizers.open(null) },
+                        welcome = welcome,
                     )
                 } else {
                     key(active) {
@@ -114,7 +117,7 @@ private fun TabStrip(state: AppState, store: AppStore) {
             IconButton({ store.show(null) }) {
                 Icon(
                     Icons.Default.Home,
-                    "Recent files",
+                    "Start page",
                     tint = if (state.active == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
