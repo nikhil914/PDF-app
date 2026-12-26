@@ -420,7 +420,7 @@ private fun PasswordDialog(prompt: PasswordPrompt, onAnswer: (String?) -> Unit) 
                 modifier = Modifier.focusRequester(focus),
             )
         },
-        confirmButton = { TextButton({ onAnswer(password) }) { Text("Add") } },
+        confirmButton = { Button({ onAnswer(password) }) { Text("Add") } },
         dismissButton = { TextButton({ onAnswer(null) }) { Text("Skip this file") } },
     )
 }
