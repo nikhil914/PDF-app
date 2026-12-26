@@ -23,6 +23,7 @@ import io.github.nikhil914.pdfapp.engine.kite.KiteAnnotator
 import io.github.nikhil914.pdfapp.engine.kite.KiteSecurity
 import io.github.nikhil914.pdfapp.engine.kite.Pkcs12Reader
 import io.github.nikhil914.pdfapp.engine.pdfium.PdfiumEngine
+import io.github.nikhil914.pdfapp.reader.FitMode
 import io.github.nikhil914.pdfapp.reader.ReaderAction
 import io.github.nikhil914.pdfapp.reader.SidebarTab
 import io.github.nikhil914.pdfapp.security.SecurityDialog
@@ -472,7 +473,9 @@ class AppTest {
         files["Form.pdf"] = javaClass.getResourceAsStream("/form.pdf")!!.use { it.readBytes() }
         open("Form.pdf")
         val tab = store.state.value.active!!
+        session.viewport.fitTo(FitMode.Page)
         until("the form") { tab.editor.state.value.canEdit && tab.security.state.value.form.fields.isNotEmpty() }
+        settle()
         return tab
     }
 
@@ -487,7 +490,7 @@ class AppTest {
     }
 
     @Test
-    fun fillsAForm() = run {
+    fun fillsAForm() = run(height = 1300) {
         val tab = openForm()
         fun value(name: String) = tab.security.state.value.let { state -> state.valuesOf(state.form.fields.first { it.name == name }) }
         capture("form")
@@ -509,7 +512,7 @@ class AppTest {
     }
 
     @Test
-    fun drawsAndPlacesASignature() = run {
+    fun drawsAndPlacesASignature() = run(height = 1300) {
         val tab = openForm()
         tab.security.show(SecurityDialog.Signatures)
         capture("signature-dialog")
@@ -536,7 +539,7 @@ class AppTest {
     }
 
     @Test
-    fun redactsWhatIsMarked() = run {
+    fun redactsWhatIsMarked() = run(height = 1300) {
         val tab = openForm()
         session.store.dispatch(ReaderAction.Search(SearchQuery("Jane Doe")))
         until("the search to finish") { !session.store.state.value.search.running }
