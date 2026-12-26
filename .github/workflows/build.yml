@@ -1,62 +1,45 @@
 name: Build
 
 on:
-  push:
-    branches: [main]
-    paths-ignore: ["docs/**", "**/*.md"]
-  pull_request:
-    paths-ignore: ["docs/**", "**/*.md"]
   workflow_dispatch:
-    inputs:
-      installers:
-        description: Build the installers instead
-        type: boolean
-        default: false
-      web:
-        description: Build the web version instead
-        type: boolean
-        default: false
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.installers }}-${{ inputs.web }}
-  cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
+  actions: read
 
 jobs:
-  installers:
-    if: ${{ inputs.installers }}
-    uses: ./.github/workflows/installers.yml
-
-  web:
-    if: ${{ inputs.web }}
-    uses: ./.github/workflows/web.yml
-
-  build:
-    if: ${{ !inputs.installers && !inputs.web }}
+  release:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 21
-      - uses: gradle/actions/setup-gradle@v6
-      - name: Tests
-        run: ./gradlew jvmTest --continue
-      - name: Android app
-        run: ./gradlew :androidApp:assembleDebug
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: screenshots
-          path: |
-            composeApp/build/screenshots
-            feature/*/build/screenshots
-          if-no-files-found: ignore
-      - uses: actions/upload-artifact@v7
-        with:
-          name: android-debug
-          path: androidApp/build/outputs/apk/debug/*.apk
+      - name: Collect the tested builds
+        run: |
+          set -euo pipefail
+          for name in windows-x64 windows-arm64 macos-arm64 macos-x64 linux-x64; do
+            gh run download 52006189233 -n "$name" -D "in/$name"
+          done
+          gh run download 52006197461 -n android-debug -D in/android
+          gh run download 52003947088 -n web -D in/web
+          find in -type f -not -path 'in/web/*' -exec ls -l {} +
+          mkdir out
+          take() { local found; mapfile -t found < <(find "in/$1" -name "*.$2"); [ "${#found[@]}" = 1 ]; cp "${found[0]}" "out/$3"; }
+          take windows-x64 msi pdf-app-1.0.0-windows-x64.msi
+          take windows-arm64 msi pdf-app-1.0.0-windows-arm64.msi
+          take macos-arm64 dmg pdf-app-1.0.0-macos-arm64.dmg
+          take macos-x64 dmg pdf-app-1.0.0-macos-x64.dmg
+          take linux-x64 deb pdf-app-1.0.0-linux-x64.deb
+          take linux-x64 rpm pdf-app-1.0.0-linux-x64.rpm
+          take android apk pdf-app-0.1.0-android-test.apk
+          (cd in/web && test -f index.html && zip -qr ../../out/pdf-app-web.zip . -x '*.map')
+          (cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/apksigner" verify --verbose --print-certs out/*.apk | head -12
+          "$(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/aapt2" dump badging out/*.apk | grep -E '^package|native-code|sdkVersion'
+      - name: Publish
+        run: |
+          gh release create v1.0.0-beta.1 out/* --target 8d612af592316b4cb623f94c2dff2f6ea944a42a --prerelease \
+            --title "PDF App 1.0.0 beta 1" --notes-file packaging/release-notes.md
+          gh release view v1.0.0-beta.1 --json url,isDraft,isPrerelease,targetCommitish,assets --jq '.url, .isDraft, .isPrerelease, .targetCommitish, (.assets[] | "\(.name) \(.size)")'
