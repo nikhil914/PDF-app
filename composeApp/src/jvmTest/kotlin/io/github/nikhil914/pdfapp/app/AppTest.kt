@@ -1200,6 +1200,20 @@ class AppTest {
 
     /** Annotations, a form, page changes and a password on one file, each through its own tool. */
     @Test
+    fun stress() { repeat(40) { round -> run(height = 1300) {
+        val tab = openForm()
+        store.toolbox.toggle()
+        settle()
+        tab.tools.choose(Tool.Rectangle)
+        val had = session.store.state.value.content.keys.toList()
+        val from = onScreen(0, 400f, 60f)
+        val size = session.viewport.size
+        drag(listOf(from, onScreen(0, 450f, 90f), onScreen(0, 500f, 110f)))
+        val n = tab.editor.state.value.annotations.items.size
+        println("STRESS $round n=$n content=$had tool=${tab.tools.state.value.tool} sel=${tab.tools.state.value.selected} edit=${tab.editor.state.value.canEdit} from=$from size=$size now=${session.viewport.size} at=${onScreen(0, 400f, 60f)} selection=${session.store.state.value.selection}")
+    } } }
+
+    @Test
     fun allToolsShareOneDocument() = run(height = 1300) {
         val tab = openForm()
         val pages = session.store.state.value.pageCount
