@@ -90,8 +90,8 @@ class LibraryScreenTest {
     fun findsSortsAndFiltersFiles() = page {
         test.onNode(hasSetTextAction()).performTextInput("REP")
         test.waitForIdle()
-        shows("Report.pdf", 1)
-        shows("Annual.pdf", 0)
+        shows("Report", 1)
+        shows("Annual", 0)
         press("Clear the search")
         press("Sort files")
         tap("Name")
@@ -99,12 +99,12 @@ class LibraryScreenTest {
         tap("Favourites")
         test.onNodeWithText("No favourites yet").assertExists()
         tap("Show all files")
-        press("More for Report.pdf")
+        press("More for Report")
         tap("Add to favourites")
         tap("Favourites")
         test.waitForIdle()
-        shows("Report.pdf", 1)
-        shows("Annual.pdf", 0)
+        shows("Report", 1)
+        shows("Annual", 0)
         test.onNode(hasSetTextAction()).performTextInput("zebra")
         test.onNodeWithText("Nothing found").assertExists()
         press("Show as a list")
@@ -113,13 +113,13 @@ class LibraryScreenTest {
 
     @Test
     fun aRemovedFileCanComeBack() = page {
-        press("More for Report.pdf")
+        press("More for Report")
         tap("Remove from this list")
         test.waitForIdle()
-        shows("Report.pdf", 0)
+        shows("Report", 0)
         tap("Undo")
         test.waitForIdle()
-        shows("Report.pdf", 1)
+        shows("Report", 1)
         assertEquals(null, removed)
     }
 

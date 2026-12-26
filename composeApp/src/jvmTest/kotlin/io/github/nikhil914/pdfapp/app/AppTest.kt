@@ -292,6 +292,12 @@ class AppTest {
         capture("reader-selection")
     }
 
+    /** Lets movement come to an end before a picture is taken. */
+    private suspend fun Harness.rest() = repeat(60) {
+        frame().close()
+        delay(5)
+    }
+
     /** Three files that were read before, the last of them locked. */
     private suspend fun Harness.readSomeFiles() {
         store.finishIntroduction()
@@ -342,6 +348,7 @@ class AppTest {
                 readSomeFiles()
                 capture("home-desktop-$theme")
                 store.setHome(HomeSettings(asList = true))
+                rest()
                 capture("home-desktop-list-$theme")
             }
         }
@@ -362,7 +369,7 @@ class AppTest {
         // It is open already this time.
         store.show(null)
         store.start(HomeTool.Protect)
-        until("the passwords") { tab.security.state.value.dialog == SecurityDialog.Protection }
+        until("the passwords") { store.state.value.active?.security?.state?.value?.dialog == SecurityDialog.Protection }
         tab.security.show(null)
         store.start(HomeTool.Organize)
         until("the organizer") { store.organizers.of(store.state.value.active)?.shrink == false }
@@ -417,6 +424,7 @@ class AppTest {
         until("the start page") { store.state.value.tabs.isEmpty() }
         store.forget("Other.pdf")
         until("the file to go") { library.find("Other.pdf") == null }
+        rest()
         capture("home-removed")
         store.undoRemoval()
         until("the file to come back") { library.find("Other.pdf") != null }
@@ -436,9 +444,14 @@ class AppTest {
         assertEquals(3, session.store.state.value.pageCount)
         session.store.dispatch(ReaderAction.Search(SearchQuery("lighthouse")))
         until("the search to finish") { session.store.state.value.search.let { !it.running && it.hits.size == 2 } }
-        openToAnnotate("Welcome.pdf")
+        session.store.dispatch(ReaderAction.ShowSidebar(null))
+        until("the document to be editable") { tab.editor.state.value.canEdit }
+        store.toolbox.toggle()
+        session.viewport.fitTo(FitMode.Page)
+        settle()
         tab.tools.choose(Tool.Rectangle)
-        drag(80f to 400f, 120f to 430f, 170f to 460f)
+        drag(80f to 700f, 120f to 720f, 170f to 740f)
+        until("the rectangle") { annotations.size == 1 }
         saveTargets += "Mine.pdf"
         store.save(tab)
         until("the new file") { tab.name == "Mine.pdf" && !tab.editor.state.value.isModified }

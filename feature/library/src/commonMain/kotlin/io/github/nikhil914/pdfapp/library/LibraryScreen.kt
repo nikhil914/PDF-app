@@ -7,10 +7,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,7 +26,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -163,11 +165,11 @@ fun LibraryScreen(
         val margin = maxOf(if (compact) Space.Large else Space.XLarge, (maxWidth - CONTENT_WIDTH) / 2)
         LazyVerticalGrid(
             columns = GridCells.Adaptive(if (settings.asList) minOf(LIST_WIDTH, maxWidth - margin * 2) else CARD_WIDTH),
-            contentPadding = PaddingValues(margin, Space.Large, margin, if (compact) 96.dp else Space.XXLarge),
+            contentPadding = PaddingValues(margin, Space.Large, margin, Space.XXLarge),
             horizontalArrangement = Arrangement.spacedBy(Space.Medium),
             verticalArrangement = Arrangement.spacedBy(if (settings.asList) Space.XSmall else Space.Medium),
         ) {
-            wide("header") { Header(withButton = !compact && files.isNotEmpty(), actions.onPick) }
+            wide("header") { Header(withButton = files.isNotEmpty(), actions.onPick) }
             if (files.isEmpty()) {
                 wide("empty") { NoFiles(welcome, actions, withSample = welcome == null) }
                 wide("tools") { ToolGrid(actions.onTool, columns = if (compact) 3 else 6) }
@@ -176,8 +178,8 @@ fun LibraryScreen(
             val last = files.maxBy { it.openedAt }
             if (width == WidthClass.Expanded) {
                 wide("last and tools") {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Space.XLarge)) {
-                        ContinueCard(last, summary(last), actions, Modifier.weight(1f))
+                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Space.XLarge)) {
+                        ContinueCard(last, summary(last), actions, Modifier.weight(1f).fillMaxHeight(), large = true)
                         ToolGrid(actions.onTool, columns = 3, Modifier.weight(1f))
                     }
                 }
@@ -216,19 +218,9 @@ fun LibraryScreen(
                 }
             }
         }
-        if (compact && files.isNotEmpty()) {
-            ExtendedFloatingActionButton(
-                text = { Text(stringResource(Res.string.open_pdf)) },
-                icon = { Icon(AppIcons.OpenFile, null) },
-                onClick = actions.onPick,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(Space.Large),
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            )
-        }
         AppSnackbarHost(
             snackbars,
-            Modifier.align(Alignment.BottomCenter).padding(bottom = if (compact && files.isNotEmpty()) 80.dp else Space.Small).widthIn(max = 560.dp),
+            Modifier.align(Alignment.BottomCenter).padding(bottom = Space.Small).widthIn(max = 560.dp),
         )
     }
 }
@@ -239,7 +231,7 @@ private fun LazyGridScope.wide(key: String, content: @Composable () -> Unit) =
 
 @Composable
 private fun RemovalNotice(removed: RecentFile?, snackbars: SnackbarHostState, actions: LibraryActions) {
-    val message = removed?.let { stringResource(Res.string.file_removed, it.name) }
+    val message = removed?.let { stringResource(Res.string.file_removed, it.title) }
     val undo = stringResource(Res.string.undo)
     LaunchedEffect(removed) {
         if (message == null) return@LaunchedEffect
@@ -290,7 +282,7 @@ private fun NoFiles(welcome: String?, actions: LibraryActions, withSample: Boole
 }
 
 @Composable
-private fun ContinueCard(file: RecentFile, summary: FileSummary, actions: LibraryActions, modifier: Modifier) {
+private fun ContinueCard(file: RecentFile, summary: FileSummary, actions: LibraryActions, modifier: Modifier, large: Boolean = false) {
     val shape = MaterialTheme.shapes.extraLarge
     Row(
         modifier
@@ -301,11 +293,17 @@ private fun ContinueCard(file: RecentFile, summary: FileSummary, actions: Librar
         horizontalArrangement = Arrangement.spacedBy(Space.Large),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        PagePreview(summary.preview, summary.locked, Modifier.size(96.dp, 128.dp))
+        PagePreview(summary.preview, summary.locked, if (large) Modifier.size(156.dp, 208.dp) else Modifier.size(96.dp, 128.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Space.XSmall)) {
             val color = MaterialTheme.colorScheme.onPrimaryContainer
             Text(stringResource(Res.string.continue_reading), color = color, style = MaterialTheme.typography.labelMedium)
-            Text(summary.name, color = color, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
+            Text(
+                summary.name,
+                color = color,
+                maxLines = if (large) 3 else 2,
+                overflow = TextOverflow.Ellipsis,
+                style = if (large) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleLarge,
+            )
             Text(summary.detail, color = color, style = MaterialTheme.typography.bodyMedium)
             ReadingProgress(summary.progress, Modifier.padding(top = Space.Small).fillMaxWidth())
         }
@@ -408,7 +406,7 @@ private fun FileMenu(file: RecentFile, actions: LibraryActions) {
         },
     )
     Box {
-        IconAction(AppIcons.More, stringResource(Res.string.file_menu, file.name), { open = true })
+        IconAction(AppIcons.More, stringResource(Res.string.file_menu, file.title), { open = true })
         DropdownMenu(open, { open = false }) {
             entry(stringResource(Res.string.file_open), AppIcons.OpenFile) { actions.onOpen(file) }
             if (file.favourite) {
@@ -433,9 +431,12 @@ private fun NothingFound(query: String, onShowAll: () -> Unit) {
     ) { OutlinedButton(onShowAll) { Text(stringResource(Res.string.show_all)) } }
 }
 
+/** Every file here is a PDF, so its ending only takes room. */
+private val RecentFile.title: String get() = if (name.endsWith(".pdf", ignoreCase = true)) name.dropLast(4) else name
+
 @Composable
 private fun RecentFile.summary(preview: ImageBitmap?) = FileSummary(
-    name,
+    title,
     stringResource(Res.string.page_of, page + 1, pageCount),
     if (pageCount > 0) (page + 1f) / pageCount else 0f,
     preview,
