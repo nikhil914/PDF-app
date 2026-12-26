@@ -216,7 +216,7 @@ private fun TurnRow(turn: Turn, working: Boolean, pageCount: Int, onPage: (Int) 
             )
             LinearProgressIndicator(Modifier.fillMaxWidth())
         }
-        turn.problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+        turn.problem?.let { Text(it.explanation, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
         if (!turn.running && turn.answer.isNotEmpty()) {
             if (turn.pages == null && turn.pagesRead.size < pageCount) {
                 Note(pluralStringResource(Res.plurals.pages_read, turn.pagesRead.size, turn.pagesRead.size, pageCount))
