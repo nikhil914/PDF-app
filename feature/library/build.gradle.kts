@@ -24,12 +24,23 @@ kotlin {
         }
         minSdk = libs.versions.android.minSdk.get().toInt()
         compilerOptions { jvmTarget = JvmTarget.JVM_21 }
+        androidResources { enable = true }
     }
 
     sourceSets {
         commonMain.dependencies {
             implementation(project(":core:data"))
             implementation(project(":core:designsystem"))
+            implementation(libs.compose.resources)
+        }
+        jvmTest.dependencies {
+            implementation(compose.desktop.currentOs)
+            implementation(kotlin("test"))
+            implementation(libs.compose.ui.test)
         }
     }
+}
+
+compose.resources {
+    packageOfResClass = "io.github.nikhil914.pdfapp.library.resources"
 }

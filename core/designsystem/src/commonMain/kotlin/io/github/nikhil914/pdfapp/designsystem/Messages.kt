@@ -126,9 +126,9 @@ fun AppSheet(onDismiss: () -> Unit, title: String? = null, content: @Composable 
 
 /** One choice of a menu. */
 @Composable
-fun MenuEntry(text: String, icon: ImageVector, onClick: () -> Unit, enabled: Boolean = true, checked: Boolean = false) = DropdownMenuItem(
+fun MenuEntry(text: String, icon: ImageVector?, onClick: () -> Unit, enabled: Boolean = true, checked: Boolean = false) = DropdownMenuItem(
     text = { Text(text, style = MaterialTheme.typography.bodyMedium) },
-    leadingIcon = { Icon(icon, null) },
+    leadingIcon = icon?.let { { Icon(it, null) } },
     trailingIcon = if (checked) ({ Icon(AppIcons.Check, null, tint = MaterialTheme.colorScheme.primary) }) else null,
     enabled = enabled,
     colors = MenuDefaults.itemColors(leadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant),
