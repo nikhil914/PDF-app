@@ -78,6 +78,22 @@ class ScanPicturesTest {
     }
 
     @Test
+    fun everyFilterOnOneLetter() {
+        val start = System.nanoTime()
+        val letter = photo(Photos.letter(), 2800).straighten(Photos.Tilted)
+        println("decode and cut ${letter.width} x ${letter.height}: ${(System.nanoTime() - start) / 1_000_000} ms")
+        for (filter in ScanFilter.entries) {
+            val from = System.nanoTime()
+            val clean = letter.filtered(filter)
+            println("$filter: ${(System.nanoTime() - from) / 1_000_000} ms")
+            Photos.save("letter-${filter.name.lowercase()}", clean)
+        }
+        val picture = photo(Photos.picture(), 1200).straighten(Photos.Tilted)
+        Photos.save("picture-original", picture)
+        Photos.save("picture-auto", picture.filtered(ScanFilter.Auto))
+    }
+
+    @Test
     fun photosAreReadUprightAndSmall() {
         assertEquals(600 to 800, photo(side = 800).let { it.width to it.height })
         // The camera was turned: the file lies on its side and says so.
