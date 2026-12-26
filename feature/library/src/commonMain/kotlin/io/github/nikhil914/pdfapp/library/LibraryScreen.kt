@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +58,7 @@ import io.github.nikhil914.pdfapp.data.FileOrder
 import io.github.nikhil914.pdfapp.data.HomeSettings
 import io.github.nikhil914.pdfapp.data.RecentFile
 import io.github.nikhil914.pdfapp.designsystem.AppIcons
+import io.github.nikhil914.pdfapp.designsystem.AppMenu
 import io.github.nikhil914.pdfapp.designsystem.AppSnackbarHost
 import io.github.nikhil914.pdfapp.designsystem.EmptyState
 import io.github.nikhil914.pdfapp.designsystem.FileCard
@@ -379,7 +379,7 @@ private fun SortMenu(order: FileOrder, onOrder: (FileOrder) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconAction(AppIcons.Sort, stringResource(Res.string.sort), { open = true })
-        DropdownMenu(open, { open = false }) {
+        AppMenu(open, { open = false }) {
             for ((entry, label) in listOf(FileOrder.LastOpened to Res.string.sort_opened, FileOrder.Name to Res.string.sort_name)) {
                 MenuEntry(
                     stringResource(label),
@@ -410,7 +410,7 @@ private fun FileMenu(file: RecentFile, actions: LibraryActions) {
     )
     Box {
         IconAction(AppIcons.More, stringResource(Res.string.file_menu, file.title), { open = true })
-        DropdownMenu(open, { open = false }) {
+        AppMenu(open, { open = false }) {
             entry(stringResource(Res.string.file_open), AppIcons.OpenFile) { actions.onOpen(file) }
             if (file.favourite) {
                 entry(stringResource(Res.string.file_unfavourite), AppIcons.StarFilled) { actions.onFavourite(file, false) }
