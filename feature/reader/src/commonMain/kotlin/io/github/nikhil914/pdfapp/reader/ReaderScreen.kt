@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import io.github.nikhil914.pdfapp.designsystem.Banner
 import io.github.nikhil914.pdfapp.designsystem.Motion
 import io.github.nikhil914.pdfapp.designsystem.OnBack
+import io.github.nikhil914.pdfapp.designsystem.Space
 import io.github.nikhil914.pdfapp.designsystem.Tone
 import io.github.nikhil914.pdfapp.designsystem.WidthClass
 import io.github.nikhil914.pdfapp.domain.CoordinateMapper
@@ -134,6 +137,7 @@ private fun WideReader(
     LaunchedEffect(session) { session.viewport.cover(0f, 0f) }
     Column(Modifier.fillMaxSize()) {
         WideToolbar(session, state, slots, roomy)
+        slots.tray?.invoke(false)
         slots.toolRow?.invoke()
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         RepairedNote(session, state)
@@ -197,6 +201,7 @@ private fun PhoneReader(
         Edge(shown, atTop = true) {
             Column(Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().onSizeChanged { top = it.height }) {
+                    val mode = slots.modeBar
                     if (searching) {
                         SearchBar(
                             state.search,
@@ -206,6 +211,12 @@ private fun PhoneReader(
                             listed,
                             { listed = !listed },
                             onClosePanel,
+                        )
+                    } else if (mode != null) {
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = PHONE_BAR).padding(horizontal = Space.XSmall),
+                            verticalAlignment = Alignment.CenterVertically,
+                            content = mode,
                         )
                     } else {
                         PhoneTopBar(session, state, slots, onBack)
@@ -220,7 +231,7 @@ private fun PhoneReader(
         Edge(shown && !searching, atTop = false) {
             Column(Modifier.fillMaxWidth().onSizeChanged { bottom = it.height }) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                PhoneBottomBar(session, state, slots)
+                slots.tray?.let { it(true) } ?: PhoneBottomBar(session, state, slots)
             }
         }
         if (state.sidebar == null) slots.sidePanel?.invoke(Modifier.fillMaxSize(), true)
@@ -364,6 +375,9 @@ private fun handleKey(event: KeyEvent, viewport: Viewport, dispatch: (ReaderActi
 }
 
 private val SIDEBAR_WIDTH = 300.dp
+
+/** As tall as the bar with the title, so that the pages stay where they are. */
+private val PHONE_BAR = 52.dp
 private val SIDE_PANEL_WIDTH = 360.dp
 private val DRAWER_WIDTH = 360.dp
 
