@@ -82,7 +82,7 @@ fun ToolButton(
             .defaultMinSize(minWidth = 60.dp, minHeight = 56.dp)
             .clip(MaterialTheme.shapes.medium)
             .background(container)
-            .selectable(selected, enabled, Role.Button, onClick)
+            .selectable(selected, enabled = enabled, role = Role.Button, onClick = onClick)
             .alpha(if (enabled) 1f else DISABLED)
             .padding(Space.XSmall, 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
