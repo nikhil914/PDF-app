@@ -363,7 +363,7 @@ class KiteSecurityTest {
         val file = Files.createTempDirectory("signer").resolve("$kind.p12").toFile()
         val key = if (kind == "ec") listOf("-keyalg", "EC", "-groupname", "secp256r1") else listOf("-keyalg", "RSA", "-keysize", "2048")
         val command = listOf(File(System.getProperty("java.home"), "bin/keytool").path, "-genkeypair", "-alias", "signer") + key +
-            listOf("-dname", "CN=Test Signer $kind, O=\"Example, Inc\"", "-validity", "3650", "-storetype", "PKCS12") +
+            listOf("-dname", "CN=Test Signer $kind, O=Example\\, Inc", "-validity", "3650", "-storetype", "PKCS12") +
             listOf("-keystore", file.path, "-storepass", "secret")
         val process = ProcessBuilder(command).redirectErrorStream(true).start()
         val output = process.inputStream.bufferedReader().readText()
