@@ -33,7 +33,7 @@ An offline PDF reader and editor for desktop and Android, built with Kotlin Mult
 
 | Platform | State |
 | --- | --- |
-| Windows, macOS, Linux | Installers that open `.pdf` files. They are not signed, so Windows and macOS warn on first start |
+| Windows, macOS, Linux | Installers that open `.pdf` files. They are not signed, so Windows and macOS warn on first start. Windows also has a [Microsoft Store package](docs/microsoft-store.md), not published yet |
 | Android | App with open-with, share and print. Password-protected files cannot be printed |
 | Web | Reads one document at a time, without editing, printing or recent files. Pages are drawn by KitePDF, which is slower than PDFium |
 | iOS | The same reader as the web. The Kotlin code compiles, but the app has never been built in Xcode or run on a device |

@@ -6,7 +6,7 @@
     IgnorableNamespaces="uap rescap">
   <Identity Name="@NAME@" Publisher="@PUBLISHER@" Version="@VERSION@.0" ProcessorArchitecture="@ARCH@" />
   <Properties>
-    <DisplayName>PDF App</DisplayName>
+    <DisplayName>@APP_NAME@</DisplayName>
     <PublisherDisplayName>@PUBLISHER_NAME@</PublisherDisplayName>
     <Logo>images\StoreLogo.png</Logo>
   </Properties>
@@ -18,7 +18,7 @@
   </Resources>
   <Applications>
     <Application Id="App" Executable="PDF App.exe" EntryPoint="Windows.FullTrustApplication">
-      <uap:VisualElements DisplayName="PDF App" Description="PDF reader and editor"
+      <uap:VisualElements DisplayName="@APP_NAME@" Description="PDF reader and editor"
           BackgroundColor="transparent" Square150x150Logo="images\Square150x150Logo.png" Square44x44Logo="images\Square44x44Logo.png" />
       <Extensions>
         <uap:Extension Category="windows.fileTypeAssociation">
