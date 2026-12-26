@@ -46,9 +46,6 @@ import io.github.nikhil914.pdfapp.security.resources.cancel
 import io.github.nikhil914.pdfapp.security.resources.details
 import io.github.nikhil914.pdfapp.security.resources.form_scripts
 import io.github.nikhil914.pdfapp.security.resources.ok
-import io.github.nikhil914.pdfapp.security.resources.place
-import io.github.nikhil914.pdfapp.security.resources.placing_move
-import io.github.nikhil914.pdfapp.security.resources.placing_start
 import io.github.nikhil914.pdfapp.security.resources.redact
 import io.github.nikhil914.pdfapp.security.resources.redact_clear
 import io.github.nikhil914.pdfapp.security.resources.redact_marked
@@ -58,7 +55,6 @@ import io.github.nikhil914.pdfapp.security.resources.redact_selection
 import io.github.nikhil914.pdfapp.security.resources.redact_start
 import io.github.nikhil914.pdfapp.security.resources.redact_too_many
 import io.github.nikhil914.pdfapp.security.resources.redact_unreadable
-import io.github.nikhil914.pdfapp.security.resources.sign
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -124,13 +120,13 @@ private fun Strip(content: @Composable RowScope.() -> Unit) {
 @Composable
 private fun PlacingTools(store: SecurityStore, placing: Placing, working: Boolean) = Strip {
     Text(
-        if (placing.placement == null) stringResource(Res.string.placing_start) else stringResource(Res.string.placing_move),
+        if (placing.placement == null) "Click where the signature should go." else "Drag to move it, or pull the corner to change its size.",
         Modifier.weight(1f),
         style = MaterialTheme.typography.bodyMedium,
     )
-    TextButton(store::cancelPlacing, enabled = !working) { Text(stringResource(Res.string.cancel)) }
+    TextButton(store::cancelPlacing, enabled = !working) { Text("Cancel") }
     Button(store::finishPlacing, enabled = placing.placement != null && !working) {
-        Text(if (placing.signing == null) stringResource(Res.string.place) else stringResource(Res.string.sign))
+        Text(if (placing.signing == null) "Place" else "Sign")
     }
 }
 

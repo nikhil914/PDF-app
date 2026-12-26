@@ -4,8 +4,6 @@
     <string name="close">Close</string>
     <string name="ok">OK</string>
     <string name="change">Change</string>
-    <string name="place">Place</string>
-    <string name="sign">Sign</string>
     <string name="signatures_lost">The digital signatures in this document will no longer be valid.</string>
     <string name="reset_title">Reset the form?</string>
     <string name="reset_text">Every field goes back to the value it had when the form was made. You can undo this.</string>
@@ -81,8 +79,6 @@
     <string name="report_expired">The certificate was not valid at the time given for signing.</string>
     <string name="report_allowed_changes">The signed content is unchanged. Changes the signer allows were added later.</string>
     <string name="report_unchanged">The document is unchanged since this signature.</string>
-    <string name="placing_start">Click where the signature should go.</string>
-    <string name="placing_move">Drag to move it, or pull the corner to change its size.</string>
     <string name="protect_change">Change the password</string>
     <string name="protect_title">Protect with a password</string>
     <string name="protect_replaces">This document has a password. A new one replaces it.</string>
