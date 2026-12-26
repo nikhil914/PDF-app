@@ -182,7 +182,7 @@ class AppTest {
         density: Float = 1f,
         drafts: MemoryDrafts = MemoryDrafts(),
         block: suspend Harness.() -> Unit,
-    ) = runBlocking {
+    ): Unit = runBlocking {
         val job = Job(coroutineContext[Job])
         val harness = Harness(CoroutineScope(coroutineContext + job), storage, drafts, width, height, density)
         try {
