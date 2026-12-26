@@ -21,6 +21,8 @@ import io.github.nikhil914.pdfapp.annotator.CommentsPanel
 import io.github.nikhil914.pdfapp.annotator.SelectionTools
 import io.github.nikhil914.pdfapp.annotator.annotationInput
 import io.github.nikhil914.pdfapp.app.resources.Res
+import io.github.nikhil914.pdfapp.app.resources.ask_ai
+import io.github.nikhil914.pdfapp.app.resources.ask_ai_menu
 import io.github.nikhil914.pdfapp.app.resources.close_document
 import io.github.nikhil914.pdfapp.app.resources.mark_up
 import io.github.nikhil914.pdfapp.app.resources.not_saved
@@ -38,6 +40,7 @@ import io.github.nikhil914.pdfapp.designsystem.AppIcons
 import io.github.nikhil914.pdfapp.designsystem.IconAction
 import io.github.nikhil914.pdfapp.designsystem.MenuEntry
 import io.github.nikhil914.pdfapp.designsystem.OnBack
+import io.github.nikhil914.pdfapp.designsystem.ToolButton
 import io.github.nikhil914.pdfapp.designsystem.ToolFamily
 import io.github.nikhil914.pdfapp.domain.RedactionArea
 import io.github.nikhil914.pdfapp.editing.EditorState
@@ -54,7 +57,14 @@ import org.jetbrains.compose.resources.stringResource
 
 /** The editing tools of [tab], placed into the reader. */
 @Composable
-internal fun editingSlots(tab: DocumentTab, session: ReaderSession, store: AppStore, actions: List<TabAction>): ReaderSlots {
+internal fun editingSlots(
+    tab: DocumentTab,
+    session: ReaderSession,
+    store: AppStore,
+    actions: List<TabAction>,
+    onCopy: (String) -> Unit,
+    onOpenUri: (String) -> Unit,
+): ReaderSlots {
     val toolbox = store.toolbox
     val annotating by toolbox.shown.collectAsState()
     val annotator = remember(tab, session) {
@@ -62,6 +72,8 @@ internal fun editingSlots(tab: DocumentTab, session: ReaderSession, store: AppSt
     }
     // Another tab may have changed them since this one was last on screen.
     LaunchedEffect(tab) { tab.tools.change(toolbox.settings.value) }
+    val assistant = tab.assistant
+    val asking = assistant?.state?.collectAsState()?.value?.visible == true
     val security by tab.security.state.collectAsState()
     // Marking areas and placing a signature need the pointer for themselves.
     val securing = security.redacting || security.placing != null
@@ -86,6 +98,7 @@ internal fun editingSlots(tab: DocumentTab, session: ReaderSession, store: AppSt
             },
         ),
         wideActions = {
+            if (assistant != null) ToolButton(AppIcons.Ask, stringResource(Res.string.ask_ai), assistant::toggle, selected = asking)
             IconAction(AppIcons.Undo, undoLabel(editor), { store.undo(tab) }, enabled = editor.canUndo)
             IconAction(AppIcons.Redo, redoLabel(editor), { store.redo(tab) }, enabled = editor.canRedo)
             IconAction(AppIcons.Save, stringResource(Res.string.save), { store.save(tab) }, enabled = editor.isModified && !shown.saving)
@@ -115,6 +128,11 @@ internal fun editingSlots(tab: DocumentTab, session: ReaderSession, store: AppSt
                 },
                 onImport = { store.importText(COMMENT_FILES, annotator::import) },
             )
+        },
+        sidePanel = if (assistant != null && asking) {
+            { modifier, coversPages -> TabAssistantPanel(assistant, tab, session, coversPages, onCopy, onOpenUri, modifier) }
+        } else {
+            null
         },
     )
 }
@@ -166,6 +184,7 @@ private fun FileMenu(tab: DocumentTab, store: AppStore, actions: List<TabAction>
         },
         enabled = enabled,
     )
+    if (tab.assistant != null) entry(stringResource(Res.string.ask_ai_menu), AppIcons.Ask) { it.assistant?.toggle() }
     for (action in actions) entry(action.label, action.icon, action = action.run)
     entry(stringResource(Res.string.save), AppIcons.Save, editor.isModified, store::save)
     entry(stringResource(Res.string.save_as), AppIcons.Document, action = store::saveAs)

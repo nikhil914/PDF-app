@@ -43,4 +43,6 @@ class ReaderSlots(
     val canvasModifier: Modifier = Modifier,
     /** The Comments panel, which has a tab only when this is set. */
     val annotations: (@Composable () -> Unit)? = null,
+    /** Shown beside the pages while this is set, or over them on a phone, when the argument is true. */
+    val sidePanel: (@Composable (Modifier, coversPages: Boolean) -> Unit)? = null,
 )

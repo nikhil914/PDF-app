@@ -146,6 +146,8 @@ private fun WideReader(
                 if (slots.offersSelection) SelectionBar(session, state, onCopy, slots.selectionTools)
                 PageScrubber(session, state)
             }
+            // Two panels would leave a tablet no room for the pages.
+            if (roomy || state.sidebar == null) slots.sidePanel?.invoke(Modifier.width(SIDE_PANEL_WIDTH).fillMaxHeight(), false)
         }
     }
 }
@@ -221,6 +223,7 @@ private fun PhoneReader(
                 PhoneBottomBar(session, state, slots)
             }
         }
+        if (state.sidebar == null) slots.sidePanel?.invoke(Modifier.fillMaxSize(), true)
         Drawer(session, state, slots, onClosePanel)
     }
 }
@@ -361,6 +364,7 @@ private fun handleKey(event: KeyEvent, viewport: Viewport, dispatch: (ReaderActi
 }
 
 private val SIDEBAR_WIDTH = 300.dp
+private val SIDE_PANEL_WIDTH = 360.dp
 private val DRAWER_WIDTH = 360.dp
 
 /** What stays visible of the pages beside the open contents. */

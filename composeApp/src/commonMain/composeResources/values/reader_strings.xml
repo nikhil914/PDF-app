@@ -3,6 +3,8 @@
     <string name="mark_up">Mark up</string>
     <string name="sign">Sign</string>
     <string name="pages">Pages</string>
+    <string name="ask_ai">Ask AI</string>
+    <string name="ask_ai_menu">Ask AI…</string>
     <string name="not_saved">Not saved</string>
     <string name="saving">Saving…</string>
     <string name="save">Save</string>

@@ -107,7 +107,8 @@ class ReaderStore(
     }
 
     /** The text of any page; null when it cannot be read. */
-    suspend fun pageText(page: Int): PageText? = state.value.content[page]?.text ?: attempt { document.text(page) }
+    suspend fun pageText(page: Int, priority: RenderPriority = RenderPriority.Visible): PageText? =
+        state.value.content[page]?.text ?: attempt { document.text(page, priority) }
 
     private fun load(page: Int) {
         if (page !in document.pageSizes.indices || page in state.value.content || !loading.add(page)) return

@@ -2,10 +2,7 @@ package io.github.nikhil914.pdfapp.assist
 
 import kotlinx.coroutines.flow.Flow
 
-/**
- * Answers questions about a document with a model the user chose and holds the key for. None ships
- * with the app yet.
- */
+/** Answers questions about a document with a model the user chose and holds the key for. */
 interface AiDocumentAssistant {
     val name: String
 
@@ -18,8 +15,16 @@ interface AiDocumentAssistant {
      */
     fun summarize(document: AssistantDocument, pages: IntRange): Flow<AnswerPart>
 
-    /** Answers [question], given what was said before. Fails and cancels like [summarize]. */
-    fun ask(document: AssistantDocument, question: String, history: List<Exchange> = emptyList()): Flow<AnswerPart>
+    /**
+     * Answers [question], given what was said before and the page on screen, [currentPage]. Fails and
+     * cancels like [summarize].
+     */
+    fun ask(
+        document: AssistantDocument,
+        question: String,
+        history: List<Exchange> = emptyList(),
+        currentPage: Int? = null,
+    ): Flow<AnswerPart>
 }
 
 /** What an assistant may see: the text, one page at a time, and never the file. */
@@ -38,6 +43,12 @@ sealed interface AnswerPart {
 
     /** The page the text just before this rests on, counted from zero. */
     data class Source(val page: Int) : AnswerPart
+
+    /** The pages the answer is made from. Not all of them when the document is too long to send. */
+    data class PagesRead(val pages: List<Int>) : AnswerPart
+
+    /** A long document is read in [steps] parts, and part [step], counted from one, has begun. */
+    data class Progress(val step: Int, val steps: Int) : AnswerPart
 }
 
 /** [message] is fit to show. */
