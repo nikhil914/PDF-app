@@ -134,6 +134,8 @@ fun MarkUpTray(annotator: Annotator, compact: Boolean, onDone: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         MainTools(annotator, state, editing.canEdit, compact)
                         Spacer(Modifier.weight(1f))
+                        // The toolbar above has these only where it is wider.
+                        History(annotator)
                         Button(onDone, Modifier.padding(end = Space.Small)) { Text(stringResource(Res.string.done)) }
                     }
                     OptionRow { Options(annotator, state, selected, compact) }

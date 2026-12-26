@@ -104,7 +104,7 @@ internal fun editingSlots(
     PlaceInView(tab, session)
     return ReaderSlots(
         tools = listOf(
-            ReaderTool(AppIcons.MarkUp, stringResource(Res.string.mark_up), ToolFamily.MarkUp, annotating, enabled = !securing, onClick = stopMarkingUp),
+            ReaderTool(AppIcons.MarkUp, stringResource(Res.string.mark_up), ToolFamily.MarkUp, annotating && !securing, enabled = !securing, onClick = stopMarkingUp),
             ReaderTool(AppIcons.Sign, stringResource(Res.string.sign), ToolFamily.Sign, security.placing != null, security.canChange && !security.working) {
                 tab.security.show(SecurityDialog.Signatures)
             },

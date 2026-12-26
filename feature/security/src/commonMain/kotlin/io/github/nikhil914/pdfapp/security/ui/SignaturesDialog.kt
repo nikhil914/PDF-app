@@ -97,6 +97,7 @@ import io.github.nikhil914.pdfapp.security.resources.sign_look_title
 import io.github.nikhil914.pdfapp.security.resources.sign_name
 import io.github.nikhil914.pdfapp.security.resources.sign_new
 import io.github.nikhil914.pdfapp.security.resources.sign_nothing_found
+import io.github.nikhil914.pdfapp.security.resources.sign_pad
 import io.github.nikhil914.pdfapp.security.resources.sign_picture
 import io.github.nikhil914.pdfapp.security.resources.sign_remove
 import io.github.nikhil914.pdfapp.security.resources.sign_remove_paper
@@ -292,6 +293,7 @@ private fun ColorDot(name: String, value: Int, chosen: Boolean, onClick: () -> U
 private fun DrawPad(color: Int, onArt: (SignatureArt?) -> Unit) {
     var strokes by remember { mutableStateOf(emptyList<List<InkPoint>>()) }
     var size by remember { mutableStateOf(IntSize(1, 1)) }
+    val hint = stringResource(Res.string.sign_pad)
     val pen = with(LocalDensity.current) { PEN_WIDTH.toPx() }
     val latestPen by rememberUpdatedState(pen)
     val latestColor by rememberUpdatedState(color)
@@ -307,6 +309,7 @@ private fun DrawPad(color: Int, onArt: (SignatureArt?) -> Unit) {
                 .aspectRatio(2.6f)
                 .paper()
                 .clipToBounds()
+                .semantics { contentDescription = hint }
                 .onSizeChanged { size = it }
                 .pointerInput(Unit) {
                     awaitEachGesture {

@@ -14,6 +14,7 @@
     <string name="sign_draw">Draw</string>
     <string name="sign_type">Type</string>
     <string name="sign_picture">Picture</string>
+    <string name="sign_pad">Draw your signature here</string>
     <string name="sign_draw_hint">Draw with a pen, finger or mouse.</string>
     <string name="sign_clear">Clear</string>
     <string name="sign_name">Your name</string>
