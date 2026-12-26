@@ -1,0 +1,44 @@
+package io.github.nikhil914.pdfapp.assist
+
+import kotlinx.coroutines.flow.Flow
+
+/**
+ * Answers questions about a document with a model the user chose and holds the key for. None ships
+ * with the app yet.
+ */
+interface AiDocumentAssistant {
+    val name: String
+
+    /** Whether text leaves this device. The user must agree before one that does is used. */
+    val sendsDataAway: Boolean
+
+    /**
+     * Sums up [pages] of [document]. The flow ends with the answer and fails with [AssistException].
+     * Cancelling its collector stops the request.
+     */
+    fun summarize(document: AssistantDocument, pages: IntRange): Flow<AnswerPart>
+
+    /** Answers [question], given what was said before. Fails and cancels like [summarize]. */
+    fun ask(document: AssistantDocument, question: String, history: List<Exchange> = emptyList()): Flow<AnswerPart>
+}
+
+/** What an assistant may see: the text, one page at a time, and never the file. */
+interface AssistantDocument {
+    val name: String
+    val pageCount: Int
+
+    suspend fun text(page: Int): String
+}
+
+class Exchange(val question: String, val answer: String)
+
+sealed interface AnswerPart {
+    /** The next piece of the answer. */
+    data class Text(val text: String) : AnswerPart
+
+    /** The page the text just before this rests on, counted from zero. */
+    data class Source(val page: Int) : AnswerPart
+}
+
+/** [message] is fit to show. */
+class AssistException(message: String, cause: Throwable? = null) : Exception(message, cause)

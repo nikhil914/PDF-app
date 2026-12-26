@@ -21,6 +21,7 @@ rootProject.name = "pdf-app"
 
 include(":androidApp")
 include(":composeApp")
+include(":core:assist")
 include(":core:data")
 include(":core:desktop")
 include(":core:designsystem")
