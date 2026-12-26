@@ -471,7 +471,7 @@ class AppTest {
         return tab
     }
 
-    private fun Harness.drag(vararg points: Offset) {
+    private fun Harness.drag(points: List<Offset>) {
         scene.press(PointerEventType.Move, points.first(), down = false)
         scene.press(PointerEventType.Press, points.first(), down = true)
         for (point in points.drop(1)) {
@@ -486,11 +486,11 @@ class AppTest {
         val tab = openForm()
         fun value(name: String) = tab.security.state.value.let { state -> state.valuesOf(state.form.fields.first { it.name == name }) }
         capture("form")
-        drag(onScreen(0, 57f, 842f - 327f))
+        drag(listOf(onScreen(0, 57f, 842f - 327f)))
         until("the box to be ticked") { value("agree").isNotEmpty() }
-        drag(onScreen(0, 87f, 842f - 197f))
+        drag(listOf(onScreen(0, 87f, 842f - 197f)))
         until("the button to be chosen") { value("size") == listOf("Large") }
-        drag(onScreen(0, 150f, 842f - 420f))
+        drag(listOf(onScreen(0, 150f, 842f - 420f)))
         val born = tab.security.state.value.form.fields.first { it.name == "born" }
         tab.security.setField(born, listOf("31/02/2000"))
         capture("form-problem")
@@ -509,17 +509,17 @@ class AppTest {
         tab.security.show(SecurityDialog.Signatures)
         capture("signature-dialog")
         val middle = Offset(scene.width() / 2, scene.height() / 2)
-        drag(middle, middle + Offset(40f, -30f), middle + Offset(60f, 20f), middle + Offset(100f, -20f))
+        drag(listOf(middle, middle + Offset(40f, -30f), middle + Offset(60f, 20f), middle + Offset(100f, -20f)))
         capture("signature-drawn")
         tab.security.show(null)
         tab.security.startPlacing(
             SignatureArt.Ink(listOf(listOf(InkPoint(2f, 20f), InkPoint(40f, 2f), InkPoint(60f, 22f), InkPoint(118f, 8f))), 120f, 24f, 2f, 0x1A3E9C),
         )
         settle()
-        drag(onScreen(0, 400f, 300f))
+        drag(listOf(onScreen(0, 400f, 300f)))
         until("the spot") { tab.security.state.value.placing?.placement != null }
         val before = tab.security.state.value.placing!!.placement!!.rect
-        drag(onScreen(0, 400f, 300f), onScreen(0, 380f, 320f), onScreen(0, 360f, 340f))
+        drag(listOf(onScreen(0, 400f, 300f), onScreen(0, 380f, 320f), onScreen(0, 360f, 340f)))
         val moved = tab.security.state.value.placing!!.placement!!.rect
         assertTrue(moved.left < before.left && moved.top < before.top, "the signature did not move")
         capture("signature-placing")
@@ -538,7 +538,7 @@ class AppTest {
         tab.security.startRedacting()
         settle()
         // Over the picture.
-        drag(onScreen(0, 295f, 842f - 525f), onScreen(0, 340f, 842f - 510f), onScreen(0, 385f, 842f - 495f))
+        drag(listOf(onScreen(0, 295f, 842f - 525f), onScreen(0, 340f, 842f - 510f), onScreen(0, 385f, 842f - 495f)))
         until("the mark") { tab.security.state.value.areas.size == 1 }
         tab.security.mark(session.store.state.value.search.hits.flatMap { hit -> hit.rects.map { RedactionArea(hit.page, it, line = true) } })
         capture("redaction-marked")
