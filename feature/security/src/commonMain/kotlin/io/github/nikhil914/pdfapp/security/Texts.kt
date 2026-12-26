@@ -29,22 +29,30 @@ import io.github.nikhil914.pdfapp.security.resources.report_revoked
 import io.github.nikhil914.pdfapp.security.resources.report_unchanged
 import io.github.nikhil914.pdfapp.security.resources.report_unknown
 import io.github.nikhil914.pdfapp.security.resources.signed
+import io.github.nikhil914.pdfapp.security.resources.told_certificate_expired
+import io.github.nikhil914.pdfapp.security.resources.told_encrypted
+import io.github.nikhil914.pdfapp.security.resources.told_failed
+import io.github.nikhil914.pdfapp.security.resources.told_not_permitted
+import io.github.nikhil914.pdfapp.security.resources.told_old_encryption
+import io.github.nikhil914.pdfapp.security.resources.told_redaction_incomplete
+import io.github.nikhil914.pdfapp.security.resources.told_unsupported_text
 import io.github.nikhil914.pdfapp.security.resources.verdict_invalid
 import io.github.nikhil914.pdfapp.security.resources.verdict_trusted
 import io.github.nikhil914.pdfapp.security.resources.verdict_uncertain
 import io.github.nikhil914.pdfapp.security.resources.verdict_unknown
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-internal val Reason.explanation: String
+internal val Reason.explanation: StringResource
     get() = when (this) {
-        Reason.NotPermitted -> "The author of this document does not allow this change. Opening it with the owner password lifts the limit."
-        Reason.OldEncryption -> "This document uses an old kind of protection (RC4) that this app can read but not write."
-        Reason.Encrypted -> "Documents with a password cannot be signed with a certificate. Remove the password first."
-        Reason.CertificateExpired -> "This certificate is not valid today, so it cannot be used to sign."
-        Reason.UnsupportedText -> "A field holds letters this app cannot draw into the page, so nothing was changed."
-        Reason.RedactionIncomplete -> "Some text would still have been readable under the marked areas, so nothing was changed."
-        Reason.Failed -> "This document cannot be changed this way. Nothing was changed."
+        Reason.NotPermitted -> Res.string.told_not_permitted
+        Reason.OldEncryption -> Res.string.told_old_encryption
+        Reason.Encrypted -> Res.string.told_encrypted
+        Reason.CertificateExpired -> Res.string.told_certificate_expired
+        Reason.UnsupportedText -> Res.string.told_unsupported_text
+        Reason.RedactionIncomplete -> Res.string.told_redaction_incomplete
+        Reason.Failed -> Res.string.told_failed
     }
 
 internal val IdentityException.Reason.explanation: String

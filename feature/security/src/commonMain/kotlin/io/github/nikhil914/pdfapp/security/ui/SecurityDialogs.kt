@@ -175,9 +175,10 @@ fun SecurityDialogs(store: SecurityStore, picker: FilePicker) {
         null -> Unit
     }
     state.message?.let { message ->
+        val sentence = state.sentence
         AlertDialog(
             onDismissRequest = store::dismissMessage,
-            text = { Text(message) },
+            text = { Text(if (sentence == null) message else stringResource(sentence, message)) },
             confirmButton = { TextButton(store::dismissMessage) { Text(stringResource(Res.string.ok)) } },
         )
     }

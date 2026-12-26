@@ -128,4 +128,14 @@
     <string name="show_choices">Show the choices</string>
     <string name="no_choice">None</string>
     <string name="selected">Selected</string>
+    <string name="told_value_not_stored">Not stored, because the value does not fit the field: %1$s.</string>
+    <string name="told_letters_missing">Some letters may show as question marks in other apps, because the font of the form does not have them: %1$s.</string>
+    <string name="told_not_remembered">This could not be stored on the device: %1$s</string>
+    <string name="told_not_permitted">The author of this document does not allow this change. Opening it with the owner password lifts the limit.</string>
+    <string name="told_old_encryption">This document uses an old kind of protection (RC4) that this app can read but not write.</string>
+    <string name="told_encrypted">Documents with a password cannot be signed with a certificate. Remove the password first.</string>
+    <string name="told_certificate_expired">This certificate is not valid today, so it cannot be used to sign.</string>
+    <string name="told_unsupported_text">A field holds letters this app cannot draw into the page, so nothing was changed.</string>
+    <string name="told_redaction_incomplete">Some text would still have been readable under the marked areas, so nothing was changed.</string>
+    <string name="told_failed">This document cannot be changed this way. Nothing was changed.</string>
 </resources>

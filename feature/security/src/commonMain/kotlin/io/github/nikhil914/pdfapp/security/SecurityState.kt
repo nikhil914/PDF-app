@@ -14,6 +14,7 @@ import io.github.nikhil914.pdfapp.domain.SignatureVerdict
 import io.github.nikhil914.pdfapp.domain.ViewPoint
 import io.github.nikhil914.pdfapp.domain.ViewRect
 import io.github.nikhil914.pdfapp.engine.SigningIdentity
+import org.jetbrains.compose.resources.StringResource
 import kotlin.math.min
 
 enum class SecurityDialog { Signatures, Certificate, SignatureDetails, Protection, Properties, ResetForm, FlattenForm, Redact, Leftovers }
@@ -38,6 +39,9 @@ data class SecurityState(
     val leftovers: List<RedactionLeftover> = emptyList(),
     val dialog: SecurityDialog? = null,
     val working: Boolean = false,
+    /** What [message] is put into, in the language of the user. Null when [message] can be shown as it is. */
+    val sentence: StringResource? = null,
+    /** Not null while there is something to tell the user, even when [sentence] says it all. */
     val message: String? = null,
 ) {
     val verdict: SignatureVerdict? get() = SignatureVerdict.of(reports)
