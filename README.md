@@ -28,6 +28,7 @@ An offline PDF reader and editor for desktop, Android and the web, built with Ko
 - Add text, pictures, watermarks, headers, footers, page numbers and Bates numbers, with a preview
 - Make files smaller
 - A start page with the last file to go on with, recent files with previews, search and favourites, and tools that ask for a file and open straight into the task. All of it stays on the device
+- Settings for light, dark or the colours of the device, page colours, your name on comments, stylus, less motion and stored previews
 - A sample document to practise on
 - Printing on desktop and Android, and sharing on Android
 - Summaries and answers about the open document from an AI model of your choice, with links to the pages they rest on
@@ -53,7 +54,7 @@ They are off until you set them up under "Ask AI". You bring your own key for Cl
 
 | Platform | State |
 | --- | --- |
-| Windows, macOS, Linux | Installers that open `.pdf` files. They are not signed, so Windows and macOS warn on first start |
+| Windows, macOS, Linux | Installers that open `.pdf` files. They are not signed, so Windows and macOS warn on first start. Windows also has a [Microsoft Store package](docs/microsoft-store.md), not published yet |
 | Android | App with open-with, share, print and scanning with the camera. Password-protected files cannot be printed |
 | Web | The same tabs and editing tools as on desktop, without printing, recent files or signing with a certificate. Chrome and Edge can save into the opened file; other browsers download a copy. Pages are drawn by KitePDF, which is slower than PDFium |
 | iOS | The same screens as the web, with recent files. The Kotlin code compiles, but editing has never been tried in the simulator or on a device |

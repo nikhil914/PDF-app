@@ -1,5 +1,6 @@
 package io.github.nikhil914.pdfapp.organizer
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,9 +44,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
@@ -59,11 +62,12 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import io.github.nikhil914.pdfapp.designsystem.Motion
 import io.github.nikhil914.pdfapp.domain.PlannedPage
 import kotlin.math.roundToInt
 
-/** Pages being dragged, and where they would land. */
-private data class PageDrag(val ids: Set<Long>, val position: Offset, val target: Int)
+/** Pages being dragged by [held], and where they would land. */
+private data class PageDrag(val ids: Set<Long>, val held: PlannedPage, val position: Offset, val target: Int)
 
 @Composable
 internal fun PageGrid(
@@ -109,10 +113,10 @@ internal fun PageGrid(
                     } else {
                         awaitLongPressOrCancellation(down.id)
                     } ?: return@awaitEachGesture
-                    val id = pages.getOrNull(held.index)?.id ?: return@awaitEachGesture
-                    val ids = if (id in selection) selection else setOf(id)
-                    drag = PageDrag(ids, start.position, grid.targetAt(start.position, pages.size))
-                    val dropped = follow(start.id) { drag = PageDrag(ids, it, grid.targetAt(it, pages.size)) }
+                    val page = pages.getOrNull(held.index) ?: return@awaitEachGesture
+                    val ids = if (page.id in selection) selection else setOf(page.id)
+                    drag = PageDrag(ids, page, start.position, grid.targetAt(start.position, pages.size))
+                    val dropped = follow(start.id) { drag = PageDrag(ids, page, it, grid.targetAt(it, pages.size)) }
                     val target = drag?.target
                     drag = null
                     if (dropped && target != null) store.move(ids, target)
@@ -131,7 +135,7 @@ internal fun PageGrid(
                 )
             }
         }
-        drag?.let { DropMarker(it, grid) }
+        drag?.let { DropMarker(it, grid, thumbnails) }
     }
 }
 
@@ -146,10 +150,16 @@ private fun PageCell(
     modifier: Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    val presence by animateFloatAsState(if (dragged) 0.35f else 1f, Motion.quick(), label = "presence")
     Column(
         modifier
             .fillMaxWidth()
-            .alpha(if (dragged) 0.35f else 1f)
+            .graphicsLayer {
+                alpha = presence
+                // Smaller while it is held elsewhere, and back to its size when it lands.
+                scaleX = 0.9f + 0.1f * (presence - 0.35f) / 0.65f
+                scaleY = scaleX
+            }
             .background(if (selected) colors.primaryContainer else colors.background, RoundedCornerShape(8.dp))
             .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
@@ -184,7 +194,7 @@ private fun PageCell(
 }
 
 @Composable
-private fun DropMarker(drag: PageDrag, grid: LazyGridState) {
+private fun DropMarker(drag: PageDrag, grid: LazyGridState, thumbnails: Thumbnails) {
     val density = LocalDensity.current
     val colors = MaterialTheme.colorScheme
     val items = grid.layoutInfo.visibleItemsInfo
@@ -206,15 +216,27 @@ private fun DropMarker(drag: PageDrag, grid: LazyGridState) {
                 .background(colors.primary, RoundedCornerShape(2.dp)),
         )
     }
-    Text(
-        if (drag.ids.size == 1) "1 page" else "${drag.ids.size} pages",
+    // Lifted off the grid: tilted, with a shadow, just beside the pointer so that the place below stays in view.
+    Box(
         Modifier
-            .offset { IntOffset(drag.position.x.roundToInt() + 16, drag.position.y.roundToInt() + 16) }
-            .background(colors.primary, RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp, vertical = 4.dp),
-        color = colors.onPrimary,
-        style = MaterialTheme.typography.labelLarge,
-    )
+            .offset { IntOffset(drag.position.x.roundToInt() + 12, drag.position.y.roundToInt() + 12) }
+            .graphicsLayer {
+                rotationZ = -3f
+                transformOrigin = TransformOrigin(0f, 0f)
+            },
+    ) {
+        Box(Modifier.size(HELD_WIDTH, HELD_HEIGHT), contentAlignment = Alignment.TopStart) {
+            PageThumbnail(drag.held, thumbnails, Modifier.shadow(8.dp).border(2.dp, colors.primary))
+        }
+        if (drag.ids.size > 1) {
+            Text(
+                "${drag.ids.size} pages",
+                Modifier.padding(6.dp).background(colors.primary, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 4.dp),
+                color = colors.onPrimary,
+                style = MaterialTheme.typography.labelLarge,
+            )
+        }
+    }
 }
 
 /** Reports where the pointer goes until it is lifted, before anything below sees it. False when it is lost. */
@@ -265,6 +287,8 @@ private val PADDING = 16.dp
 private val GAP = 16.dp
 private val CELL_WIDTH = 148.dp
 private val THUMBNAIL_HEIGHT = 180.dp
+private val HELD_WIDTH = 96.dp
+private val HELD_HEIGHT = 120.dp
 
 /** The part of the height near the top and bottom in which holding pages scrolls. */
 private const val AUTO_SCROLL_EDGE = 0.12f

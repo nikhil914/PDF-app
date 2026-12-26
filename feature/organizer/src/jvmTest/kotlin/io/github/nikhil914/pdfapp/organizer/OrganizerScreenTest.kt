@@ -72,6 +72,8 @@ class OrganizerScreenTest {
 
         fun tap(text: String) = test.onNodeWithText(text).performClick()
 
+        fun press(label: String) = test.onNodeWithContentDescription(label).performClick()
+
         /** The button of the open pane, which can share its name with one in the bar below it. */
         fun confirm(text: String) = test.onAllNodes(hasText(text) and hasClickAction()).onLast().performClick()
 
@@ -132,7 +134,7 @@ class OrganizerScreenTest {
         test.onNodeWithContentDescription("Page 1").performMouseInput { release() }
         test.waitForIdle()
         assertEquals(listOf(2, 3, 1, 4), order())
-        tap("Undo")
+        press("Undo: Move pages")
         test.waitForIdle()
         assertEquals(listOf(1, 2, 3, 4), order())
     }
@@ -150,6 +152,14 @@ class OrganizerScreenTest {
         assertEquals(listOf(2, 1, 3, 4), order())
         page(2).performClick()
         capture("organizer-phone")
+        tap("More")
+        capture("organizer-phone-more")
+        tap("Rotate left")
+        test.waitForIdle()
+        assertEquals(3, state.plan.pages[1].quarterTurns)
+        tap("Rotate right")
+        test.waitForIdle()
+        assertEquals(0, state.plan.pages[1].quarterTurns)
         tap("Rotate right")
         test.waitForIdle()
         assertEquals(1, state.plan.pages[1].quarterTurns)
@@ -168,6 +178,7 @@ class OrganizerScreenTest {
         capture("organizer-crop")
         confirm("Crop")
         test.waitForIdle()
+        press("Clear the selection")
         tap("Insert")
         tap("Grid page")
         test.waitForIdle()
@@ -181,7 +192,7 @@ class OrganizerScreenTest {
     @Test
     fun showsMarksBeforeAddingThem() = screen {
         for ((entry, name) in listOf("Watermark…" to "watermark", "Header, footer and page numbers…" to "header", "Text…" to "text")) {
-            tap("Add")
+            tap("Add to pages")
             tap(entry)
             awaitPreview()
             capture("organizer-$name")
@@ -196,19 +207,18 @@ class OrganizerScreenTest {
 
     @Test
     fun splitsAndCompresses() = screen {
-        tap("Document")
-        tap("Split into files…")
+        tap("Split")
         tap("Every few pages")
         capture("organizer-split")
-        tap("Split")
+        confirm("Split")
         idle()
         until("the files") { host.exported.size == 4 }
         tap("OK")
-        tap("Document")
-        tap("Make the file smaller…")
-        capture("organizer-compress")
         tap("Make smaller")
+        capture("organizer-compress")
+        confirm("Make smaller")
         until("the result") { state.message != null }
+        capture("organizer-result")
         tap("OK")
         until("the screen to close") { closed }
     }

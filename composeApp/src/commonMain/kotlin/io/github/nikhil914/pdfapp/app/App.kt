@@ -1,6 +1,5 @@
 package io.github.nikhil914.pdfapp.app
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
@@ -9,13 +8,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -31,12 +35,17 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -45,13 +54,18 @@ import androidx.compose.ui.unit.dp
 import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.data.LibraryData
 import io.github.nikhil914.pdfapp.data.RecentFile
+import io.github.nikhil914.pdfapp.data.ThemeChoice
 import io.github.nikhil914.pdfapp.designsystem.AppIcons
 import io.github.nikhil914.pdfapp.designsystem.BackStack
+import io.github.nikhil914.pdfapp.designsystem.IconAction
 import io.github.nikhil914.pdfapp.designsystem.LocalBackStack
 import io.github.nikhil914.pdfapp.designsystem.OnBack
 import io.github.nikhil914.pdfapp.designsystem.PdfAppTheme
+import io.github.nikhil914.pdfapp.designsystem.TouchTarget
 import io.github.nikhil914.pdfapp.library.LibraryActions
 import io.github.nikhil914.pdfapp.library.LibraryScreen
+import io.github.nikhil914.pdfapp.library.SettingsActions
+import io.github.nikhil914.pdfapp.library.SettingsScreen
 import io.github.nikhil914.pdfapp.organizer.OrganizerScreen
 import io.github.nikhil914.pdfapp.reader.ReaderScreen
 import io.github.nikhil914.pdfapp.scan.ScanScreen
@@ -66,9 +80,12 @@ fun App(
     actions: List<TabAction> = emptyList(),
     /** Shown on the start page in place of recent files, where files cannot be opened again. */
     welcome: String? = null,
+    /** Whether the device asks for dark colours. The user can choose otherwise. */
     dark: Boolean = isSystemInDarkTheme(),
     /** Tells the system's back button what there is to close. */
     back: BackStack = remember { BackStack() },
+    /** Told which colours the app uses, for what the system draws around it. */
+    onDark: (Boolean) -> Unit = {},
 ) = CompositionLocalProvider(LocalBackStack provides back) {
     val state by store.state.collectAsState()
     val saved by library.data.collectAsState()
@@ -76,7 +93,13 @@ fun App(
     val scan by store.scans.state.collectAsState()
     // The document stays open in its tab.
     OnBack(state.active != null) { store.show(null) }
-    PdfAppTheme(dark) {
+    val isDark = when (saved.appearance.theme) {
+        ThemeChoice.System -> dark
+        ThemeChoice.Light -> false
+        ThemeChoice.Dark -> true
+    }
+    LaunchedEffect(isDark) { onDark(isDark) }
+    PdfAppTheme(isDark, saved.appearance.reduceMotion) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(modifier.fillMaxSize()) {
                 if (state.tabs.isNotEmpty()) TabStrip(state, store)
@@ -88,7 +111,11 @@ fun App(
                 } else if (active == null && scan.open) {
                     ScanScreen(store.scans)
                 } else if (active == null) {
-                    if (state.ready) Home(store, saved, state.removed, welcome)
+                    if (state.settings) {
+                        Settings(store, saved) { store.show(null) }
+                    } else if (state.ready) {
+                        Home(store, saved, state.removed, welcome)
+                    }
                 } else {
                     key(active) {
                         val tab by active.state.collectAsState()
@@ -104,13 +131,7 @@ fun App(
         }
         state.password?.let { PasswordDialog(it, store::submitPassword, store::cancelPassword) }
         state.question?.let { QuestionDialog(it) }
-        state.error?.let { message ->
-            AlertDialog(
-                onDismissRequest = store::dismissError,
-                text = { Text(message) },
-                confirmButton = { TextButton(store::dismissError) { Text("OK") } },
-            )
-        }
+        state.problem?.let { ProblemDialog(it, store::dismissError) }
     }
 }
 
@@ -134,6 +155,7 @@ private fun Home(store: AppStore, saved: LibraryData, removed: RecentFile?, welc
                 onRemovalSettled = store::settleRemoval,
                 onSettings = store::setHome,
                 onIntroduced = store::finishIntroduction,
+                onOpenSettings = store::showSettings,
             )
         },
         preview = { previews?.find(it.location) },
@@ -142,46 +164,115 @@ private fun Home(store: AppStore, saved: LibraryData, removed: RecentFile?, welc
     )
 }
 
+@Composable
+private fun Settings(store: AppStore, saved: LibraryData, onClose: () -> Unit) {
+    val tools by store.toolbox.settings.collectAsState()
+    val previews = store.previews
+    val version = previews?.version?.collectAsState()?.value ?: 0
+    val pictures by produceState<Long?>(null, version) { value = previews?.size() }
+    SettingsScreen(
+        appearance = saved.appearance,
+        readingMode = saved.settings.readingMode,
+        author = tools.author,
+        penOnly = tools.penOnly,
+        pictures = pictures?.let { if (it == 0L) "" else readableSize(it) },
+        actions = remember(store) {
+            SettingsActions(
+                onAppearance = store::setAppearance,
+                onReadingMode = store::setReadingMode,
+                onAuthor = { name -> store.changeTools { it.copy(author = name) } },
+                onPenOnly = { only -> store.changeTools { it.copy(penOnly = only) } },
+                onClearPictures = store::clearPreviews,
+            )
+        },
+        onClose = onClose,
+    )
+}
+
+private fun readableSize(bytes: Long): String =
+    if (bytes < 1_000_000) "${(bytes + 999) / 1000} KB" else "${bytes / 1_000_000}.${bytes % 1_000_000 / 100_000} MB"
+
 /** A document must not be able to start other programs or open local files. */
 internal fun isSafeLink(uri: String): Boolean =
     uri.substringBefore(':', "").lowercase() in setOf("http", "https", "mailto")
 
 @Composable
 private fun TabStrip(state: AppState, store: AppStore) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+    val colors = MaterialTheme.colorScheme
+    Surface(color = colors.surfaceContainer) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ store.show(null) }) {
-                Icon(
-                    AppIcons.Home,
-                    "Start page",
-                    tint = if (state.active == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            IconAction(
+                AppIcons.Home,
+                "Start page",
+                { store.show(null) },
+                tint = if (state.active == null) colors.primary else colors.onSurfaceVariant,
+            )
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
-                for (tab in state.tabs) {
-                    val selected = tab == state.active
-                    val shown by tab.state.collectAsState()
-                    val editor by tab.editor.state.collectAsState()
-                    Row(
-                        Modifier
-                            .background(if (selected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer)
-                            .clickable { store.show(tab) }
-                            .padding(start = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            if (editor.isModified) "• ${shown.name}" else shown.name,
-                            Modifier.widthIn(max = 200.dp),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                        IconButton({ store.close(tab) }) { Icon(AppIcons.Close, "Close ${shown.name}", Modifier.size(16.dp)) }
-                    }
-                }
+                for (tab in state.tabs) key(tab) { Tab(tab, selected = tab == state.active, store) }
             }
         }
     }
+}
+
+@Composable
+private fun Tab(tab: DocumentTab, selected: Boolean, store: AppStore) {
+    val colors = MaterialTheme.colorScheme
+    val shown by tab.state.collectAsState()
+    val editor by tab.editor.state.collectAsState()
+    val bringIntoView = remember { BringIntoViewRequester() }
+    LaunchedEffect(selected) { if (selected) bringIntoView.bringIntoView() }
+    Row(
+        Modifier
+            .bringIntoViewRequester(bringIntoView)
+            .heightIn(min = TouchTarget)
+            .background(if (selected) colors.surface else colors.surfaceContainer)
+            .drawBehind {
+                if (selected) drawRect(colors.primary, Offset(0f, size.height - MARK.toPx()), Size(size.width, MARK.toPx()))
+            }
+            .selectable(selected, role = Role.Tab) { store.show(tab) }
+            .padding(start = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            if (editor.isModified) "• ${shown.name}" else shown.name,
+            Modifier.widthIn(max = 200.dp),
+            color = if (selected) colors.onSurface else colors.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.labelLarge,
+        )
+        IconButton({ store.close(tab) }, Modifier.size(TouchTarget)) {
+            Icon(AppIcons.Close, "Close ${shown.name}", Modifier.size(16.dp), tint = colors.onSurfaceVariant)
+        }
+    }
+}
+
+/** How thick the line below the active tab is. */
+private val MARK = 3.dp
+
+/** Says what happened, and offers the one step that helps. */
+@Composable
+private fun ProblemDialog(problem: Problem, onDismiss: () -> Unit) {
+    val title = problem.title
+    val action = problem.action
+    val close = @Composable { TextButton(onDismiss) { Text(if (action == null) "OK" else "Close") } }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = title?.let { { Icon(AppIcons.Warning, null, tint = MaterialTheme.colorScheme.error) } },
+        title = title?.let { { Text(it) } },
+        text = { Text(problem.text) },
+        confirmButton = {
+            if (action == null) {
+                close()
+            } else {
+                Button({
+                    onDismiss()
+                    problem.onAction()
+                }) { Text(action) }
+            }
+        },
+        dismissButton = if (action == null) null else close,
+    )
 }
 
 @Composable
@@ -191,6 +282,7 @@ private fun PasswordDialog(request: PasswordRequest, onSubmit: (String) -> Unit,
     LaunchedEffect(Unit) { focus.requestFocus() }
     AlertDialog(
         onDismissRequest = onCancel,
+        icon = { Icon(AppIcons.Lock, null) },
         title = { Text("Password needed") },
         text = {
             Box {
@@ -198,7 +290,7 @@ private fun PasswordDialog(request: PasswordRequest, onSubmit: (String) -> Unit,
                     password,
                     { password = it },
                     label = { Text(request.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    supportingText = { if (request.wrong) Text("That password did not work.") },
+                    supportingText = { if (request.wrong) Text("That password did not work. Check capital letters and try again.") },
                     isError = request.wrong,
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
@@ -208,7 +300,7 @@ private fun PasswordDialog(request: PasswordRequest, onSubmit: (String) -> Unit,
                 )
             }
         },
-        confirmButton = { TextButton({ onSubmit(password) }) { Text("Open") } },
+        confirmButton = { Button({ onSubmit(password) }, enabled = password.isNotEmpty()) { Text("Open") } },
         dismissButton = { TextButton(onCancel) { Text("Cancel") } },
     )
 }

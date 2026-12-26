@@ -2,16 +2,19 @@ package io.github.nikhil914.pdfapp.app
 
 import io.github.nikhil914.pdfapp.ai.AiConnections
 import io.github.nikhil914.pdfapp.app.resources.Res
+import io.github.nikhil914.pdfapp.data.Appearance
 import io.github.nikhil914.pdfapp.data.HomeSettings
 import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.data.ReaderSettings
 import io.github.nikhil914.pdfapp.data.RecentFile
 import io.github.nikhil914.pdfapp.domain.LayoutOptions
+import io.github.nikhil914.pdfapp.domain.ReadingMode
 import io.github.nikhil914.pdfapp.editing.DocumentEditor
 import io.github.nikhil914.pdfapp.editing.Drafts
 import io.github.nikhil914.pdfapp.editing.PageShift
 import io.github.nikhil914.pdfapp.editing.RestoredDraft
 import io.github.nikhil914.pdfapp.editing.exchange.ExchangeException
+import io.github.nikhil914.pdfapp.editing.tools.ToolSettings
 import io.github.nikhil914.pdfapp.engine.DocumentFile
 import io.github.nikhil914.pdfapp.engine.PdfAnnotator
 import io.github.nikhil914.pdfapp.engine.PdfDocumentHandle
@@ -72,19 +75,32 @@ class Question(val name: String, val kind: Kind) {
     internal suspend fun await() = answer.await()
 }
 
+/** Something to tell the user, with the one step that helps most. */
+class Problem(
+    val text: String,
+    val title: String? = null,
+    /** What the button for [onAction] says; null when there is nothing to do but read it. */
+    val action: String? = null,
+    val onAction: () -> Unit = {},
+)
+
 data class AppState(
     /** The library has been read, so the start page can say what is in it. */
     val ready: Boolean = false,
     val tabs: List<DocumentTab> = emptyList(),
     /** The open tab, or null while the library is shown. */
     val active: DocumentTab? = null,
+    /** The settings lie over the start page. */
+    val settings: Boolean = false,
     val opening: Boolean = false,
     val password: PasswordRequest? = null,
     val question: Question? = null,
-    val error: String? = null,
+    val problem: Problem? = null,
     /** Taken off the start page just now, and still easy to bring back. */
     val removed: RecentFile? = null,
-)
+) {
+    val error: String? get() = problem?.text
+}
 
 /** Open documents and what connects them to files and the library. [scope] must run on the UI thread. */
 class AppStore(
@@ -170,8 +186,14 @@ class AppStore(
                 }
                 openFile(Opening(location, file, null), null)
             } catch (failure: FileAccessException) {
-                val kept = attempt(DRAFT_UNREADABLE) { location in drafts.locations() } == true
-                fail(failure.message.orEmpty() + if (kept) " Your unsaved changes to it are kept until you open it again." else "")
+                val kept = attempt(DRAFT_UNREADABLE) { location in drafts.locations() }
+                val text = failure.message.orEmpty() + if (kept == true) " Your unsaved changes to it are kept until you open it again." else ""
+                // Taking it off the list would give up its unsaved changes too, so it must be certain that there are none.
+                if (kept == false && library.find(location) != null) {
+                    report(Problem(text, CANNOT_OPEN, "Remove from the list") { forget(location) })
+                } else {
+                    report(Problem(text, CANNOT_OPEN, CHOOSE_ANOTHER, ::pick))
+                }
             } finally {
                 mutableState.update { it.copy(opening = false) }
                 if (locked == null && waiting?.first == location) waiting = null
@@ -258,7 +280,9 @@ class AppStore(
         mutableState.update { it.copy(password = null) }
     }
 
-    fun show(tab: DocumentTab?) = mutableState.update { it.copy(active = tab) }
+    fun show(tab: DocumentTab?) = mutableState.update { it.copy(active = tab, settings = false) }
+
+    fun showSettings() = mutableState.update { it.copy(active = null, settings = true) }
 
     /** Closes [tab], first asking what to do with unsaved changes. */
     fun close(tab: DocumentTab) {
@@ -367,6 +391,29 @@ class AppStore(
         scope.launch { attempt(PLACE_UNSAVED) { library.setHome(home) } }
     }
 
+    fun setAppearance(appearance: Appearance) {
+        scope.launch { attempt(PLACE_UNSAVED) { library.setAppearance(appearance) } }
+    }
+
+    /** Sets the colours that documents open with. Those that are open keep theirs. */
+    fun setReadingMode(mode: ReadingMode) {
+        scope.launch { attempt(PLACE_UNSAVED) { library.setSettings(library.data.value.settings.copy(readingMode = mode)) } }
+    }
+
+    /** Changes what the annotation tools share, in open documents too. */
+    fun changeTools(change: (ToolSettings) -> ToolSettings) {
+        val changed = change(toolbox.settings.value)
+        for (tab in state.value.tabs) tab.tools.change(change(tab.tools.state.value.settings))
+        toolbox.change(changed)
+    }
+
+    fun clearPreviews() {
+        scope.launch {
+            previewJobs.values.toList().forEach { it.cancelAndJoin() }
+            previews?.clear()
+        }
+    }
+
     fun finishIntroduction() {
         scope.launch { attempt(PLACE_UNSAVED) { library.setIntroduced() } }
     }
@@ -396,9 +443,11 @@ class AppStore(
         }
     }
 
-    fun dismissError() = mutableState.update { it.copy(error = null) }
+    fun dismissError() = mutableState.update { it.copy(problem = null) }
 
-    fun fail(message: String) = mutableState.update { it.copy(error = message) }
+    fun fail(message: String) = report(Problem(message))
+
+    fun report(problem: Problem) = mutableState.update { it.copy(problem = problem) }
 
     /** Asks about unsaved changes, then closes every tab. False when the user chose to stay. */
     suspend fun shutDown(): Boolean {
@@ -467,7 +516,8 @@ class AppStore(
         if (!commit(tab)) return false
         val location = files.pickSave(tab.name) ?: return false
         if (state.value.tabs.any { it !== tab && it.location == location }) {
-            fail("That file is open in another tab. Close it first or choose another name.")
+            val text = "That file is open in another tab. Close it first or choose another name."
+            report(Problem(text, NOT_SAVED, "Choose another name") { saveAs(tab) })
             return false
         }
         if (!write(tab, location)) return false
@@ -497,10 +547,10 @@ class AppStore(
             attempt(PLACE_UNSAVED) { library.setLocked(location, file.password != null) }
             renewPreview(location, file)
         } catch (failure: FileAccessException) {
-            fail(failure.message.orEmpty())
+            report(Problem(failure.message.orEmpty(), NOT_SAVED, "Save as…") { saveAs(tab) })
             return false
         } catch (failure: PdfEditException) {
-            fail(failure.message.orEmpty())
+            report(Problem(failure.message.orEmpty(), NOT_SAVED))
             return false
         } finally {
             tab.mutableState.update { it.copy(saving = false) }
@@ -526,8 +576,9 @@ class AppStore(
                     val request = PasswordRequest(location, file.name, wrong = password != null)
                     mutableState.update { it.copy(password = request) }
                 }
-                Reason.Damaged -> fail("${file.name} is damaged or is not a PDF.")
-                Reason.Unsupported -> fail("${file.name} uses a kind of protection this app cannot open.")
+                Reason.Damaged -> report(Problem("${file.name} is damaged or is not a PDF.", CANNOT_OPEN, CHOOSE_ANOTHER, ::pick))
+                Reason.Unsupported ->
+                    report(Problem("${file.name} uses a kind of protection this app cannot open.", CANNOT_OPEN, CHOOSE_ANOTHER, ::pick))
             }
             return
         }
@@ -560,7 +611,7 @@ class AppStore(
             origin = location to drafts.origin(file.bytes, content),
         )
         watchers[tab] = scope.launch { watch(tab, draft) }.apply { invokeOnCompletion { toolsJob.cancel() } }
-        mutableState.update { it.copy(tabs = it.tabs + tab, active = tab, password = null) }
+        mutableState.update { it.copy(tabs = it.tabs + tab, active = tab, settings = false, password = null) }
         begin(tab)
         if (scanned == location) {
             scanned = null
@@ -666,7 +717,8 @@ class AppStore(
         val document = try {
             engine.open(file.bytes, file.password)
         } catch (failure: PdfOpenException) {
-            fail("The changed document could not be shown (${failure.reason}). Undo the last step to go on.")
+            val text = "The changed document could not be shown (${failure.reason}). Undo the last step to go on."
+            report(Problem(text, "The pages could not be drawn", "Undo") { undo(tab) })
             return
         }
         val old = tab.session
@@ -738,7 +790,10 @@ class AppStore(
         /** Files that are not opened a second time just for a picture. */
         const val LARGE = 64 shl 20
         const val OTHER_VERSION = "changed since the draft"
-        const val PLACE_UNSAVED = "Your reading position could not be saved"
+        const val PLACE_UNSAVED = "Your reading position and settings could not be saved"
+        const val CANNOT_OPEN = "Cannot open this file"
+        const val CHOOSE_ANOTHER = "Choose another file"
+        const val NOT_SAVED = "Not saved"
         const val DRAFT_UNREADABLE = "The backup of unsaved changes could not be used"
     }
 }
