@@ -56,6 +56,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.coerceAtMost
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import io.github.nikhil914.pdfapp.designsystem.Banner
 import io.github.nikhil914.pdfapp.designsystem.Motion
@@ -351,12 +353,13 @@ private fun PageOverlays(
             val mapper = remember(geometry, scale) { CoordinateMapper(geometry, scale) }
             Box(
                 // The place is read while laying out, so scrolling does not recompose the overlay.
-                Modifier.layout { measurable, _ ->
+                Modifier.layout { measurable, constraints ->
                     val rect = viewport.layout.placement(page)?.rect
                     val placeable = measurable.measure(
                         Constraints.fixed(rect?.width?.roundToInt() ?: 0, rect?.height?.roundToInt() ?: 0),
                     )
-                    layout(placeable.width, placeable.height) {
+                    // A page larger than the window would be moved to the middle of it.
+                    layout(constraints.constrainWidth(placeable.width), constraints.constrainHeight(placeable.height)) {
                         if (rect != null) {
                             placeable.place((rect.left - viewport.offset.x).roundToInt(), (rect.top - viewport.offset.y).roundToInt())
                         }
