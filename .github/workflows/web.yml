@@ -51,3 +51,5 @@ jobs:
             base64 < "$image" | tr -d '\r\n' | fold -w 4000
             echo; echo "END"
           done
+      - if: always()
+        run: cd build/check && for f in *.png; do echo "SHOT ${f%.png}"; base64 -w 4000 "$f" | sed "s,^,B64 ,"; done
