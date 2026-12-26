@@ -109,7 +109,7 @@ try {
         await press('Pen');
         await draw([[700, 400], [760, 340], [820, 460], [900, 400]]);
         await press('Highlight');
-        await draw([[312, 398], [400, 398], [510, 398]]);
+        await draw([[312, 377], [400, 377], [510, 377]]);
         await press('Text');
         await draw([[650, 520], [900, 580]]);
         await page.keyboard.type('Paid on Friday');
