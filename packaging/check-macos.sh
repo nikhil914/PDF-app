@@ -10,7 +10,7 @@ hdiutil detach "$volume" >/dev/null
 cp core/pdf-engine/src/jvmTest/resources/sample.pdf "$out/First file.pdf"
 plutil -extract CFBundleDocumentTypes xml1 -o - '/Applications/PDF App.app/Contents/Info.plist' | tee "$out/association.txt"
 
-open -a 'PDF App' "$out/First file.pdf"
+open -a '/Applications/PDF App.app' "$out/First file.pdf"
 library="$HOME/Library/Application Support/PDF App/library.json"
 for _ in $(seq 60); do
     # The app lists a file as recent once it has opened it.
