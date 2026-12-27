@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
@@ -91,7 +92,6 @@ import io.github.nikhil914.pdfapp.domain.LinkTarget
 import io.github.nikhil914.pdfapp.reader.resources.Res
 import io.github.nikhil914.pdfapp.reader.resources.close_side
 import io.github.nikhil914.pdfapp.reader.resources.divider
-import io.github.nikhil914.pdfapp.reader.resources.leave_pair
 import io.github.nikhil914.pdfapp.reader.resources.page_of
 import io.github.nikhil914.pdfapp.reader.resources.scroll_together
 import io.github.nikhil914.pdfapp.reader.resources.show_other_here
@@ -442,16 +442,35 @@ private fun LinkButton(pair: ReaderPair) = IconToggleButton(
     ),
 ) { Icon(AppIcons.Link, stringResource(Res.string.scroll_together)) }
 
-/** Between two documents above each other: moves up and down, and holds what concerns both. */
+/** Between two documents above each other: moves up and down, and has the name of the lower one. */
 @Composable
 private fun MiddleBar(pair: ReaderPair, extent: Int) = Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+    val lower = pair.second.title
+    val colors = MaterialTheme.colorScheme
     Row(Modifier.fillMaxSize().movesDivider(pair, extent, MIDDLE_BAR, Orientation.Vertical), verticalAlignment = Alignment.CenterVertically) {
         LinkButton(pair)
         IconAction(AppIcons.Swap, stringResource(Res.string.swap_sides), pair.onSwap)
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Handle(Modifier.size(40.dp, 4.dp)) }
-        // The one in use has its name at the top, so this is about the other one.
-        ChoiceButton(pair, !pair.secondInUse)
-        IconAction(AppIcons.Close, stringResource(Res.string.leave_pair), { pair.onClose(!pair.secondInUse) })
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .selectable(pair.secondInUse, role = Role.Tab) { pair.onUse(true) }
+                .padding(top = Space.Small),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Handle(Modifier.size(40.dp, 4.dp))
+            Text(
+                lower,
+                Modifier.weight(1f).wrapContentHeight(),
+                color = if (pair.secondInUse) colors.onSurface else colors.onSurfaceVariant,
+                fontWeight = if (pair.secondInUse) FontWeight.Bold else null,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = MaterialTheme.typography.labelMedium,
+            )
+        }
+        ChoiceButton(pair, second = true)
+        IconAction(AppIcons.Close, stringResource(Res.string.close_side, lower), { pair.onClose(true) }, tint = colors.onSurfaceVariant)
     }
 }
 

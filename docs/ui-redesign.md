@@ -106,9 +106,9 @@ The start page shows the top of the first page. These pictures are small JPEG fi
 
 Two documents, or two places in one, share one set of bars, which act on the side in use. Two sets would take a third of a window and leave the question which one a tool belongs to.
 
-- The side in use has a blue edge, and on wide screens a bold name above it. Pressing anywhere in a side makes it the one in use, and what the press lands on works at once: a pen draws its line, a field takes the text. F6 goes to the other side.
+- The side in use has an edge in the accent colour and a bold name. Pressing anywhere in a side makes it the one in use, and what the press lands on works at once: a pen draws its line, a field takes the text. F6 goes to the other side.
 - The open panel, the chosen tool and the questions to the AI go along to the other side, so nothing around the pages moves.
 - Scrolling together keeps both as far apart as they are when it is switched on, counted in pages. It works between different page sizes, zooms and layouts. To line two versions up, switch it off, move one, and switch it on again.
-- Left and right from 600 dp on. Below that top and bottom, with one bar between them that is also the divider. The bars of a phone go away while reading on, as with one document.
+- Left and right from 600 dp on. Below that top and bottom, with one bar between them that is the divider and has the name of the lower document. The bars of a phone go away while reading on, as with one document.
 - Back leaves the view before it leaves the document. Showing another tab keeps the view for later.
 - A second place in the same document reads the same open file, so it takes no more memory than its pictures. Both sides together keep to the memory for pictures that one document has.
