@@ -66,6 +66,9 @@ sealed interface ReaderAction {
 
     data object ToggleBookmark : ReaderAction
 
+    /** Replaces all bookmarks, given in page order. */
+    data class SetBookmarks(val pages: List<Int>) : ReaderAction
+
     /** Finds [query], and goes to the first hit when [reveal] is set. */
     data class Search(val query: SearchQuery, val reveal: Boolean = true) : ReaderAction
 

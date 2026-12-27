@@ -8,7 +8,7 @@ import androidx.compose.runtime.remember
 import io.github.nikhil914.pdfapp.data.TextStorage
 import io.github.nikhil914.pdfapp.engine.RenderPriority
 import io.github.nikhil914.pdfapp.readaloud.PlayerBar
-import io.github.nikhil914.pdfapp.readaloud.rememberSpeechFollower
+import io.github.nikhil914.pdfapp.readaloud.SpeechFollower
 import io.github.nikhil914.pdfapp.reader.ReaderSession
 import io.github.nikhil914.pdfapp.speech.Narrator
 import io.github.nikhil914.pdfapp.speech.SpeechEngine
@@ -36,9 +36,9 @@ internal class SpokenTab(val tab: DocumentTab) : SpokenDocument {
     }
 }
 
-/** Reads [tab] from the page on screen, or stops when it is being read. */
-internal fun Narrator.toggle(tab: DocumentTab) =
-    if (state.value.document === tab.spoken) stop() else start(tab.spoken, tab.session.store.state.value.currentPage)
+/** Reads [tab] from the page that [session] shows, or stops when it is being read. */
+internal fun Narrator.toggle(tab: DocumentTab, session: ReaderSession) =
+    if (state.value.document === tab.spoken) stop() else start(tab.spoken, session.store.state.value.currentPage)
 
 /** Whether [tab], or any document when it is null, is being read. Does not change with every word. */
 @Composable
@@ -49,8 +49,7 @@ internal fun Narrator.isReading(tab: DocumentTab? = null): Boolean {
 
 /** The controls below the pages of [tab], which need not be what is read. */
 @Composable
-internal fun PlayerOver(narrator: Narrator, tab: DocumentTab, session: ReaderSession, store: AppStore) {
-    val follower = rememberSpeechFollower(narrator, tab.spoken, session)
+internal fun PlayerOver(narrator: Narrator, follower: SpeechFollower, tab: DocumentTab, store: AppStore) {
     if (narrator.isReading(tab)) {
         PlayerBar(narrator, isHere = true, follower.isAway, follower::goBack)
     } else {

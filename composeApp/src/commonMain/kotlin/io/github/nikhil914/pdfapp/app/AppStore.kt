@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -91,6 +92,8 @@ data class AppState(
     val tabs: List<DocumentTab> = emptyList(),
     /** The open tab, or null while the library is shown. */
     val active: DocumentTab? = null,
+    /** Kept while a tab that is not in it is shown. */
+    val sideBySide: SideBySide? = null,
     /** The settings lie over the start page. */
     val settings: Boolean = false,
     val opening: Boolean = false,
@@ -101,6 +104,12 @@ data class AppState(
     val removed: RecentFile? = null,
 ) {
     val error: String? get() = problem?.text
+
+    /** The side by side view when it is on screen. */
+    val pair: SideBySide? get() = sideBySide?.takeIf { active != null && active in it }
+
+    /** The session of [tab] that is on screen, or its own one when it is not. */
+    internal fun sessionOf(tab: DocumentTab): ReaderSession = tab.state.value.sessionAt(again = sideBySide?.inUse == Side(tab, again = true))
 }
 
 /** Open documents and what connects them to files and the library. [scope] must run on the UI thread. */
@@ -130,6 +139,7 @@ class AppStore(
     val organizers = Organizers(engine, editor, files, this, scope, today)
     val narrator: Narrator? = speech?.let { Narrator(it.engine, it.storage, scope) }
     private val mutableState = MutableStateFlow(AppState())
+    val sideBySide = SideBySideStore(mutableState, scope, files, ::open)
     private val watchers = HashMap<DocumentTab, Job>()
     private val questions = Mutex()
     private val loaded = scope.launch {
@@ -195,6 +205,7 @@ class AppStore(
             } finally {
                 mutableState.update { it.copy(opening = false) }
                 if (locked == null && waiting?.first == location) waiting = null
+                if (locked == null) sideBySide.forget(location)
             }
         }
     }
@@ -279,12 +290,20 @@ class AppStore(
     }
 
     fun cancelPassword() {
+        locked?.let { sideBySide.forget(it.location) }
         locked = null
         waiting = null
         mutableState.update { it.copy(password = null) }
     }
 
-    fun show(tab: DocumentTab?) = mutableState.update { it.copy(active = tab, settings = false) }
+    fun show(tab: DocumentTab?) {
+        val pair = state.value.pair
+        if (pair != null && tab === pair.other.tab && tab !== pair.inUse.tab && sideBySide.use(!pair.secondInUse)) return
+        mutableState.update { state ->
+            val kept = state.sideBySide?.let { if (tab === it.other.tab && tab !== it.inUse.tab) it.copy(secondInUse = !it.secondInUse) else it }
+            state.copy(active = tab, settings = false, sideBySide = kept)
+        }
+    }
 
     fun showSettings() = mutableState.update { it.copy(active = null, settings = true) }
 
@@ -598,14 +617,17 @@ class AppStore(
             editor = editor,
             tools = toolbox.tools(editor),
             security = security.storeFor(editor, CoroutineScope(scope.coroutineContext + toolsJob)),
-            assistant = { tab -> ai?.let { assistantFor(tab, it, CoroutineScope(scope.coroutineContext + toolsJob)) } },
+            assistant = { tab ->
+                ai?.let { assistantFor(tab, it, CoroutineScope(scope.coroutineContext + toolsJob)) { state.value.sessionOf(tab) } }
+            },
             // An edited copy of an older file must not replace the newer one without a question.
             version = if (changed && draft.originChanged) OTHER_VERSION else if (location == SAMPLE) null else files.version(location),
             savedFile = content.takeUnless { changed },
             origin = location to drafts.origin(file.bytes, content),
         )
         watchers[tab] = scope.launch { watch(tab, draft) }.apply { invokeOnCompletion { toolsJob.cancel() } }
-        mutableState.update { it.copy(tabs = it.tabs + tab, active = tab, settings = false, password = null) }
+        mutableState.update { it.copy(tabs = it.tabs + tab, password = null) }
+        if (!sideBySide.arrived(tab)) show(tab)
         begin(tab)
     }
 
@@ -646,7 +668,7 @@ class AppStore(
 
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     private suspend fun watch(tab: DocumentTab, draft: RestoredDraft?) = coroutineScope {
-        val reader = tab.state.map { it.session }.distinctUntilChanged().flatMapLatest { it.store.state }
+        val reader = combine(state, tab.state) { app, _ -> app.sessionOf(tab) }.distinctUntilChanged().flatMapLatest { it.store.state }
         launch {
             tab.editor.load()
             // Before drafts are kept again, or the one just found would be dropped as out of date.
@@ -657,11 +679,19 @@ class AppStore(
         launch {
             reader.map { it.settings() }.distinctUntilChanged().drop(1).collect { attempt(PLACE_UNSAVED) { library.setSettings(it) } }
         }
+        launch { tab.state.map { it.session to it.second }.distinctUntilChanged().collectLatest { (one, other) -> if (other != null) shareBookmarks(one, other) } }
         launch {
             reader.map { it.currentPage to it.bookmarks }.distinctUntilChanged().drop(1).debounce(SAVE_PAUSE)
                 .collect { savePlace(tab) }
         }
         Unit
+    }
+
+    /** Both places in a document have the same bookmarks. */
+    private suspend fun shareBookmarks(one: ReaderSession, other: ReaderSession): Unit = coroutineScope {
+        for ((from, to) in listOf(one to other, other to one)) launch {
+            from.store.state.map { it.bookmarks }.distinctUntilChanged().drop(1).collect { to.store.dispatch(ReaderAction.SetBookmarks(it)) }
+        }
     }
 
     private fun restore(tab: DocumentTab, draft: RestoredDraft) {
@@ -703,13 +733,13 @@ class AppStore(
         }
     }
 
-    private suspend fun reopen(tab: DocumentTab, file: DocumentFile, shifts: List<PageShift?>) {
+    private suspend fun reopen(tab: DocumentTab, file: DocumentFile, shifts: List<PageShift?>): Unit = tab.views.withLock {
         val document = try {
             engine.open(file.bytes, file.password)
         } catch (failure: PdfOpenException) {
             val text = "The changed document could not be shown (${failure.reason}). Undo the last step to go on."
             report(Problem(text, "The pages could not be drawn", "Undo") { undo(tab) })
-            return
+            return@withLock
         }
         val old = tab.session
         val state = old.store.state.value
@@ -717,26 +747,40 @@ class AppStore(
             if (at == null || shift == null) at else shift.follow(at)
         }
         // When the page itself is gone, the nearest one before it is the least surprising place.
-        val page = (state.currentPage downTo 0).firstNotNullOfOrNull(::follow) ?: 0
+        fun followOrBefore(page: Int): Int = (page downTo 0).firstNotNullOfOrNull(::follow) ?: 0
+        val page = followOrBefore(state.currentPage)
         val next = session(document, tab.name, page, state.layout, state.settings(), state.bookmarks.mapNotNull(::follow).sorted())
+        val oldSecond = tab.state.value.second
+        val nextSecond = oldSecond?.let { next.secondView(it, followOrBefore(it.store.state.value.currentPage)) }
         try {
-            next.continueFrom(old, page)
-            tab.mutableState.update { it.copy(session = next) }
+            coroutineScope {
+                launch { next.continueFrom(old, page) }
+                if (nextSecond != null && oldSecond != null) launch { nextSecond.continueFrom(oldSecond, followOrBefore(oldSecond.store.state.value.currentPage)) }
+            }
+            tab.mutableState.update { it.copy(session = next, second = nextSecond) }
             val cleared = tab.editor.state.value.clearedHistory
             tab.assistant?.documentChanged(state.pageCount, forget = cleared != tab.seenClearedHistory, follow = ::follow)
             tab.seenClearedHistory = cleared
             narrator?.documentChanged(tab.spoken, ::follow)
         } finally {
-            withContext(NonCancellable) { (if (tab.session === next) old else next).close() }
+            withContext(NonCancellable) {
+                (if (tab.session === next) listOf(old, oldSecond) else listOf(next, nextSecond)).forEach { it?.close() }
+            }
         }
     }
 
     private suspend fun remove(tab: DocumentTab) {
+        val shown = state.value.sessionOf(tab)
         mutableState.update { state ->
             val index = state.tabs.indexOf(tab)
             if (index < 0) return@update state
             val tabs = state.tabs - tab
-            state.copy(tabs = tabs, active = if (state.active == tab) tabs.getOrNull(index.coerceAtMost(tabs.lastIndex)) else state.active)
+            val beside = state.pair?.sides?.find { it.tab !== tab }?.tab
+            state.copy(
+                tabs = tabs,
+                active = if (state.active == tab) beside ?: tabs.getOrNull(index.coerceAtMost(tabs.lastIndex)) else state.active,
+                sideBySide = state.sideBySide?.takeIf { tab !in it },
+            )
         }
         // Null when it is already being closed.
         val watcher = watchers.remove(tab) ?: return
@@ -745,14 +789,15 @@ class AppStore(
         watcher.cancelAndJoin()
         // By now the changes are saved, or were given up.
         attempt(DRAFT_UNREADABLE) { drafts.discard(tab.origin.value.first) }
-        savePlace(tab)
+        savePlace(tab, shown)
+        tab.state.value.second?.close()
         tab.session.close()
     }
 
-    private suspend fun savePlace(tab: DocumentTab) = attempt(PLACE_UNSAVED) {
+    private suspend fun savePlace(tab: DocumentTab, session: ReaderSession = state.value.sessionOf(tab)) = attempt(PLACE_UNSAVED) {
         // A page number of an unsaved version can mean another page in the file on disk.
         if (tab.editor.state.value.file !== tab.savedFile) return@attempt
-        val reader = tab.session.store.state.value
+        val reader = session.store.state.value
         library.setPage(tab.location, reader.currentPage)
         library.setBookmarks(tab.location, reader.bookmarks)
     }

@@ -67,6 +67,7 @@ class ReaderStore(
                 val page = state.currentPage
                 state.copy(bookmarks = if (page in state.bookmarks) state.bookmarks - page else (state.bookmarks + page).sorted())
             }
+            is ReaderAction.SetBookmarks -> mutableState.update { it.copy(bookmarks = action.pages) }
             is ReaderAction.Search -> search(action.query, action.reveal)
             is ReaderAction.StepSearch -> step(if (action.forward) 1 else -1)
             is ReaderAction.SelectHit -> mutableState.update {

@@ -29,7 +29,7 @@ expect fun RasterImage.toImageBitmap(): ImageBitmap
 class PageImages(
     private val document: PdfDocumentHandle,
     private val scope: CoroutineScope,
-    budgetBytes: Long,
+    private val budgetBytes: Long,
 ) {
     private val tiles = ByteLruCache<TileKey, ImageBitmap>(budgetBytes * 3 / 4, ::bytesOf)
     private val previews = ByteLruCache<Int, ImageBitmap>(budgetBytes / 4, ::bytesOf)
@@ -95,6 +95,12 @@ class PageImages(
         tileJobs.keys.filter { it.page in pages }.forEach { tileJobs.remove(it)?.cancel() }
         previewJobs.keys.filter { it in pages }.forEach { previewJobs.remove(it)?.cancel() }
         show(viewportTiles, viewportPages)
+    }
+
+    /** Splits the memory budget with other documents, so that [onScreen] of them together stay within it. */
+    fun share(onScreen: Int) {
+        // Previews keep theirs: a panel with small pages shows as many of them as before.
+        tiles.maxBytes = budgetBytes / onScreen - previews.maxBytes
     }
 
     fun showThumbnails(pages: List<Int>) {

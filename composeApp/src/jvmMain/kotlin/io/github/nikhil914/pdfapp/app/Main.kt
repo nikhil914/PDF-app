@@ -173,7 +173,7 @@ private fun copy(text: String) {
 private fun FrameWindowScope.AppMenu(store: AppStore, state: AppState, onPrint: (DocumentTab) -> Unit) {
     val scope = rememberCoroutineScope()
     val tab = state.active
-    val session = tab?.state?.collectAsState()?.value?.session
+    val session = tab?.state?.collectAsState()?.value?.sessionAt(again = state.pair?.inUse?.again == true)
     val editor = tab?.editor?.state?.collectAsState()?.value
     val open = tab != null
     val organizer = tab?.let { store.organizers.state.collectAsState().value[it] }
@@ -210,7 +210,7 @@ private fun FrameWindowScope.AppMenu(store: AppStore, state: AppState, onPrint: 
             store.narrator?.let { narrator ->
                 val isRead = tab != null && narrator.isReading(tab)
                 Item(if (isRead) "Stop reading aloud" else "Read aloud", enabled = open && organizer == null, shortcut = shortcut(Key.U, shift = true)) {
-                    tab?.let(narrator::toggle)
+                    if (tab != null && session != null) narrator.toggle(tab, session)
                 }
             }
             Item("Zoom in", enabled = open, shortcut = shortcut(Key.Equals)) { session?.viewport?.zoomIn() }
@@ -218,6 +218,20 @@ private fun FrameWindowScope.AppMenu(store: AppStore, state: AppState, onPrint: 
             Item("Actual size", enabled = open, shortcut = shortcut(Key.One)) { session?.viewport?.zoomTo(1f) }
             Item("Fit width", enabled = open, shortcut = shortcut(Key.Two)) { session?.viewport?.fitTo(FitMode.Width) }
             Item("Fit page", enabled = open, shortcut = shortcut(Key.Zero)) { session?.viewport?.fitTo(FitMode.Page) }
+            Separator()
+            val pair = state.pair
+            if (tab != null && pair == null) {
+                Menu("Side by side", enabled = organizer == null) {
+                    for (other in state.tabs) if (other !== tab) Item(other.name) { store.sideBySide.open(other) }
+                    Item("This document, another place") { store.sideBySide.open(tab) }
+                    Item("Open a file…") { store.sideBySide.openFile() }
+                }
+            }
+            if (pair != null) {
+                CheckboxItem("Scroll both together", pair.linked, onCheckedChange = store.sideBySide::link)
+                Item("Swap sides", onClick = store.sideBySide::swap)
+                Item("Leave side by side view") { store.sideBySide.close() }
+            }
         }
     }
 }
