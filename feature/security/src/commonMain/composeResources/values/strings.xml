@@ -29,6 +29,11 @@
     <string name="redact_warning">This cannot be undone, and neither can any earlier step. Your file changes when you save. Save under a new name to keep the original.</string>
     <string name="redact_confirm">Redact for good</string>
     <string name="go_back">Go back</string>
+    <string name="redact_unmark">Remove this mark</string>
+    <string name="redact_stop_title">Stop redacting?</string>
+    <string name="redact_stop_text">Nothing has been removed yet. The areas you marked are forgotten.</string>
+    <string name="redact_stop">Stop</string>
+    <string name="redact_keep">Keep marking</string>
     <string name="redact_unreadable">Part of the selected text cannot be read, so nothing was marked.</string>
     <string name="redact_too_many">There are too many results to list, so only the first ones are marked. Search again after redacting.</string>
     <string name="leftovers_title">The same words are still elsewhere</string>

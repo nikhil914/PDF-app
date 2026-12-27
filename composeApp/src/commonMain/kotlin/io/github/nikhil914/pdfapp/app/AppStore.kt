@@ -400,7 +400,7 @@ class AppStore(
     }
 
     /** Asks for a file and hands its text to [read], which returns what to tell the user. */
-    fun importText(endings: List<String>, read: (String) -> String) {
+    fun importText(endings: List<String>, read: suspend (String) -> String) {
         scope.launch {
             try {
                 val location = files.pickOther(endings) ?: return@launch

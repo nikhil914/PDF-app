@@ -1,5 +1,12 @@
 package io.github.nikhil914.pdfapp.annotator
 
+import io.github.nikhil914.pdfapp.annotator.resources.Res
+import io.github.nikhil914.pdfapp.annotator.resources.format_json
+import io.github.nikhil914.pdfapp.annotator.resources.format_markdown
+import io.github.nikhil914.pdfapp.annotator.resources.format_xfdf
+import io.github.nikhil914.pdfapp.annotator.resources.imported
+import io.github.nikhil914.pdfapp.annotator.resources.left_out
+import io.github.nikhil914.pdfapp.annotator.resources.nothing_new
 import io.github.nikhil914.pdfapp.domain.AnnotationShape
 import io.github.nikhil914.pdfapp.domain.CoordinateMapper
 import io.github.nikhil914.pdfapp.domain.MarkupKind
@@ -16,11 +23,14 @@ import io.github.nikhil914.pdfapp.editing.tools.AnnotationTools
 import io.github.nikhil914.pdfapp.editing.tools.Tool
 import io.github.nikhil914.pdfapp.reader.ReaderAction
 import io.github.nikhil914.pdfapp.reader.ReaderSession
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.getString
 
-enum class CommentFormat(val label: String, val extension: String) {
-    Xfdf("XFDF, for other PDF programs", "xfdf"),
-    Json("JSON, for this app", "json"),
-    Markdown("Markdown summary", "md"),
+enum class CommentFormat(val label: StringResource, val extension: String) {
+    Xfdf(Res.string.format_xfdf, "xfdf"),
+    Json(Res.string.format_json, "json"),
+    Markdown(Res.string.format_markdown, "md"),
 }
 
 /** Annotating one open document: its edits, the tools, and the reader showing it. */
@@ -79,11 +89,11 @@ class Annotator(
     }
 
     /** What to tell the user after reading a comment file. */
-    fun import(text: String): String {
+    suspend fun import(text: String): String {
         val read = readAnnotations(text)
         val added = tools.import(read.items, reader.viewport.pageCount)
-        val outcome = if (added) "Comments imported." else "There was nothing new to import."
-        return if (read.skipped == 0) outcome else "$outcome ${read.skipped} of a kind this app cannot place were left out."
+        val outcome = getString(if (added) Res.string.imported else Res.string.nothing_new)
+        return if (read.skipped == 0) outcome else "$outcome ${getPluralString(Res.plurals.left_out, read.skipped, read.skipped)}"
     }
 
     suspend fun markedText(item: PdfAnnotation): String? {
