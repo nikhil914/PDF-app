@@ -58,11 +58,8 @@ class ContentFiles(private val resolver: ContentResolver, private val dialogs: S
             val index = cursor.getColumnIndex(column)
             if (index >= 0 && cursor.moveToFirst() && !cursor.isNull(index)) cursor.getString(index) else null
         }
-    } catch (_: SecurityException) {
-        null
-    } catch (_: IllegalArgumentException) {
-        null
-    } catch (_: UnsupportedOperationException) {
+    } catch (_: RuntimeException) {
+        // Which one depends on the provider: the media list of older phones fails with an SQLiteException for a column it lacks.
         null
     }
 
