@@ -112,10 +112,12 @@ class Viewport(private val sizes: List<PdfPageSize>, initialPage: Int, options: 
         val groups = if (this.options.mode == LayoutMode.SinglePage) listOf(listOf(anchorPage)) else spreads(sizes.size, this.options)
         val rects = groups.map { pages -> pages.mapNotNull { layout.placement(it)?.rect } }
         if (rects.any { it.isEmpty() }) return@derivedStateOf emptyList()
-        val starts = rects.map { row -> row.minOf(::startOf) }
+        // The gap before a page belongs to it, because going to a page shows that gap too.
+        val gap = GAP * density
+        val starts = rects.map { row -> row.minOf(::startOf) - gap }
         val end = rects.lastOrNull()?.maxOf { startOf(it) + if (sideways) it.width else it.height } ?: 0f
         groups.mapIndexed { index, pages ->
-            val next = starts.getOrNull(index + 1) ?: (end + GAP * density)
+            val next = starts.getOrNull(index + 1) ?: end
             PageRow(pages.first(), pages.size, starts[index], (next - starts[index]).coerceAtLeast(1f))
         }
     }
@@ -139,7 +141,8 @@ class Viewport(private val sizes: List<PdfPageSize>, initialPage: Int, options: 
             }
             val row = rows.lastOrNull { it.start <= at } ?: rows.firstOrNull() ?: return ReadingPlace(0f, 0.5f)
             val across = if (sideways) (offset.y + size.height / 2) / layout.height else (offset.x + size.width / 2) / layout.width
-            return ReadingPlace(row.first + (at - row.start) / row.length * row.count, if (across.isNaN()) 0.5f else across)
+            // A low page in the middle of the screen starts further down.
+            return ReadingPlace(row.first + (at - row.start).coerceAtLeast(0f) / row.length * row.count, if (across.isNaN()) 0.5f else across)
         }
 
     /** Scrolls to [place], or as near to it as the document reaches. */

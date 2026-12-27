@@ -37,14 +37,16 @@ internal fun OpenDocument(
     val sides = pair?.sides ?: listOf(Side(active))
     val inUse = pair?.inUse ?: sides.single()
     val follow = { uri: String -> if (isSafeLink(uri)) onOpenUri(uri) }
+    // Before what the reader itself closes, whichever side is in use.
+    EditingBack(inUse.tab, store.toolbox)
     val panes = sides.map { side ->
         key(side) {
             val tab by side.tab.state.collectAsState()
             val editor by side.tab.editor.state.collectAsState()
             val session = tab.sessionAt(side.again)
-            val slots = editingSlots(side.tab, session, store, actions, onCopy, onOpenUri, inUse = side == inUse)
-            // The page that is read stays in view on its side while the other one is in use.
-            if (side.tab !== inUse.tab) store.narrator?.let { rememberSpeechFollower(it, side.tab.spoken, session) }
+            // On both sides, so that the page that is read stays in view while the other one is in use.
+            val follower = store.narrator?.let { rememberSpeechFollower(it, side.tab.spoken, session, leads = side == inUse || side.tab !== inUse.tab) }
+            val slots = editingSlots(side.tab, session, store, actions, onCopy, onOpenUri, follower, inUse = side == inUse)
             ReaderPane(side, if (editor.isModified) "• ${tab.name}" else tab.name, session, slots)
         }
     }

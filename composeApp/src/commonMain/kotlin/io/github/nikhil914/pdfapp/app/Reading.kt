@@ -8,7 +8,7 @@ import androidx.compose.runtime.remember
 import io.github.nikhil914.pdfapp.data.TextStorage
 import io.github.nikhil914.pdfapp.engine.RenderPriority
 import io.github.nikhil914.pdfapp.readaloud.PlayerBar
-import io.github.nikhil914.pdfapp.readaloud.rememberSpeechFollower
+import io.github.nikhil914.pdfapp.readaloud.SpeechFollower
 import io.github.nikhil914.pdfapp.reader.ReaderSession
 import io.github.nikhil914.pdfapp.speech.Narrator
 import io.github.nikhil914.pdfapp.speech.SpeechEngine
@@ -49,8 +49,7 @@ internal fun Narrator.isReading(tab: DocumentTab? = null): Boolean {
 
 /** The controls below the pages of [tab], which need not be what is read. */
 @Composable
-internal fun PlayerOver(narrator: Narrator, tab: DocumentTab, session: ReaderSession, store: AppStore) {
-    val follower = rememberSpeechFollower(narrator, tab.spoken, session)
+internal fun PlayerOver(narrator: Narrator, follower: SpeechFollower, tab: DocumentTab, store: AppStore) {
     if (narrator.isReading(tab)) {
         PlayerBar(narrator, isHere = true, follower.isAway, follower::goBack)
     } else {

@@ -99,6 +99,9 @@ class AnnotationTools(
     private var gesture: Gesture? = null
     private var lastInk: Pair<String, Long>? = null
 
+    /** Something is being drawn, erased or moved, and [choose] would give it up. */
+    val isBusy: Boolean get() = gesture != null
+
     val state: StateFlow<ToolState> = mutableState.asStateFlow()
 
     private val annotations get() = editor.state.value.annotations

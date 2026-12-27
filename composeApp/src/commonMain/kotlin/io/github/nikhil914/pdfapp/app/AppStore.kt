@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -286,7 +287,7 @@ class AppStore(
 
     fun show(tab: DocumentTab?) {
         val pair = state.value.pair
-        if (pair != null && tab === pair.other.tab && tab !== pair.inUse.tab) return sideBySide.use(!pair.secondInUse)
+        if (pair != null && tab === pair.other.tab && tab !== pair.inUse.tab && sideBySide.use(!pair.secondInUse)) return
         mutableState.update { state ->
             val kept = state.sideBySide?.let { if (tab === it.other.tab && tab !== it.inUse.tab) it.copy(secondInUse = !it.secondInUse) else it }
             state.copy(active = tab, settings = false, sideBySide = kept)
@@ -648,7 +649,7 @@ class AppStore(
 
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     private suspend fun watch(tab: DocumentTab, draft: RestoredDraft?) = coroutineScope {
-        val reader = tab.state.map { it.session }.distinctUntilChanged().flatMapLatest { it.store.state }
+        val reader = combine(state, tab.state) { app, _ -> app.sessionOf(tab) }.distinctUntilChanged().flatMapLatest { it.store.state }
         launch {
             tab.editor.load()
             // Before drafts are kept again, or the one just found would be dropped as out of date.
@@ -750,6 +751,7 @@ class AppStore(
     }
 
     private suspend fun remove(tab: DocumentTab) {
+        val shown = state.value.sessionOf(tab)
         mutableState.update { state ->
             val index = state.tabs.indexOf(tab)
             if (index < 0) return@update state
@@ -768,15 +770,15 @@ class AppStore(
         watcher.cancelAndJoin()
         // By now the changes are saved, or were given up.
         attempt(DRAFT_UNREADABLE) { drafts.discard(tab.origin.value.first) }
-        savePlace(tab)
+        savePlace(tab, shown)
         tab.state.value.second?.close()
         tab.session.close()
     }
 
-    private suspend fun savePlace(tab: DocumentTab) = attempt(PLACE_UNSAVED) {
+    private suspend fun savePlace(tab: DocumentTab, session: ReaderSession = state.value.sessionOf(tab)) = attempt(PLACE_UNSAVED) {
         // A page number of an unsaved version can mean another page in the file on disk.
         if (tab.editor.state.value.file !== tab.savedFile) return@attempt
-        val reader = tab.session.store.state.value
+        val reader = session.store.state.value
         library.setPage(tab.location, reader.currentPage)
         library.setBookmarks(tab.location, reader.bookmarks)
     }

@@ -50,6 +50,7 @@ import java.io.File
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -60,6 +61,7 @@ class SideBySideTest {
     private class Device(val test: SkikoComposeUiTest) {
         lateinit var store: AppStore
         lateinit var files: FakeFiles
+        lateinit var library: Library
         val back = BackStack()
 
         val state get() = store.state.value
@@ -156,7 +158,7 @@ class SideBySideTest {
             val device = Device(this)
             setContent {
                 val scope = rememberCoroutineScope()
-                val library = remember { Library(MemoryStorage()) }
+                val library = remember { Library(MemoryStorage()).also { device.library = it } }
                 device.store = remember {
                     device.files = FakeFiles(hashMapOf(OLD to testPdf(20), NEW to testPdf(24), SHORT to testPdf(3)), ArrayDeque())
                     AppStore(
@@ -270,6 +272,52 @@ class SideBySideTest {
     }
 
     @Test
+    fun aHandOnTheOtherSideDoesNotEndAStroke() = tablet {
+        open(OLD)
+        open(NEW)
+        beside(OLD)
+        val pens = tab(NEW).tools.state.value.settings.copy(fontSize = 31f)
+        tab(NEW).tools.change(pens)
+        tap("Mark up")
+        tap("Pen")
+        val at = area(second = false).center
+        val hand = area(second = true).center
+        root().performTouchInput {
+            down(0, at)
+            moveBy(0, Offset(40f, 20f))
+            down(1, hand)
+            moveBy(0, Offset(40f, 20f))
+            up(1)
+            moveBy(0, Offset(40f, 20f))
+            up(0)
+        }
+        until("the line") { tab(NEW).editor.state.value.annotations.items.size == 1 }
+        assertFalse(pair.secondInUse)
+        assertEquals(0, tab(OLD).editor.state.value.annotations.items.size)
+        press(second = true)
+        assertTrue(pair.secondInUse)
+        assertEquals(Tool.Pen, tab(OLD).tools.state.value.tool)
+        assertEquals(pens, tab(OLD).tools.state.value.settings, "the pen is another one here")
+    }
+
+    @Test
+    fun backClosesThePanelBeforeTheToolsOnBothSides() = window {
+        open(OLD)
+        open(NEW)
+        beside(OLD)
+        for (second in listOf(false, true)) {
+            press(second)
+            tap("Mark up")
+            tap("Contents")
+            goBack()
+            assertNull(pair.inUse.session.store.state.value.sidebar)
+            assertTrue(store.toolbox.shown.value, "mark up went first")
+            goBack()
+            assertFalse(store.toolbox.shown.value)
+        }
+    }
+
+    @Test
     fun searchAndPanelsFollowTheSideInUse() = window {
         open(OLD)
         open(NEW)
@@ -360,6 +408,19 @@ class SideBySideTest {
         assertNull(state.sideBySide)
         assertEquals(tab(SHORT), state.active)
         test.waitForIdle()
+    }
+
+    @Test
+    fun remembersThePlaceInUse() = window {
+        open(OLD)
+        beside(OLD)
+        press(second = true)
+        pair.second.session.viewport.goTo(9)
+        until("page 10") { pair.second.session.store.state.value.currentPage == 9 }
+        store.close(tab(OLD))
+        until("the place") { state.tabs.isEmpty() && library.find(OLD)?.page == 9 }
+        test.waitForIdle()
+        assertEquals(9, library.find(OLD)?.page)
     }
 
     @Test

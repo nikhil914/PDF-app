@@ -57,6 +57,7 @@ import io.github.nikhil914.pdfapp.designsystem.WidthClass
 import io.github.nikhil914.pdfapp.domain.RedactionArea
 import io.github.nikhil914.pdfapp.editing.EditorState
 import io.github.nikhil914.pdfapp.readaloud.ReadSelection
+import io.github.nikhil914.pdfapp.readaloud.SpeechFollower
 import io.github.nikhil914.pdfapp.readaloud.SpokenMarks
 import io.github.nikhil914.pdfapp.reader.ReaderSession
 import io.github.nikhil914.pdfapp.reader.ReaderSlots
@@ -74,11 +75,23 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.stringResource
 
+/** Going back puts the tools of [tab] away. */
+@Composable
+internal fun EditingBack(tab: DocumentTab, toolbox: Toolbox) {
+    val annotating by toolbox.shown.collectAsState()
+    val security by tab.security.state.collectAsState()
+    val tools by tab.tools.state.collectAsState()
+    OnBack(annotating && !security.redacting && security.placing == null, toolbox::toggle)
+    OnBack(tools.tool != null || tools.selected != null) { tab.tools.choose(null) }
+    SecurityBack(tab.security)
+}
+
 /**
  * The editing tools of [tab], placed into the reader.
  *
  * @param session the place in the document that they are for
- * @param inUse false for the other one of two documents on screen, which leaves the back button and dialogs alone
+ * @param follower keeps what is read aloud in view there
+ * @param inUse false for the other one of two documents on screen, which leaves dialogs alone
  */
 @Composable
 internal fun editingSlots(
@@ -88,6 +101,7 @@ internal fun editingSlots(
     actions: List<TabAction>,
     onCopy: (String) -> Unit,
     onOpenUri: (String) -> Unit,
+    follower: SpeechFollower?,
     inUse: Boolean = true,
 ): ReaderSlots {
     val toolbox = store.toolbox
@@ -104,9 +118,6 @@ internal fun editingSlots(
     val securing = security.redacting || security.placing != null
     LaunchedEffect(tab, securing) { if (securing) tab.tools.choose(null) }
     val tools by tab.tools.state.collectAsState()
-    OnBack(inUse && annotating && !securing, toolbox::toggle)
-    OnBack(inUse && (tools.tool != null || tools.selected != null)) { tab.tools.choose(null) }
-    SecurityBack(tab.security, inUse)
     val editor by tab.editor.state.collectAsState()
     val shown by tab.state.collectAsState()
     val stopMarkingUp = {
@@ -172,7 +183,7 @@ internal fun editingSlots(
             if (narrator != null) SpokenMarks(narrator, tab.spoken, session, page, mapper)
             SecurityOverlay(tab.security, page, mapper)
         },
-        footer = if (narrator?.isReading() == true) ({ PlayerOver(narrator, tab, session, store) }) else null,
+        footer = if (follower != null && narrator?.isReading() == true) ({ PlayerOver(narrator, follower, tab, store) }) else null,
         canvasModifier = if (securing) Modifier else Modifier.annotationInput(annotator),
         annotations = {
             CommentsPanel(
