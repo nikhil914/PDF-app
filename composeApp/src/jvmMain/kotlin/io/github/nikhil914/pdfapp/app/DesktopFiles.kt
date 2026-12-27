@@ -1,8 +1,24 @@
 package io.github.nikhil914.pdfapp.app
 
+import io.github.nikhil914.pdfapp.app.resources.Res
+import io.github.nikhil914.pdfapp.app.resources.file_choose
+import io.github.nikhil914.pdfapp.app.resources.file_choose_certificate
+import io.github.nikhil914.pdfapp.app.resources.file_choose_folder
+import io.github.nikhil914.pdfapp.app.resources.file_choose_picture
+import io.github.nikhil914.pdfapp.app.resources.file_choose_pictures
+import io.github.nikhil914.pdfapp.app.resources.file_gone
+import io.github.nikhil914.pdfapp.app.resources.file_not_saved_named
+import io.github.nikhil914.pdfapp.app.resources.file_open
+import io.github.nikhil914.pdfapp.app.resources.file_open_pdf
+import io.github.nikhil914.pdfapp.app.resources.file_read_only_named
+import io.github.nikhil914.pdfapp.app.resources.file_replace
+import io.github.nikhil914.pdfapp.app.resources.file_save_kind
+import io.github.nikhil914.pdfapp.app.resources.file_too_large
+import io.github.nikhil914.pdfapp.app.resources.file_unreadable_named
 import io.github.nikhil914.pdfapp.security.ui.FileKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
 import java.awt.Desktop
 import java.awt.FileDialog
 import java.awt.Frame
@@ -25,11 +41,11 @@ class DesktopFiles : Files {
     override suspend fun read(location: String): PdfFile = withContext(Dispatchers.IO) {
         val file = File(location)
         try {
-            if (!file.isFile) throw FileAccessException("${file.name} is no longer there.")
-            if (file.length() > MAX_BYTES) throw FileAccessException("${file.name} is larger than 2 GB, which this app cannot open.")
+            if (!file.isFile) throw FileAccessException(getString(Res.string.file_gone, file.name))
+            if (file.length() > MAX_BYTES) throw FileAccessException(getString(Res.string.file_too_large, file.name))
             PdfFile(file.name, file.readBytes())
         } catch (failure: IOException) {
-            throw FileAccessException("${file.name} could not be read.", failure)
+            throw FileAccessException(getString(Res.string.file_unreadable_named, file.name), failure)
         }
     }
 
@@ -39,7 +55,7 @@ class DesktopFiles : Files {
         val temporary = target.resolveSibling(".${target.name}.${System.nanoTime()}.tmp")
         try {
             if (target.exists() && !target.canWrite()) {
-                throw FileAccessException("${target.name} is read-only. Use Save as to keep your changes in another file.")
+                throw FileAccessException(getString(Res.string.file_read_only_named, target.name))
             }
             FileOutputStream(temporary).use {
                 it.write(bytes)
@@ -53,10 +69,7 @@ class DesktopFiles : Files {
             }
             Unit
         } catch (failure: IOException) {
-            throw FileAccessException(
-                "${target.name} could not be saved. Another program may have it open, or the folder may be full or read-only.",
-                failure,
-            )
+            throw FileAccessException(getString(Res.string.file_not_saved_named, target.name), failure)
         } finally {
             temporary.delete()
         }
@@ -77,9 +90,9 @@ class DesktopFiles : Files {
 
     override suspend fun name(location: String): String = File(location).name
 
-    override suspend fun pickDocuments(): List<String> = pick("Open PDF", listOf("pdf"))
+    override suspend fun pickDocuments(): List<String> = pick(getString(Res.string.file_open_pdf), listOf("pdf"))
 
-    override suspend fun pickPictures(): List<String> = pick("Choose pictures", listOf("jpg", "jpeg", "png"))
+    override suspend fun pickPictures(): List<String> = pick(getString(Res.string.file_choose_pictures), listOf("jpg", "jpeg", "png"))
 
     private fun pick(title: String, endings: List<String>): List<String> {
         val dialog = FileDialog(owner, title, FileDialog.LOAD)
@@ -93,8 +106,8 @@ class DesktopFiles : Files {
 
     override suspend fun pick(kind: FileKind): ByteArray? {
         val (title, endings) = when (kind) {
-            FileKind.Picture -> "Choose a picture" to listOf("png", "jpg", "jpeg", "webp", "bmp")
-            FileKind.Certificate -> "Choose a certificate" to listOf("p12", "pfx")
+            FileKind.Picture -> getString(Res.string.file_choose_picture) to listOf("png", "jpg", "jpeg", "webp", "bmp")
+            FileKind.Certificate -> getString(Res.string.file_choose_certificate) to listOf("p12", "pfx")
         }
         val dialog = FileDialog(owner, title, FileDialog.LOAD)
         dialog.setFilenameFilter { _, name -> name.substringAfterLast('.').lowercase() in endings }
@@ -112,7 +125,7 @@ class DesktopFiles : Files {
     }
 
     override suspend fun pickOther(endings: List<String>): String? {
-        val dialog = FileDialog(owner, "Open", FileDialog.LOAD)
+        val dialog = FileDialog(owner, getString(Res.string.file_open), FileDialog.LOAD)
         dialog.setFilenameFilter { _, name -> File(name).extension.lowercase() in endings }
         if (isWindows) dialog.file = endings.joinToString(";") { "*.$it" }
         dialog.isVisible = true
@@ -121,7 +134,7 @@ class DesktopFiles : Files {
 
     override suspend fun pickSave(name: String): String? {
         val ending = File(name).extension
-        val title = "Save ${ending.uppercase()}"
+        val title = getString(Res.string.file_save_kind, ending.uppercase())
         val dialog = FileDialog(owner, title, FileDialog.SAVE)
         dialog.file = name
         dialog.isVisible = true
@@ -130,7 +143,7 @@ class DesktopFiles : Files {
         val file = File(chosen.path + ".$ending")
         // The dialog asked about replacing the name without the ending, not this one.
         if (file.exists()) {
-            val choice = JOptionPane.showConfirmDialog(owner, "${file.name} already exists. Replace it?", title, JOptionPane.YES_NO_OPTION)
+            val choice = JOptionPane.showConfirmDialog(owner, getString(Res.string.file_replace, file.name), title, JOptionPane.YES_NO_OPTION)
             if (choice != JOptionPane.YES_OPTION) return null
         }
         return file.absolutePath
@@ -138,10 +151,10 @@ class DesktopFiles : Files {
 
     override suspend fun pickFolder(): String? {
         val chooser = JFileChooser().apply {
-            dialogTitle = "Choose a folder"
+            dialogTitle = getString(Res.string.file_choose_folder)
             fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
         }
-        val chosen = chooser.showDialog(owner, "Choose") == JFileChooser.APPROVE_OPTION
+        val chosen = chooser.showDialog(owner, getString(Res.string.file_choose)) == JFileChooser.APPROVE_OPTION
         return chooser.selectedFile?.takeIf { chosen }?.absolutePath
     }
 

@@ -13,6 +13,7 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
@@ -21,6 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
+import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import io.github.nikhil914.pdfapp.app.App
 import io.github.nikhil914.pdfapp.app.AppStore
 import io.github.nikhil914.pdfapp.app.TabAction
@@ -59,6 +62,19 @@ class MainActivity : ComponentActivity(), SystemDialogs.Host {
         app.dialogs.deliver(listOfNotNull(uri))
     }
 
+    private val scanner = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        val scan = if (result.resultCode == RESULT_OK) GmsDocumentScanningResult.fromActivityResultIntent(result.data) else null
+        photographed(scan?.pages.orEmpty().map { it.imageUri }, finished = true)
+    }
+    private val camera = registerForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
+        photographed(if (taken) listOf(app.camera.photo) else emptyList(), finished = false)
+    }
+
+    /** The system may have stopped the app while the camera was open. The pages still go into the scan. */
+    private fun photographed(pictures: List<Uri>, finished: Boolean) {
+        if (!app.dialogs.deliver(pictures) && pictures.isNotEmpty()) store.scans.receive { app.camera.read(pictures, finished) }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -67,7 +83,7 @@ class MainActivity : ComponentActivity(), SystemDialogs.Host {
             openFrom(intent)
         } else if (store.state.value.tabs.isEmpty()) {
             // The process was stopped in the background.
-            savedInstanceState.getStringArrayList(OPEN_TABS)?.forEach(store::open)
+            savedInstanceState.getStringArrayList(OPEN_TABS)?.let { store.reopen(it, savedInstanceState.getString(ACTIVE_TAB)) }
         }
         setContent {
             val back = remember { BackStack() }
@@ -119,6 +135,19 @@ class MainActivity : ComponentActivity(), SystemDialogs.Host {
 
     override fun openFile(type: String) = file.launch(arrayOf(type))
 
+    override fun scanPages(limit: Int?) {
+        // Fails without Google Play services and on phones with very little memory.
+        GmsDocumentScanning.getClient(scannerOptions(limit)).getStartScanIntent(this)
+            .addOnSuccessListener(this) { scanner.launch(IntentSenderRequest.Builder(it).build()) }
+            .addOnFailureListener(this) { app.dialogs.refuse() }
+    }
+
+    override fun takePhoto() = try {
+        camera.launch(app.camera.newPhoto())
+    } catch (_: ActivityNotFoundException) {
+        app.dialogs.refuse()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         openFrom(intent)
@@ -127,6 +156,7 @@ class MainActivity : ComponentActivity(), SystemDialogs.Host {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putStringArrayList(OPEN_TABS, ArrayList(store.state.value.tabs.map { it.location }))
+        outState.putString(ACTIVE_TAB, store.state.value.active?.location)
     }
 
     private fun openFrom(intent: Intent) {
@@ -162,6 +192,7 @@ class MainActivity : ComponentActivity(), SystemDialogs.Host {
 
     private companion object {
         const val OPEN_TABS = "open-tabs"
+        const val ACTIVE_TAB = "active-tab"
 
         // What the system puts behind its three buttons unless told otherwise.
         val LIGHT_SCRIM = Color.argb(0xE6, 0xFF, 0xFF, 0xFF)

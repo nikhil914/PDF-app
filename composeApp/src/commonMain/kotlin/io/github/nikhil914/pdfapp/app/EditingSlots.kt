@@ -31,16 +31,21 @@ import io.github.nikhil914.pdfapp.app.resources.Res
 import io.github.nikhil914.pdfapp.app.resources.ask_ai
 import io.github.nikhil914.pdfapp.app.resources.ask_ai_menu
 import io.github.nikhil914.pdfapp.app.resources.close_document
+import io.github.nikhil914.pdfapp.app.resources.leave_side_by_side
 import io.github.nikhil914.pdfapp.app.resources.mark_up
 import io.github.nikhil914.pdfapp.app.resources.not_saved
 import io.github.nikhil914.pdfapp.app.resources.pages
 import io.github.nikhil914.pdfapp.app.resources.protect_menu
+import io.github.nikhil914.pdfapp.app.resources.read_aloud
+import io.github.nikhil914.pdfapp.app.resources.recognize_text
 import io.github.nikhil914.pdfapp.app.resources.redo
 import io.github.nikhil914.pdfapp.app.resources.redo_what
 import io.github.nikhil914.pdfapp.app.resources.save
 import io.github.nikhil914.pdfapp.app.resources.save_as
 import io.github.nikhil914.pdfapp.app.resources.saving
+import io.github.nikhil914.pdfapp.app.resources.side_by_side_menu
 import io.github.nikhil914.pdfapp.app.resources.sign
+import io.github.nikhil914.pdfapp.app.resources.stop_reading
 import io.github.nikhil914.pdfapp.app.resources.undo
 import io.github.nikhil914.pdfapp.app.resources.undo_what
 import io.github.nikhil914.pdfapp.designsystem.AppIcons
@@ -49,9 +54,12 @@ import io.github.nikhil914.pdfapp.designsystem.MenuEntry
 import io.github.nikhil914.pdfapp.designsystem.OnBack
 import io.github.nikhil914.pdfapp.designsystem.ToolButton
 import io.github.nikhil914.pdfapp.designsystem.ToolFamily
-import io.github.nikhil914.pdfapp.designsystem.WidthClass
+import io.github.nikhil914.pdfapp.designsystem.isPhone
 import io.github.nikhil914.pdfapp.domain.RedactionArea
 import io.github.nikhil914.pdfapp.editing.EditorState
+import io.github.nikhil914.pdfapp.readaloud.ReadSelection
+import io.github.nikhil914.pdfapp.readaloud.SpeechFollower
+import io.github.nikhil914.pdfapp.readaloud.SpokenMarks
 import io.github.nikhil914.pdfapp.reader.ReaderSession
 import io.github.nikhil914.pdfapp.reader.ReaderSlots
 import io.github.nikhil914.pdfapp.reader.ReaderTool
@@ -68,7 +76,24 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import org.jetbrains.compose.resources.stringResource
 
-/** The editing tools of [tab], placed into the reader. */
+/** Going back puts the tools of [tab] away. */
+@Composable
+internal fun EditingBack(tab: DocumentTab, toolbox: Toolbox) {
+    val annotating by toolbox.shown.collectAsState()
+    val security by tab.security.state.collectAsState()
+    val tools by tab.tools.state.collectAsState()
+    OnBack(annotating && !security.redacting && security.placing == null, toolbox::toggle)
+    OnBack(tools.tool != null || tools.selected != null) { tab.tools.choose(null) }
+    SecurityBack(tab.security)
+}
+
+/**
+ * The editing tools of [tab], placed into the reader.
+ *
+ * @param session the place in the document that they are for
+ * @param follower keeps what is read aloud in view there
+ * @param inUse false for the other one of two documents on screen, which leaves dialogs alone
+ */
 @Composable
 internal fun editingSlots(
     tab: DocumentTab,
@@ -77,6 +102,8 @@ internal fun editingSlots(
     actions: List<TabAction>,
     onCopy: (String) -> Unit,
     onOpenUri: (String) -> Unit,
+    follower: SpeechFollower?,
+    inUse: Boolean = true,
 ): ReaderSlots {
     val toolbox = store.toolbox
     val annotating by toolbox.shown.collectAsState()
@@ -92,16 +119,15 @@ internal fun editingSlots(
     val securing = security.redacting || security.placing != null
     LaunchedEffect(tab, securing) { if (securing) tab.tools.choose(null) }
     val tools by tab.tools.state.collectAsState()
-    OnBack(annotating && !securing, toolbox::toggle)
-    OnBack(tools.tool != null || tools.selected != null) { tab.tools.choose(null) }
-    SecurityBack(tab.security)
     val editor by tab.editor.state.collectAsState()
     val shown by tab.state.collectAsState()
     val stopMarkingUp = {
         toolbox.toggle()
         tab.tools.choose(null)
     }
-    PlaceInView(tab, session)
+    if (inUse) PlaceInView(tab, session)
+    val narrator = store.narrator
+    val isRead = narrator?.isReading(tab) == true
     return ReaderSlots(
         tools = listOf(
             ReaderTool(AppIcons.MarkUp, stringResource(Res.string.mark_up), ToolFamily.MarkUp, annotating && !securing, enabled = !securing, onClick = stopMarkingUp),
@@ -113,19 +139,25 @@ internal fun editingSlots(
             },
         ),
         wideActions = {
+            if (narrator != null) {
+                ToolButton(AppIcons.ReadAloud, stringResource(Res.string.read_aloud), { narrator.toggle(tab, session) }, selected = isRead)
+            }
             if (assistant != null) ToolButton(AppIcons.Ask, stringResource(Res.string.ask_ai), assistant::toggle, selected = asking)
             IconAction(AppIcons.Undo, undoLabel(editor), { store.undo(tab) }, enabled = editor.canUndo)
             IconAction(AppIcons.Redo, redoLabel(editor), { store.redo(tab) }, enabled = editor.canRedo)
             IconAction(AppIcons.Save, stringResource(Res.string.save), { store.save(tab) }, enabled = editor.isModified && !shown.saving)
         },
-        menu = { close -> FileMenu(tab, store, actions, close) },
+        menu = { close -> FileMenu(tab, session, store, actions, close) },
         status = when {
             shown.saving -> stringResource(Res.string.saving)
             editor.isModified -> stringResource(Res.string.not_saved)
             else -> null
         },
         holdsBars = annotating || securing,
-        selectionTools = if (editor.canAnnotate) ({ SelectionTools(annotator) }) else null,
+        selectionTools = {
+            if (editor.canAnnotate) SelectionTools(annotator)
+            if (narrator != null) ReadSelection(narrator, tab.spoken, session)
+        },
         offersSelection = !securing && tools.tool == null,
         modeBar = when {
             security.placing != null -> ({ PlacingBar() })
@@ -138,15 +170,22 @@ internal fun editingSlots(
             else -> null
         },
         toolRow = {
-            SecurityRow(tab)
-            BoxWithConstraints { SecurityDialogs(tab.security, store.files, WidthClass.of(maxWidth) == WidthClass.Compact) }
+            tab.recognition?.let { RecognitionStrip(it) }
+            SecurityRow(tab, session)
+            BoxWithConstraints { SecurityDialogs(tab.security, store.files, isPhone(maxWidth)) }
         },
         overlay = {
-            AnnotationOverlay(annotator, Modifier.matchParentSize())
-            val covered = with(LocalDensity.current) { session.viewport.coveredBottom.toDp() }
-            SignedNote(tab.security, { store.save(tab) }, Modifier.align(Alignment.BottomCenter).padding(bottom = covered))
+            AnnotationOverlay(annotator, Modifier.matchParentSize(), dialogs = inUse)
+            if (inUse) {
+                val covered = with(LocalDensity.current) { session.viewport.coveredBottom.toDp() }
+                SignedNote(tab.security, { store.save(tab) }, Modifier.align(Alignment.BottomCenter).padding(bottom = covered))
+            }
         },
-        pageOverlay = { page, mapper -> SecurityOverlay(tab.security, page, mapper) },
+        pageOverlay = { page, mapper ->
+            if (narrator != null) SpokenMarks(narrator, tab.spoken, session, page, mapper)
+            SecurityOverlay(tab.security, page, mapper)
+        },
+        footer = if (follower != null && narrator?.isReading() == true) ({ PlayerOver(narrator, follower, tab, store) }) else null,
         canvasModifier = if (securing) Modifier else Modifier.annotationInput(annotator),
         annotations = {
             CommentsPanel(
@@ -185,9 +224,8 @@ private val COMMENT_FILES = listOf("xfdf", "json", "xml")
 
 /** Search results and selected text can be marked for redaction, each fitted to its lines. */
 @Composable
-private fun SecurityRow(tab: DocumentTab) {
-    val shown by tab.state.collectAsState()
-    val reader by shown.session.store.state.collectAsState()
+private fun SecurityRow(tab: DocumentTab, session: ReaderSession) {
+    val reader by session.store.state.collectAsState()
     val found = remember(reader.search.hits) {
         reader.search.hits.flatMap { hit -> hit.rects.map { RedactionArea(hit.page, it, line = true) } }
     }
@@ -198,7 +236,7 @@ private fun SecurityRow(tab: DocumentTab) {
         selection = if (reader.selection == null) {
             null
         } else {
-            { shown.session.store.selectedRects()?.flatMap { (page, rects) -> rects.map { RedactionArea(page, it, line = true) } } }
+            { session.store.selectedRects()?.flatMap { (page, rects) -> rects.map { RedactionArea(page, it, line = true) } } }
         },
     )
 }
@@ -212,11 +250,14 @@ private fun redoLabel(editor: EditorState) =
     editor.redoLabel?.let { stringResource(Res.string.redo_what, it) } ?: stringResource(Res.string.redo)
 
 @Composable
-private fun FileMenu(tab: DocumentTab, store: AppStore, actions: List<TabAction>, onClose: () -> Unit) {
+private fun FileMenu(tab: DocumentTab, session: ReaderSession, store: AppStore, actions: List<TabAction>, onClose: () -> Unit) {
     val editor by tab.editor.state.collectAsState()
     // The rarer tools have a page of their own, so that the menu stays short.
     var protecting by remember { mutableStateOf(false) }
     if (protecting) return SecurityEntries(tab.security, onClose)
+    val pair = store.state.collectAsState().value.pair
+    var pairing by remember { mutableStateOf(false) }
+    if (pairing) return SideChoices(tab, store, onClose, store.sideBySide::start)
 
     @Composable
     fun entry(label: String, icon: ImageVector, enabled: Boolean = true, action: (DocumentTab) -> Unit) = MenuEntry(
@@ -228,7 +269,18 @@ private fun FileMenu(tab: DocumentTab, store: AppStore, actions: List<TabAction>
         },
         enabled = enabled,
     )
+    store.narrator?.let { narrator ->
+        entry(stringResource(if (narrator.isReading(tab)) Res.string.stop_reading else Res.string.read_aloud), AppIcons.ReadAloud, action = { narrator.toggle(it, session) })
+    }
     if (tab.assistant != null) entry(stringResource(Res.string.ask_ai_menu), AppIcons.Ask) { it.assistant?.toggle() }
+    if (pair == null) {
+        MenuEntry(stringResource(Res.string.side_by_side_menu), AppIcons.SideBySide, { pairing = true })
+    } else {
+        entry(stringResource(Res.string.leave_side_by_side), AppIcons.SideBySide) { store.sideBySide.close() }
+    }
+    if (tab.recognition != null) {
+        entry(stringResource(Res.string.recognize_text), AppIcons.RecognizeText, editor.canEdit) { it.recognition?.start() }
+    }
     for (action in actions) entry(action.label, action.icon, action = action.run)
     entry(stringResource(Res.string.save), AppIcons.Save, editor.isModified, store::save)
     entry(stringResource(Res.string.save_as), AppIcons.Document, action = store::saveAs)

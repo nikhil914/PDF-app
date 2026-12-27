@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -153,7 +154,7 @@ fun MarkUpTray(annotator: Annotator, compact: Boolean, onDone: () -> Unit) {
 
 @Composable
 private fun OptionRow(content: @Composable RowScope.() -> Unit) =
-    Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = Space.XSmall), verticalAlignment = Alignment.CenterVertically, content = content)
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = Space.XSmall), verticalAlignment = Alignment.CenterVertically, content = content)
 
 @Composable
 private fun MainTools(annotator: Annotator, state: ToolState, enabled: Boolean, compact: Boolean, modifier: Modifier = Modifier) {

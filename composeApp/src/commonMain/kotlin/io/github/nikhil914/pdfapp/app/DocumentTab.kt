@@ -1,6 +1,7 @@
 package io.github.nikhil914.pdfapp.app
 
 import io.github.nikhil914.pdfapp.assistant.AssistantStore
+import io.github.nikhil914.pdfapp.assist.TextRecognition
 import io.github.nikhil914.pdfapp.editing.DocumentEditor
 import io.github.nikhil914.pdfapp.editing.DraftOrigin
 import io.github.nikhil914.pdfapp.editing.tools.AnnotationTools
@@ -10,12 +11,15 @@ import io.github.nikhil914.pdfapp.security.SecurityStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
 
 data class TabState(
     val location: String,
     val name: String,
     /** What the reader shows. Replaced by a new one each time the file itself changes. */
     val session: ReaderSession,
+    /** The same document at another place, while both are shown side by side. */
+    val second: ReaderSession? = null,
     val saving: Boolean = false,
 )
 
@@ -25,6 +29,8 @@ class DocumentTab internal constructor(
     val editor: DocumentEditor,
     val tools: AnnotationTools,
     val security: SecurityStore,
+    /** Null where the app cannot read scans. */
+    val recognition: TextRecognition?,
     assistant: (DocumentTab) -> AssistantStore?,
     internal var version: String?,
     /** The version of the file that is on disk, if it is a known one. Bookmarks are remembered only for that one. */
@@ -41,7 +47,11 @@ class DocumentTab internal constructor(
     val name: String get() = state.value.name
     val session: ReaderSession get() = state.value.session
 
+    /** Held while sessions are opened, replaced or closed. */
+    internal val views = Mutex()
+
     val assistant: AssistantStore? = assistant(this)
+    internal val spoken = SpokenTab(this)
 
     /** How often [editor] had forgotten its history when the file was last shown. */
     internal var seenClearedHistory = 0

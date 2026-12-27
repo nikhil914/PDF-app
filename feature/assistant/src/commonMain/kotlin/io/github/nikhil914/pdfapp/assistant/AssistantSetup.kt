@@ -37,7 +37,31 @@ import io.github.nikhil914.pdfapp.ai.AiConnections
 import io.github.nikhil914.pdfapp.ai.AiModel
 import io.github.nikhil914.pdfapp.ai.AiService
 import io.github.nikhil914.pdfapp.assist.AssistException
+import io.github.nikhil914.pdfapp.assist.AssistProblem
+import io.github.nikhil914.pdfapp.assistant.resources.Res
+import io.github.nikhil914.pdfapp.assistant.resources.address
+import io.github.nikhil914.pdfapp.assistant.resources.address_help
+import io.github.nikhil914.pdfapp.assistant.resources.ai_settings
+import io.github.nikhil914.pdfapp.assistant.resources.ask_again
+import io.github.nikhil914.pdfapp.assistant.resources.cancel
+import io.github.nikhil914.pdfapp.assistant.resources.context_help
+import io.github.nikhil914.pdfapp.assistant.resources.context_length
+import io.github.nikhil914.pdfapp.assistant.resources.help_on_device
+import io.github.nikhil914.pdfapp.assistant.resources.help_other
+import io.github.nikhil914.pdfapp.assistant.resources.help_service
+import io.github.nikhil914.pdfapp.assistant.resources.key
+import io.github.nikhil914.pdfapp.assistant.resources.key_get
+import io.github.nikhil914.pdfapp.assistant.resources.key_optional
+import io.github.nikhil914.pdfapp.assistant.resources.key_remove
+import io.github.nikhil914.pdfapp.assistant.resources.key_replace
+import io.github.nikhil914.pdfapp.assistant.resources.key_stored_for
+import io.github.nikhil914.pdfapp.assistant.resources.loading
+import io.github.nikhil914.pdfapp.assistant.resources.model
+import io.github.nikhil914.pdfapp.assistant.resources.ok
+import io.github.nikhil914.pdfapp.assistant.resources.save
+import io.github.nikhil914.pdfapp.assistant.resources.show_models
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 
 /** Choosing a service, entering its key and picking a model. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -51,7 +75,7 @@ internal fun AssistantSetup(connections: AiConnections, onOpenUri: (String) -> U
     var models by remember { mutableStateOf<List<AiModel>>(emptyList()) }
     var listOpen by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
+    var message by remember { mutableStateOf<AssistProblem?>(null) }
     var warned by remember { mutableStateOf(false) }
     val settings by connections.settings.collectAsState()
     val contextTokens = context.toIntOrNull()?.takeIf { it in 2_000..2_000_000 }
@@ -65,7 +89,7 @@ internal fun AssistantSetup(connections: AiConnections, onOpenUri: (String) -> U
             try {
                 block()
             } catch (failure: AssistException) {
-                message = failure.message
+                message = failure.problem
             } finally {
                 busy = false
             }
@@ -83,7 +107,7 @@ internal fun AssistantSetup(connections: AiConnections, onOpenUri: (String) -> U
 
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text("AI settings") },
+        title = { Text(stringResource(Res.string.ai_settings)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -93,9 +117,9 @@ internal fun AssistantSetup(connections: AiConnections, onOpenUri: (String) -> U
                 }
                 Hint(
                     when (choice.service) {
-                        AiService.OnDevice -> "For a model you run yourself, with Ollama or LM Studio for example. Text stays on this computer."
-                        AiService.Other -> "For any service that works like OpenAI's chat completions."
-                        else -> "You need a developer account with credit at ${choice.service.label}. A chat subscription does not include a key."
+                        AiService.OnDevice -> stringResource(Res.string.help_on_device)
+                        AiService.Other -> stringResource(Res.string.help_other)
+                        else -> stringResource(Res.string.help_service, choice.service.label)
                     },
                 )
                 if (choice.service.hasOwnAddress) {
@@ -106,8 +130,8 @@ internal fun AssistantSetup(connections: AiConnections, onOpenUri: (String) -> U
                             models = emptyList()
                         },
                         Modifier.fillMaxWidth(),
-                        label = { Text("Address") },
-                        supportingText = { Text(choice.addressProblem ?: "Usually ends in /v1") },
+                        label = { Text(stringResource(Res.string.address)) },
+                        supportingText = { Text(choice.addressProblem?.explanation ?: stringResource(Res.string.address_help)) },
                         isError = choice.address.isNotEmpty() && choice.addressProblem != null,
                         singleLine = true,
                     )
@@ -116,15 +140,15 @@ internal fun AssistantSetup(connections: AiConnections, onOpenUri: (String) -> U
                     key,
                     { key = it },
                     Modifier.fillMaxWidth(),
-                    label = { Text(if (choice.service.needsKey) "Your key" else "Key, if it needs one") },
-                    placeholder = { if (stored) Text("Stored. Enter another to replace it.") },
-                    supportingText = { if (stored) Text("A key for ${choice.host} is stored.") },
+                    label = { Text(if (choice.service.needsKey) stringResource(Res.string.key) else stringResource(Res.string.key_optional)) },
+                    placeholder = { if (stored) Text(stringResource(Res.string.key_replace)) },
+                    supportingText = { if (stored) Text(stringResource(Res.string.key_stored_for, choice.host)) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 )
                 FlowRow {
-                    choice.service.keyPage?.let { page -> TextButton({ onOpenUri(page) }) { Text("Get a key") } }
+                    choice.service.keyPage?.let { page -> TextButton({ onOpenUri(page) }) { Text(stringResource(Res.string.key_get)) } }
                     if (stored) {
                         TextButton(
                             {
@@ -135,10 +159,10 @@ internal fun AssistantSetup(connections: AiConnections, onOpenUri: (String) -> U
                                 }
                             },
                             enabled = !busy,
-                        ) { Text("Remove key") }
+                        ) { Text(stringResource(Res.string.key_remove)) }
                     }
                     if (choice.host in settings.trustedHosts) {
-                        TextButton({ work { connections.askAgain(choice.host) } }, enabled = !busy) { Text("Ask before sending again") }
+                        TextButton({ work { connections.askAgain(choice.host) } }, enabled = !busy) { Text(stringResource(Res.string.ask_again)) }
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -146,7 +170,7 @@ internal fun AssistantSetup(connections: AiConnections, onOpenUri: (String) -> U
                         choice.model,
                         { choice = choice.copy(model = it.trim()) },
                         Modifier.weight(1f),
-                        label = { Text("Model") },
+                        label = { Text(stringResource(Res.string.model)) },
                         singleLine = true,
                     )
                     Box {
@@ -159,7 +183,7 @@ internal fun AssistantSetup(connections: AiConnections, onOpenUri: (String) -> U
                                 }
                             },
                             enabled = !busy,
-                        ) { Text(if (busy) "Loading…" else "Show models") }
+                        ) { Text(if (busy) stringResource(Res.string.loading) else stringResource(Res.string.show_models)) }
                         DropdownMenu(listOpen, { listOpen = false }, Modifier.heightIn(max = 320.dp)) {
                             for (model in models) {
                                 DropdownMenuItem(
@@ -178,14 +202,14 @@ internal fun AssistantSetup(connections: AiConnections, onOpenUri: (String) -> U
                         context,
                         { context = it },
                         Modifier.fillMaxWidth(),
-                        label = { Text("Context length in tokens") },
-                        supportingText = { Text("As set in the server. With a larger one, more pages are read at once.") },
+                        label = { Text(stringResource(Res.string.context_length)) },
+                        supportingText = { Text(stringResource(Res.string.context_help)) },
                         isError = contextTokens == null,
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     )
                 }
-                message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
+                message?.let { Text(it.explanation, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
             }
         },
         confirmButton = {
@@ -203,9 +227,9 @@ internal fun AssistantSetup(connections: AiConnections, onOpenUri: (String) -> U
                     }
                 },
                 enabled = !busy && (contextTokens != null || !choice.service.hasOwnAddress),
-            ) { Text(if (warned) "OK" else "Save") }
+            ) { Text(if (warned) stringResource(Res.string.ok) else stringResource(Res.string.save)) }
         },
-        dismissButton = { if (!warned) TextButton(onClose) { Text("Cancel") } },
+        dismissButton = { if (!warned) TextButton(onClose) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 

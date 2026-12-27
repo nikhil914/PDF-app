@@ -6,6 +6,8 @@ import androidx.compose.ui.window.ComposeUIViewController
 import io.github.nikhil914.pdfapp.app.App
 import io.github.nikhil914.pdfapp.app.AppStore
 import io.github.nikhil914.pdfapp.app.Previews
+import io.github.nikhil914.pdfapp.app.ScanTools
+import io.github.nikhil914.pdfapp.app.SpeechTools
 import io.github.nikhil914.pdfapp.app.Toolbox
 import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.editing.Drafts
@@ -61,6 +63,8 @@ class IosApp {
         now = ::now,
         today = { format(now(), NSDateFormatterNoStyle) },
         previews = Previews(DeviceFolder("previews")),
+        speech = SpeechTools(DeviceSpeech(), DeviceText(settings, "speech.json")),
+        scanning = ScanTools(storage = DeviceFolder("scan")),
     )
 
     val controller: UIViewController = ComposeUIViewController {

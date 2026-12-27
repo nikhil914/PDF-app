@@ -64,12 +64,14 @@ import io.github.nikhil914.pdfapp.designsystem.OnBack
 import io.github.nikhil914.pdfapp.designsystem.PdfAppTheme
 import io.github.nikhil914.pdfapp.designsystem.TouchTarget
 import io.github.nikhil914.pdfapp.designsystem.WidthClass
+import io.github.nikhil914.pdfapp.designsystem.isPhone
 import io.github.nikhil914.pdfapp.library.LibraryActions
 import io.github.nikhil914.pdfapp.library.LibraryScreen
 import io.github.nikhil914.pdfapp.library.SettingsActions
 import io.github.nikhil914.pdfapp.library.SettingsScreen
 import io.github.nikhil914.pdfapp.organizer.OrganizerScreen
 import io.github.nikhil914.pdfapp.reader.ReaderScreen
+import io.github.nikhil914.pdfapp.scan.ScanScreen
 
 @Composable
 fun App(
@@ -91,8 +93,11 @@ fun App(
     val state by store.state.collectAsState()
     val saved by library.data.collectAsState()
     val organizers by store.organizers.state.collectAsState()
+    val scan by store.scans.state.collectAsState()
     // The document stays open in its tab.
     OnBack(state.active != null) { store.show(null) }
+    val pair = state.pair
+    OnBack(pair != null) { store.sideBySide.close() }
     val isDark = when (saved.appearance.theme) {
         ThemeChoice.System -> dark
         ThemeChoice.Light -> false
@@ -103,33 +108,35 @@ fun App(
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(modifier.fillMaxSize()) {
                 BoxWithConstraints {
-                    // One document on a phone has its name and a way back in its own bar.
-                    val alone = state.active != null && state.tabs.size == 1 && WidthClass.of(maxWidth) == WidthClass.Compact
-                    if (state.tabs.isNotEmpty() && !alone) TabStrip(state, store)
+                    // One document on a phone has its name and a way back in its own bar. Two need the room.
+                    val hidden = if (pair != null) {
+                        WidthClass.of(maxWidth) == WidthClass.Compact || maxHeight < LOW
+                    } else {
+                        state.active != null && state.tabs.size == 1 && isPhone(maxWidth)
+                    }
+                    if (state.tabs.isNotEmpty() && !hidden) TabStrip(state, store, startsPair = state.active != null && organizers[state.active] == null)
                 }
                 if (state.opening) LinearProgressIndicator(Modifier.fillMaxWidth())
                 val active = state.active
                 val organizer = organizers[active]
-                if (organizer != null) {
-                    key(organizer) { OrganizerScreen(organizer.store, organizer.title, { store.organizers.leave(active) }, shrink = organizer.shrink) }
-                } else if (active == null) {
-                    if (state.settings) {
-                        Settings(store, saved) { store.show(null) }
-                    } else if (state.ready) {
-                        Home(store, saved, state.removed, welcome)
-                    }
-                } else {
-                    key(active) {
-                        val tab by active.state.collectAsState()
-                        ReaderScreen(
-                            session = tab.session,
-                            onOpenUri = { if (isSafeLink(it)) onOpenUri(it) },
-                            onCopy = onCopy,
-                            slots = editingSlots(active, tab.session, store, actions, onCopy, onOpenUri),
-                            onBack = { store.show(null) },
-                        )
+                Box(Modifier.weight(1f)) {
+                    if (organizer != null) {
+                        key(organizer) { OrganizerScreen(organizer.store, organizer.title, { store.organizers.leave(active) }, shrink = organizer.shrink) }
+                    } else if (active == null && scan.open && !state.settings) {
+                        ScanScreen(store.scans)
+                    } else if (active == null) {
+                        if (state.settings) {
+                            Settings(store, saved) { store.show(null) }
+                        } else if (state.ready) {
+                            Home(store, saved, state.removed, welcome)
+                        }
+                    } else {
+                        // Going to two documents and back keeps the pages that are on screen.
+                        key(pair?.origin ?: active) { OpenDocument(active, pair, store, actions, onOpenUri, onCopy) }
                     }
                 }
+                val narrator = store.narrator
+                if (narrator != null && (active == null || organizer != null) && narrator.isReading()) PlayerElsewhere(narrator, store)
             }
         }
         state.password?.let { PasswordDialog(it, store::submitPassword, store::cancelPassword) }
@@ -200,7 +207,7 @@ internal fun isSafeLink(uri: String): Boolean =
     uri.substringBefore(':', "").lowercase() in setOf("http", "https", "mailto")
 
 @Composable
-private fun TabStrip(state: AppState, store: AppStore) {
+private fun TabStrip(state: AppState, store: AppStore, startsPair: Boolean) {
     val colors = MaterialTheme.colorScheme
     Surface(color = colors.surfaceContainer) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -211,14 +218,16 @@ private fun TabStrip(state: AppState, store: AppStore) {
                 tint = if (state.active == null) colors.primary else colors.onSurfaceVariant,
             )
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
-                for (tab in state.tabs) key(tab) { Tab(tab, selected = tab == state.active, store) }
+                for (tab in state.tabs) key(tab) { Tab(tab, selected = tab == state.active, state.sideBySide?.contains(tab) == true, store) }
             }
+            val active = state.active
+            if (startsPair && active != null) SideBySideButton(active, state.pair, store)
         }
     }
 }
 
 @Composable
-private fun Tab(tab: DocumentTab, selected: Boolean, store: AppStore) {
+private fun Tab(tab: DocumentTab, selected: Boolean, paired: Boolean, store: AppStore) {
     val colors = MaterialTheme.colorScheme
     val shown by tab.state.collectAsState()
     val editor by tab.editor.state.collectAsState()
@@ -236,6 +245,7 @@ private fun Tab(tab: DocumentTab, selected: Boolean, store: AppStore) {
             .padding(start = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (paired) Icon(AppIcons.SideBySide, null, Modifier.padding(end = 6.dp).size(16.dp), tint = colors.onSurfaceVariant)
         Text(
             if (editor.isModified) "• ${shown.name}" else shown.name,
             Modifier.widthIn(max = 200.dp),
@@ -249,6 +259,9 @@ private fun Tab(tab: DocumentTab, selected: Boolean, store: AppStore) {
         }
     }
 }
+
+/** A window this low, such as a phone on its side, has no room for the tabs above two documents. */
+private val LOW = 480.dp
 
 /** How thick the line below the active tab is. */
 private val MARK = 3.dp

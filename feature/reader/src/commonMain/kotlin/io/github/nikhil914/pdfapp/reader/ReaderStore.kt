@@ -66,6 +66,7 @@ class ReaderStore(
                 val page = state.currentPage
                 state.copy(bookmarks = if (page in state.bookmarks) state.bookmarks - page else (state.bookmarks + page).sorted())
             }
+            is ReaderAction.SetBookmarks -> mutableState.update { it.copy(bookmarks = action.pages) }
             is ReaderAction.Search -> search(action.query, action.reveal)
             is ReaderAction.StepSearch -> step(if (action.forward) 1 else -1)
             is ReaderAction.SelectHit -> mutableState.update {
@@ -76,6 +77,9 @@ class ReaderStore(
             is ReaderAction.NeedContent -> action.pages.forEach(::load)
         }
     }
+
+    /** The document is a file with another name now. */
+    fun rename(name: String) = mutableState.update { it.copy(title = name) }
 
     /** The selected text, reading pages that have not been shown yet. */
     suspend fun selectedText(): String {
@@ -109,6 +113,9 @@ class ReaderStore(
     /** The text of any page; null when it cannot be read. */
     suspend fun pageText(page: Int, priority: RenderPriority = RenderPriority.Visible): PageText? =
         state.value.content[page]?.text ?: attempt { document.text(page, priority) }
+
+    /** The box and rotation of any page; null when it cannot be read. */
+    suspend fun pageGeometry(page: Int): PageGeometry? = state.value.content[page]?.geometry ?: attempt { document.geometry(page) }
 
     private fun load(page: Int) {
         if (page !in document.pageSizes.indices || page in state.value.content || !loading.add(page)) return

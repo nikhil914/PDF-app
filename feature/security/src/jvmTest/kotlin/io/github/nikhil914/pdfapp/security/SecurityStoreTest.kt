@@ -30,6 +30,9 @@ import io.github.nikhil914.pdfapp.engine.PdfSecurity
 import io.github.nikhil914.pdfapp.engine.PdfSecurityException
 import io.github.nikhil914.pdfapp.engine.RedactedFile
 import io.github.nikhil914.pdfapp.engine.SigningRequest
+import io.github.nikhil914.pdfapp.security.resources.Res
+import io.github.nikhil914.pdfapp.security.resources.told_not_permitted
+import io.github.nikhil914.pdfapp.security.resources.told_value_not_stored
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -171,6 +174,7 @@ class SecurityStoreTest {
         assertEquals("page\nname=Ada", text())
         assertEquals(setOf("born"), store.state.value.draft.changes.keys)
         assertTrue("Born" in assertNotNull(store.state.value.message))
+        assertEquals(Res.string.told_value_not_stored, store.state.value.sentence)
         store.dismissMessage()
         store.type("born", "28/02/2000")
         store.flush()
@@ -186,6 +190,7 @@ class SecurityStoreTest {
         store.flush()
         assertEquals("page", text())
         assertNotNull(store.state.value.message)
+        assertEquals(Res.string.told_not_permitted, store.state.value.sentence)
         security.refuse = false
         store.flush()
         assertEquals("page\nname=Ada", text())

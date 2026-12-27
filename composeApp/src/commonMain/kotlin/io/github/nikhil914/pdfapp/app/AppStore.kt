@@ -2,6 +2,9 @@ package io.github.nikhil914.pdfapp.app
 
 import io.github.nikhil914.pdfapp.ai.AiConnections
 import io.github.nikhil914.pdfapp.app.resources.Res
+import io.github.nikhil914.pdfapp.assist.OcrProvider
+import io.github.nikhil914.pdfapp.assist.RecognitionTools
+import io.github.nikhil914.pdfapp.assist.TextRecognition
 import io.github.nikhil914.pdfapp.data.Appearance
 import io.github.nikhil914.pdfapp.data.HomeSettings
 import io.github.nikhil914.pdfapp.data.Library
@@ -25,10 +28,13 @@ import io.github.nikhil914.pdfapp.engine.PdfPageEditor
 import io.github.nikhil914.pdfapp.engine.PdfOpenException.Reason
 import io.github.nikhil914.pdfapp.library.HomeTool
 import io.github.nikhil914.pdfapp.organizer.FileKind
+import io.github.nikhil914.pdfapp.reader.ReaderAction
 import io.github.nikhil914.pdfapp.reader.ReaderSession
 import io.github.nikhil914.pdfapp.reader.ReaderState
+import io.github.nikhil914.pdfapp.scan.ScanStore
 import io.github.nikhil914.pdfapp.security.SecurityDialog
 import io.github.nikhil914.pdfapp.security.SecurityTools
+import io.github.nikhil914.pdfapp.speech.Narrator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -44,6 +50,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -89,6 +96,8 @@ data class AppState(
     val tabs: List<DocumentTab> = emptyList(),
     /** The open tab, or null while the library is shown. */
     val active: DocumentTab? = null,
+    /** Kept while a tab that is not in it is shown. */
+    val sideBySide: SideBySide? = null,
     /** The settings lie over the start page. */
     val settings: Boolean = false,
     val opening: Boolean = false,
@@ -99,6 +108,12 @@ data class AppState(
     val removed: RecentFile? = null,
 ) {
     val error: String? get() = problem?.text
+
+    /** The side by side view when it is on screen. */
+    val pair: SideBySide? get() = sideBySide?.takeIf { active != null && active in it }
+
+    /** The session of [tab] that is on screen, or its own one when it is not. */
+    internal fun sessionOf(tab: DocumentTab): ReaderSession = tab.state.value.sessionAt(again = sideBySide?.inUse == Side(tab, again = true))
 }
 
 /** Open documents and what connects them to files and the library. [scope] must run on the UI thread. */
@@ -121,10 +136,22 @@ class AppStore(
     today: () -> String,
     /** Null where files cannot be opened again, which leaves the start page without them. */
     val previews: Previews? = null,
+    /** Null where nothing can be read aloud. */
+    speech: SpeechTools? = null,
+    /** Null where the app cannot read scans. */
+    ocr: OcrProvider? = null,
+    private val scanning: ScanTools = ScanTools(),
 ) {
+    private val recognition = ocr?.let { RecognitionTools(it, engine, editor) }
+
     /** The page organizers that are open, over a document or for a new file. */
     val organizers = Organizers(engine, editor, files, this, scope, today)
+    val narrator: Narrator? = speech?.let { Narrator(it.engine, it.storage, scope) }
+
+    /** The scan that is under way, if there is one. */
+    val scans = ScanStore(AppScanHost(scanning.camera, files, this, today), editor, scanning.storage, scope)
     private val mutableState = MutableStateFlow(AppState())
+    val sideBySide = SideBySideStore(mutableState, scope, files, ::open)
     private val watchers = HashMap<DocumentTab, Job>()
     private val questions = Mutex()
     private val loaded = scope.launch {
@@ -133,12 +160,16 @@ class AppStore(
         ai?.load()
         mutableState.update { it.copy(ready = true) }
         previews?.keepOnly(library.data.value.recent.map { it.location })
+        letGoOfFiles()
     }
     private val previewJobs = HashMap<String, Job>()
     private var removedFrom = 0
 
     /** The tool that was chosen on the start page for a file that is still being opened. */
     private var waiting: Pair<String, HomeTool>? = null
+
+    /** Where a scan was just saved, until it is open. */
+    private var scanned: String? = null
     private var openJob: Job? = null
     private var locked: Opening? = null
     private var draftsFailed = false
@@ -189,6 +220,7 @@ class AppStore(
             } finally {
                 mutableState.update { it.copy(opening = false) }
                 if (locked == null && waiting?.first == location) waiting = null
+                if (locked == null) sideBySide.forget(location)
             }
         }
     }
@@ -202,6 +234,10 @@ class AppStore(
     /** Starts [tool] from the start page: first the user chooses files, then the tool opens with them. */
     fun start(tool: HomeTool) {
         when (tool) {
+            HomeTool.Scan -> {
+                show(null)
+                scans.start()
+            }
             HomeTool.Combine, HomeTool.Pictures -> {
                 show(null)
                 organizers.open(null, if (tool == HomeTool.Combine) FileKind.Pdf else FileKind.Image)
@@ -238,6 +274,16 @@ class AppStore(
         }
     }
 
+    /** Opens again what was open when the system stopped the app, with [active] in front, or the start page. */
+    fun reopen(locations: List<String>, active: String?) {
+        locations.forEach(::open)
+        val last = openJob
+        scope.launch {
+            last?.join()
+            show(state.value.tabs.find { it.location == active })
+        }
+    }
+
     /** Opens every document that was still unsaved when the app last stopped. */
     fun recover() {
         scope.launch { attempt(DRAFT_UNREADABLE) { drafts.locations() }?.forEach(::open) }
@@ -263,12 +309,20 @@ class AppStore(
     }
 
     fun cancelPassword() {
+        locked?.let { sideBySide.forget(it.location) }
         locked = null
         waiting = null
         mutableState.update { it.copy(password = null) }
     }
 
-    fun show(tab: DocumentTab?) = mutableState.update { it.copy(active = tab, settings = false) }
+    fun show(tab: DocumentTab?) {
+        val pair = state.value.pair
+        if (pair != null && tab === pair.other.tab && tab !== pair.inUse.tab && sideBySide.use(!pair.secondInUse)) return
+        mutableState.update { state ->
+            val kept = state.sideBySide?.let { if (tab === it.other.tab && tab !== it.inUse.tab) it.copy(secondInUse = !it.secondInUse) else it }
+            state.copy(active = tab, settings = false, sideBySide = kept)
+        }
+    }
 
     fun showSettings() = mutableState.update { it.copy(active = null, settings = true) }
 
@@ -321,6 +375,24 @@ class AppStore(
         }
     }
 
+    /** Asks where to keep a new scan, writes it there and opens it. False when it was not written. */
+    internal suspend fun saveScan(document: PdfFile): Boolean {
+        try {
+            val location = files.pickSave(document.name) ?: return false
+            if (state.value.tabs.any { it.location == location }) {
+                fail("That file is open in another tab. Close it first or choose another name.")
+                return false
+            }
+            files.write(location, document.bytes)
+            scanned = location
+            open(location)
+            return true
+        } catch (failure: FileAccessException) {
+            fail(failure.message.orEmpty())
+            return false
+        }
+    }
+
     /** Takes a file off the start page. Until [settleRemoval], [undoRemoval] brings it back as it was. */
     fun forget(location: String) {
         scope.launch {
@@ -351,6 +423,13 @@ class AppStore(
         attempt(DRAFT_UNREADABLE) { drafts.discard(location) }
         previewJobs.remove(location)?.cancelAndJoin()
         previews?.remove(location)
+        letGoOfFiles()
+    }
+
+    /** Only what is on the start page, open or not saved yet is ever read again. */
+    private suspend fun letGoOfFiles() {
+        val unsaved = attempt(DRAFT_UNREADABLE) { drafts.locations() } ?: return
+        files.keepOnly(library.data.value.recent.map { it.location } + mutableState.value.tabs.map { it.location } + unsaved)
     }
 
     fun setFavourite(location: String, favourite: Boolean) {
@@ -400,7 +479,7 @@ class AppStore(
     }
 
     /** Asks for a file and hands its text to [read], which returns what to tell the user. */
-    fun importText(endings: List<String>, read: (String) -> String) {
+    fun importText(endings: List<String>, read: suspend (String) -> String) {
         scope.launch {
             try {
                 val location = files.pickOther(endings) ?: return@launch
@@ -471,8 +550,7 @@ class AppStore(
         if (!commit(tab)) return false
         if (!tab.editor.state.value.isModified) return true
         if (tab.location == SAMPLE) return saveAsNow(tab)
-        val onDisk = files.version(tab.location)
-        if (onDisk != null && tab.version != null && onDisk != tab.version) {
+        if (changedOnDisk(tab)) {
             when (ask(tab.name, Question.Kind.ChangedOnDisk)) {
                 Answer.Overwrite -> Unit
                 Answer.SaveAs -> return saveAsNow(tab)
@@ -480,6 +558,19 @@ class AppStore(
             }
         }
         return write(tab, tab.location)
+    }
+
+    /** Whether another program changed the file since this app last read or wrote it. */
+    private suspend fun changedOnDisk(tab: DocumentTab): Boolean {
+        if (tab.version == OTHER_VERSION) return true
+        // Android may give a file a new time after writing it, or keep the old time after another app wrote it, so the content decides.
+        val onDisk = try {
+            files.read(tab.location).bytes
+        } catch (_: FileAccessException) {
+            val version = files.version(tab.location)
+            return version != null && tab.version != null && version != tab.version
+        }
+        return !drafts.isOrigin(onDisk, tab.origin.value.second)
     }
 
     private suspend fun saveAsNow(tab: DocumentTab): Boolean {
@@ -493,6 +584,8 @@ class AppStore(
         if (!write(tab, location)) return false
         val name = files.name(location)
         tab.mutableState.update { it.copy(location = location, name = name) }
+        // Both places of a document that is shown twice.
+        with(tab.state.value) { listOfNotNull(session, second) }.forEach { it.store.rename(name) }
         attempt(PLACE_UNSAVED) {
             library.opened(location, name, tab.session.store.state.value.pageCount, now(), locked = tab.editor.state.value.file.password != null)
         }
@@ -574,15 +667,23 @@ class AppStore(
             editor = editor,
             tools = toolbox.tools(editor),
             security = security.storeFor(editor, CoroutineScope(scope.coroutineContext + toolsJob)),
-            assistant = { tab -> ai?.let { assistantFor(tab, it, CoroutineScope(scope.coroutineContext + toolsJob)) } },
+            recognition = recognition?.let { TextRecognition(editor, it, CoroutineScope(scope.coroutineContext + toolsJob)) },
+            assistant = { tab ->
+                ai?.let { assistantFor(tab, it, CoroutineScope(scope.coroutineContext + toolsJob)) { state.value.sessionOf(tab) } }
+            },
             // An edited copy of an older file must not replace the newer one without a question.
             version = if (changed && draft.originChanged) OTHER_VERSION else if (location == SAMPLE) null else files.version(location),
             savedFile = content.takeUnless { changed },
             origin = location to drafts.origin(file.bytes, content),
         )
         watchers[tab] = scope.launch { watch(tab, draft) }.apply { invokeOnCompletion { toolsJob.cancel() } }
-        mutableState.update { it.copy(tabs = it.tabs + tab, active = tab, settings = false, password = null) }
+        mutableState.update { it.copy(tabs = it.tabs + tab, password = null) }
+        if (!sideBySide.arrived(tab)) show(tab)
         begin(tab)
+        if (scanned == location) {
+            scanned = null
+            scanning.onScanned(tab)
+        }
     }
 
     /** One picture of a file at a time, and the newest wins. */
@@ -622,7 +723,7 @@ class AppStore(
 
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     private suspend fun watch(tab: DocumentTab, draft: RestoredDraft?) = coroutineScope {
-        val reader = tab.state.map { it.session }.distinctUntilChanged().flatMapLatest { it.store.state }
+        val reader = combine(state, tab.state) { app, _ -> app.sessionOf(tab) }.distinctUntilChanged().flatMapLatest { it.store.state }
         launch {
             tab.editor.load()
             // Before drafts are kept again, or the one just found would be dropped as out of date.
@@ -633,11 +734,19 @@ class AppStore(
         launch {
             reader.map { it.settings() }.distinctUntilChanged().drop(1).collect { attempt(PLACE_UNSAVED) { library.setSettings(it) } }
         }
+        launch { tab.state.map { it.session to it.second }.distinctUntilChanged().collectLatest { (one, other) -> if (other != null) shareBookmarks(one, other) } }
         launch {
             reader.map { it.currentPage to it.bookmarks }.distinctUntilChanged().drop(1).debounce(SAVE_PAUSE)
                 .collect { savePlace(tab) }
         }
         Unit
+    }
+
+    /** Both places in a document have the same bookmarks. */
+    private suspend fun shareBookmarks(one: ReaderSession, other: ReaderSession): Unit = coroutineScope {
+        for ((from, to) in listOf(one to other, other to one)) launch {
+            from.store.state.map { it.bookmarks }.distinctUntilChanged().drop(1).collect { to.store.dispatch(ReaderAction.SetBookmarks(it)) }
+        }
     }
 
     private fun restore(tab: DocumentTab, draft: RestoredDraft) {
@@ -679,13 +788,13 @@ class AppStore(
         }
     }
 
-    private suspend fun reopen(tab: DocumentTab, file: DocumentFile, shifts: List<PageShift?>) {
+    private suspend fun reopen(tab: DocumentTab, file: DocumentFile, shifts: List<PageShift?>): Unit = tab.views.withLock {
         val document = try {
             engine.open(file.bytes, file.password)
         } catch (failure: PdfOpenException) {
             val text = "The changed document could not be shown (${failure.reason}). Undo the last step to go on."
             report(Problem(text, "The pages could not be drawn", "Undo") { undo(tab) })
-            return
+            return@withLock
         }
         val old = tab.session
         val state = old.store.state.value
@@ -693,40 +802,57 @@ class AppStore(
             if (at == null || shift == null) at else shift.follow(at)
         }
         // When the page itself is gone, the nearest one before it is the least surprising place.
-        val page = (state.currentPage downTo 0).firstNotNullOfOrNull(::follow) ?: 0
+        fun followOrBefore(page: Int): Int = (page downTo 0).firstNotNullOfOrNull(::follow) ?: 0
+        val page = followOrBefore(state.currentPage)
         val next = session(document, tab.name, page, state.layout, state.settings(), state.bookmarks.mapNotNull(::follow).sorted())
+        val oldSecond = tab.state.value.second
+        val nextSecond = oldSecond?.let { next.secondView(it, followOrBefore(it.store.state.value.currentPage)) }
         try {
-            next.continueFrom(old, page)
-            tab.mutableState.update { it.copy(session = next) }
+            coroutineScope {
+                launch { next.continueFrom(old, page) }
+                if (nextSecond != null && oldSecond != null) launch { nextSecond.continueFrom(oldSecond, followOrBefore(oldSecond.store.state.value.currentPage)) }
+            }
+            tab.mutableState.update { it.copy(session = next, second = nextSecond) }
             val cleared = tab.editor.state.value.clearedHistory
             tab.assistant?.documentChanged(state.pageCount, forget = cleared != tab.seenClearedHistory, follow = ::follow)
             tab.seenClearedHistory = cleared
+            narrator?.documentChanged(tab.spoken, ::follow)
         } finally {
-            withContext(NonCancellable) { (if (tab.session === next) old else next).close() }
+            withContext(NonCancellable) {
+                (if (tab.session === next) listOf(old, oldSecond) else listOf(next, nextSecond)).forEach { it?.close() }
+            }
         }
     }
 
     private suspend fun remove(tab: DocumentTab) {
+        val shown = state.value.sessionOf(tab)
         mutableState.update { state ->
             val index = state.tabs.indexOf(tab)
             if (index < 0) return@update state
             val tabs = state.tabs - tab
-            state.copy(tabs = tabs, active = if (state.active == tab) tabs.getOrNull(index.coerceAtMost(tabs.lastIndex)) else state.active)
+            val beside = state.pair?.sides?.find { it.tab !== tab }?.tab
+            state.copy(
+                tabs = tabs,
+                active = if (state.active == tab) beside ?: tabs.getOrNull(index.coerceAtMost(tabs.lastIndex)) else state.active,
+                sideBySide = state.sideBySide?.takeIf { tab !in it },
+            )
         }
         // Null when it is already being closed.
         val watcher = watchers.remove(tab) ?: return
+        if (narrator?.state?.value?.document === tab.spoken) narrator.close()
         organizers.close(tab)
         watcher.cancelAndJoin()
         // By now the changes are saved, or were given up.
         attempt(DRAFT_UNREADABLE) { drafts.discard(tab.origin.value.first) }
-        savePlace(tab)
+        savePlace(tab, shown)
+        tab.state.value.second?.close()
         tab.session.close()
     }
 
-    private suspend fun savePlace(tab: DocumentTab) = attempt(PLACE_UNSAVED) {
+    private suspend fun savePlace(tab: DocumentTab, session: ReaderSession = state.value.sessionOf(tab)) = attempt(PLACE_UNSAVED) {
         // A page number of an unsaved version can mean another page in the file on disk.
         if (tab.editor.state.value.file !== tab.savedFile) return@attempt
-        val reader = tab.session.store.state.value
+        val reader = session.store.state.value
         library.setPage(tab.location, reader.currentPage)
         library.setBookmarks(tab.location, reader.bookmarks)
     }

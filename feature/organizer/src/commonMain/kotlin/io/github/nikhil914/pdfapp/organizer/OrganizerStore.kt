@@ -15,16 +15,46 @@ import io.github.nikhil914.pdfapp.domain.PlannedPage
 import io.github.nikhil914.pdfapp.domain.SourceId
 import io.github.nikhil914.pdfapp.domain.SplitPart
 import io.github.nikhil914.pdfapp.engine.Compression
+import io.github.nikhil914.pdfapp.engine.DocumentFile
 import io.github.nikhil914.pdfapp.engine.EditInfo
-import io.github.nikhil914.pdfapp.engine.PdfDocumentHandle
 import io.github.nikhil914.pdfapp.engine.PageEditException
+import io.github.nikhil914.pdfapp.engine.PdfDocumentHandle
 import io.github.nikhil914.pdfapp.engine.PdfEditException
 import io.github.nikhil914.pdfapp.engine.PdfEngine
 import io.github.nikhil914.pdfapp.engine.PdfOpenException
 import io.github.nikhil914.pdfapp.engine.PdfPageEditor
-import io.github.nikhil914.pdfapp.engine.DocumentFile
 import io.github.nikhil914.pdfapp.engine.PlacedMark
 import io.github.nikhil914.pdfapp.engine.RasterImage
+import io.github.nikhil914.pdfapp.organizer.resources.Res
+import io.github.nikhil914.pdfapp.organizer.resources.busy_adding
+import io.github.nikhil914.pdfapp.organizer.resources.busy_document
+import io.github.nikhil914.pdfapp.organizer.resources.busy_extracting
+import io.github.nikhil914.pdfapp.organizer.resources.busy_picture
+import io.github.nikhil914.pdfapp.organizer.resources.busy_saving
+import io.github.nikhil914.pdfapp.organizer.resources.busy_splitting
+import io.github.nikhil914.pdfapp.organizer.resources.compressed_little
+import io.github.nikhil914.pdfapp.organizer.resources.compressed_nothing
+import io.github.nikhil914.pdfapp.organizer.resources.compressed_text
+import io.github.nikhil914.pdfapp.organizer.resources.compressed_title
+import io.github.nikhil914.pdfapp.organizer.resources.edit_damaged
+import io.github.nikhil914.pdfapp.organizer.resources.edit_missing_characters
+import io.github.nikhil914.pdfapp.organizer.resources.edit_not_allowed
+import io.github.nikhil914.pdfapp.organizer.resources.edit_old_encryption
+import io.github.nikhil914.pdfapp.organizer.resources.edit_password
+import io.github.nikhil914.pdfapp.organizer.resources.edit_unknown_image
+import io.github.nikhil914.pdfapp.organizer.resources.extracted_name
+import io.github.nikhil914.pdfapp.organizer.resources.extracted_text
+import io.github.nikhil914.pdfapp.organizer.resources.extracted_title
+import io.github.nikhil914.pdfapp.organizer.resources.last_page
+import io.github.nikhil914.pdfapp.organizer.resources.no_pages
+import io.github.nikhil914.pdfapp.organizer.resources.not_a_pdf
+import io.github.nikhil914.pdfapp.organizer.resources.not_a_picture
+import io.github.nikhil914.pdfapp.organizer.resources.split_done
+import io.github.nikhil914.pdfapp.organizer.resources.split_text
+import io.github.nikhil914.pdfapp.organizer.resources.step_compress
+import io.github.nikhil914.pdfapp.organizer.resources.step_organize
+import io.github.nikhil914.pdfapp.organizer.resources.step_remove
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -36,7 +66,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getPluralString
+import org.jetbrains.compose.resources.getString
 
 class OrganizerFile(val name: String, val bytes: ByteArray)
 
@@ -71,7 +103,7 @@ data class OrganizerState(
     val sources: Map<SourceId, PdfDocumentHandle> = emptyMap(),
     val info: EditInfo? = null,
     val marks: List<PlacedMark> = emptyList(),
-    /** What is being done now; input waits until it is null. */
+    /** What is being done now, empty until its name is known. Input waits until this is null. */
     val busy: String? = null,
     val password: PasswordPrompt? = null,
     val message: String? = null,
@@ -117,7 +149,7 @@ class OrganizerStore(
 
     init {
         if (document != null) {
-            run("Reading the document") {
+            run(Res.string.busy_document) {
                 val source = host.current()
                 val info = editor.inspect(source)
                 val marks = editor.marks(source)
@@ -159,7 +191,7 @@ class OrganizerStore(
 
     fun delete() {
         val left = state.value.plan.delete(state.value.selection)
-        if (left.size == 0 && !isNewFile) return say("A document needs at least one page.")
+        if (left.size == 0 && !isNewFile) return tell(Res.string.last_page)
         change("Delete pages") { left }
     }
 
@@ -169,7 +201,7 @@ class OrganizerStore(
         insert("Insert page", listOf(NewPage(PageOrigin.Blank(pattern), size)))
     }
 
-    fun insertFiles(kind: FileKind) = run("Adding files") {
+    fun insertFiles(kind: FileKind) = run(Res.string.busy_adding) {
         val added = ArrayList<NewPage>()
         for (file in host.pick(kind)) added += if (kind == FileKind.Pdf) addPdf(file) else addPicture(file)
         if (added.isNotEmpty()) insert(if (kind == FileKind.Pdf) "Insert pages" else "Insert images", added)
@@ -192,28 +224,28 @@ class OrganizerStore(
     }
 
     /** Writes the planned pages into the document, or into a new file. */
-    fun apply() = run("Saving pages") {
+    fun apply() = run(Res.string.busy_saving) {
         val plan = state.value.plan
         when {
-            plan.size == 0 -> say("Add pages first.")
+            plan.size == 0 -> say(getString(Res.string.no_pages))
             isNewFile -> {
                 val bytes = editor.arrange(null, plan, files)
                 if (host.export(listOf(OrganizerFile("$fileName.pdf", bytes)))) finish()
             }
             else -> {
-                if (plan != original) host.replace("Organize pages", plan.toPageMap()) { editor.arrange(it, plan, files) }
+                if (plan != original) host.replace(getString(Res.string.step_organize), plan.toPageMap()) { editor.arrange(it, plan, files) }
                 finish()
             }
         }
     }
 
-    fun extract() = run("Extracting pages") {
+    fun extract() = run(Res.string.busy_extracting) {
         val chosen = state.value.plan.keepOnly(state.value.selection)
         val bytes = editor.arrange(baseSource(), chosen, files)
-        if (host.export(listOf(OrganizerFile("$fileName - selected pages.pdf", bytes)))) say("The selected pages are saved as a new file.", "Pages extracted")
+        if (host.export(listOf(OrganizerFile(getString(Res.string.extracted_name, fileName) + ".pdf", bytes)))) say(getString(Res.string.extracted_text), getString(Res.string.extracted_title))
     }
 
-    fun split(parts: List<SplitPart>) = run("Splitting the document") {
+    fun split(parts: List<SplitPart>) = run(Res.string.busy_splitting) {
         val plan = state.value.plan
         val base = baseSource()
         val names = PageSplit.fileNames(fileName, parts)
@@ -221,17 +253,17 @@ class OrganizerStore(
             val ids = part.pages.mapTo(HashSet()) { plan.pages[it].id }
             OrganizerFile(names[index], editor.arrange(base, plan.keepOnly(ids), files))
         }
-        if (host.export(written)) say(if (written.size == 1) "One file is saved." else "${written.size} files are saved.", "Document split")
+        if (host.export(written)) say(getPluralString(Res.plurals.split_text, written.size, written.size), getString(Res.string.split_done))
     }
 
     /** Adds [mark] to the selected pages, or to all, after any page changes. */
     fun addMark(label: String, mark: PageMark) {
         val targets = state.value.targets
-        replaceDocument(label) { editor.addMark(it, targets, mark) }
+        replaceDocument({ label }) { editor.addMark(it, targets, mark) }
     }
 
     /** Puts [mark] where [old] is now, wherever its pages have moved. */
-    fun changeMark(label: String, old: PlacedMark, mark: PageMark) = replaceDocument(label) { source ->
+    fun changeMark(label: String, old: PlacedMark, mark: PageMark) = replaceDocument({ label }) { source ->
         val pages = editor.marks(source).find { it.id == old.id }?.pages.orEmpty().toSet()
         if (pages.isEmpty()) {
             source.bytes
@@ -240,17 +272,19 @@ class OrganizerStore(
         }
     }
 
-    fun removeMark(mark: PlacedMark) = replaceDocument("Remove mark") { editor.removeMarks(it, setOf(mark.id)) }
+    fun removeMark(mark: PlacedMark) = replaceDocument({ getString(Res.string.step_remove) }) { editor.removeMarks(it, setOf(mark.id)) }
 
-    fun compress(level: Compression) = replaceDocument("Compress document") { source ->
+    fun compress(level: Compression) = replaceDocument({ getString(Res.string.step_compress) }) { source ->
         editor.compress(source, level).also { small ->
             val saved = source.bytes.size - small.size
             if (saved > 0) {
                 val percent = (saved * 100L / source.bytes.size).toInt()
-                val sizes = "From ${readableSize(source.bytes.size)} to ${readableSize(small.size)}."
-                say("$sizes Save the document to keep it that way, or undo it.", if (percent > 0) "$percent% smaller" else "A little smaller")
+                say(
+                    getString(Res.string.compressed_text, readableSize(source.bytes.size), readableSize(small.size)),
+                    if (percent > 0) getString(Res.string.compressed_title, percent) else getString(Res.string.compressed_little),
+                )
             } else {
-                say("The document is already as small as this setting makes it.")
+                say(getString(Res.string.compressed_nothing))
             }
         }
     }
@@ -280,10 +314,10 @@ class OrganizerStore(
     }
 
     /** Lets the user choose a picture and hands it over with its size in pixels. */
-    fun pickPicture(onPicked: (ChosenPicture) -> Unit) = run("Reading the picture") {
+    fun pickPicture(onPicked: (ChosenPicture) -> Unit) = run(Res.string.busy_picture) {
         val file = host.pick(FileKind.Image).firstOrNull() ?: return@run
         val size = editor.imageSize(file.bytes)
-        if (size == null) say("${file.name} is not a picture this app can read.") else onPicked(ChosenPicture(file.bytes, size))
+        if (size == null) say(getString(Res.string.not_a_picture, file.name)) else onPicked(ChosenPicture(file.bytes, size))
     }
 
     /** One part for each chapter, at the places the chapters have in the plan. */
@@ -316,10 +350,10 @@ class OrganizerStore(
 
     private suspend fun baseSource(): DocumentFile? = if (isNewFile) null else host.current()
 
-    private fun replaceDocument(label: String, edit: suspend (DocumentFile) -> ByteArray) = run(label) {
+    private fun replaceDocument(label: suspend () -> String, edit: suspend (DocumentFile) -> ByteArray) = run(label) {
         val plan = state.value.plan
         val arranged = plan != original
-        host.replace(label, if (arranged) plan.toPageMap() else null) { source ->
+        host.replace(label(), if (arranged) plan.toPageMap() else null) { source ->
             edit(if (arranged) DocumentFile(editor.arrange(source, plan, files), source.password) else source)
         }
         finish()
@@ -349,7 +383,7 @@ class OrganizerStore(
                     PdfOpenException.Reason.PasswordRequired, PdfOpenException.Reason.WrongPassword ->
                         password = askPassword(PasswordPrompt(file.name, wrong = password != null)) ?: return emptyList()
                     else -> {
-                        say("${file.name} could not be opened. It is damaged or not a PDF.")
+                        say(getString(Res.string.not_a_pdf, file.name))
                         return emptyList()
                     }
                 }
@@ -360,7 +394,7 @@ class OrganizerStore(
     private suspend fun addPicture(file: OrganizerFile): List<NewPage> {
         val pixels = editor.imageSize(file.bytes)
         if (pixels == null) {
-            say("${file.name} is not a picture this app can read.")
+            say(getString(Res.string.not_a_picture, file.name))
             return emptyList()
         }
         val size = if (pixels.width > pixels.height) PdfPageSize(A4.height, A4.width) else A4
@@ -406,14 +440,22 @@ class OrganizerStore(
 
     private fun say(message: String, success: String? = null) = mutableState.update { it.copy(message = message, success = success) }
 
+    private fun tell(message: StringResource) {
+        scope.launch { say(getString(message)) }
+    }
+
     private fun finish() = mutableState.update { it.copy(finished = true) }
 
+    private fun run(label: StringResource, block: suspend () -> Unit) = run({ getString(label) }, block)
+
     /** One thing at a time: a request made while another runs is ignored. */
-    private fun run(label: String, block: suspend () -> Unit) {
+    private fun run(label: suspend () -> String, block: suspend () -> Unit) {
         if (state.value.busy != null) return
-        mutableState.update { it.copy(busy = label) }
+        mutableState.update { it.copy(busy = "") }
         work = scope.launch {
             try {
+                val name = label()
+                mutableState.update { it.copy(busy = name) }
                 block()
             } catch (failure: PageEditException) {
                 say(failure.explain())
@@ -435,11 +477,11 @@ internal fun readableSize(bytes: Int): String = when {
     else -> "${(bytes + 1023) / 1024} KB"
 }
 
-internal fun PageEditException.explain(): String = when (reason) {
-    PageEditException.Reason.WrongPassword -> "The password for this file did not work."
-    PageEditException.Reason.Damaged -> "This file is too damaged to change."
-    PageEditException.Reason.OldEncryption -> "This file uses an old kind of protection (RC4) that can be read but not changed."
-    PageEditException.Reason.NotAllowed -> "The author of this file does not allow this change."
-    PageEditException.Reason.UnknownImage -> "This picture is in a format the app cannot read."
-    PageEditException.Reason.MissingCharacters -> "The built-in font cannot draw: $detail"
+internal suspend fun PageEditException.explain(): String = when (reason) {
+    PageEditException.Reason.WrongPassword -> getString(Res.string.edit_password)
+    PageEditException.Reason.Damaged -> getString(Res.string.edit_damaged)
+    PageEditException.Reason.OldEncryption -> getString(Res.string.edit_old_encryption)
+    PageEditException.Reason.NotAllowed -> getString(Res.string.edit_not_allowed)
+    PageEditException.Reason.UnknownImage -> getString(Res.string.edit_unknown_image)
+    PageEditException.Reason.MissingCharacters -> getString(Res.string.edit_missing_characters, detail.orEmpty())
 }

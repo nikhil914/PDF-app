@@ -46,8 +46,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -65,12 +68,14 @@ import io.github.nikhil914.pdfapp.designsystem.FileCard
 import io.github.nikhil914.pdfapp.designsystem.FileRow
 import io.github.nikhil914.pdfapp.designsystem.FileSummary
 import io.github.nikhil914.pdfapp.designsystem.IconAction
+import io.github.nikhil914.pdfapp.designsystem.OnBack
 import io.github.nikhil914.pdfapp.designsystem.MenuEntry
 import io.github.nikhil914.pdfapp.designsystem.PagePreview
 import io.github.nikhil914.pdfapp.designsystem.ReadingProgress
 import io.github.nikhil914.pdfapp.designsystem.Space
 import io.github.nikhil914.pdfapp.designsystem.ToolFamily
 import io.github.nikhil914.pdfapp.designsystem.ToolTile
+import io.github.nikhil914.pdfapp.designsystem.WideToolTile
 import io.github.nikhil914.pdfapp.designsystem.WidthClass
 import io.github.nikhil914.pdfapp.library.resources.Res
 import io.github.nikhil914.pdfapp.library.resources.app_name
@@ -100,6 +105,7 @@ import io.github.nikhil914.pdfapp.library.resources.show_list
 import io.github.nikhil914.pdfapp.library.resources.sort
 import io.github.nikhil914.pdfapp.library.resources.sort_name
 import io.github.nikhil914.pdfapp.library.resources.sort_opened
+import io.github.nikhil914.pdfapp.library.resources.tool_scan_text
 import io.github.nikhil914.pdfapp.library.resources.tools
 import io.github.nikhil914.pdfapp.library.resources.try_sample
 import io.github.nikhil914.pdfapp.library.resources.undo
@@ -158,12 +164,22 @@ fun LibraryScreen(
 
     var query by rememberSaveable { mutableStateOf("") }
     var favouritesOnly by rememberSaveable { mutableStateOf(false) }
+    OnBack(favouritesOnly) { favouritesOnly = false }
+    var typing by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    // Already while the field is empty: whoever comes after the keyboard would be asked before it.
+    OnBack(typing || query.isNotEmpty()) {
+        query = ""
+        focus.clearFocus()
+    }
     val files = recent.orEmpty()
     val shown = remember(files, query, favouritesOnly, settings.order) { files.matching(query, favouritesOnly, settings.order) }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
         val width = WidthClass.of(maxWidth)
         val compact = width == WidthClass.Compact
+        // Large letters need wider tiles, or long words are cut in two.
+        val toolColumns = if (!compact) 6 else if (LocalDensity.current.fontScale > LARGE_LETTERS) 2 else 3
         val margin = maxOf(if (compact) Space.Large else Space.XLarge, (maxWidth - CONTENT_WIDTH) / 2)
         LazyVerticalGrid(
             columns = GridCells.Adaptive(if (settings.asList) minOf(LIST_WIDTH, maxWidth - margin * 2) else CARD_WIDTH),
@@ -174,11 +190,13 @@ fun LibraryScreen(
             wide("header") { Header(withButton = files.isNotEmpty(), actions) }
             if (files.isEmpty()) {
                 wide("empty") { NoFiles(welcome, actions, withSample = welcome == null) }
-                wide("tools") { ToolGrid(actions.onTool, columns = if (compact) 3 else 6) }
+                wide("tools") { ToolGrid(actions.onTool, toolColumns) }
                 return@LazyVerticalGrid
             }
             val last = files.maxBy { it.openedAt }
-            if (width == WidthClass.Expanded) {
+            if (query.isNotBlank()) {
+                // What was found stands at the top, or the keyboard would cover it.
+            } else if (width == WidthClass.Expanded) {
                 wide("last and tools") {
                     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Space.XLarge)) {
                         ContinueCard(last, summary(last), actions, Modifier.weight(1f).fillMaxHeight(), large = true)
@@ -187,7 +205,7 @@ fun LibraryScreen(
                 }
             } else {
                 wide("last") { ContinueCard(last, summary(last), actions, Modifier.fillMaxWidth()) }
-                wide("tools") { ToolGrid(actions.onTool, columns = if (compact) 3 else 6) }
+                wide("tools") { ToolGrid(actions.onTool, toolColumns) }
             }
             // A single file is already on the card above.
             if (files.size > 1) {
@@ -199,6 +217,7 @@ fun LibraryScreen(
                         compact,
                         actions.onSettings,
                         onQuery = { query = it },
+                        onTyping = { typing = it },
                         onFavourites = { favouritesOnly = it },
                     )
                 }
@@ -318,7 +337,10 @@ private fun ContinueCard(file: RecentFile, summary: FileSummary, actions: Librar
 private fun ToolGrid(onTool: (HomeTool) -> Unit, columns: Int, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.Medium)) {
         Title(stringResource(Res.string.tools))
-        for (row in HomeTool.entries.chunked(columns)) {
+        // Scanning starts without a file. In a row of its own it is easy to find, and the others fill whole rows.
+        val scan = HomeTool.Scan
+        WideToolTile(scan.icon, stringResource(scan.label), stringResource(Res.string.tool_scan_text), scan.family, { onTool(scan) }, Modifier.fillMaxWidth())
+        for (row in (HomeTool.entries - scan).chunked(columns)) {
             Row(horizontalArrangement = Arrangement.spacedBy(Space.Medium)) {
                 for (tool in row) ToolTile(tool.icon, stringResource(tool.label), tool.family, { onTool(tool) }, Modifier.weight(1f))
             }
@@ -338,6 +360,7 @@ private fun FilesHeader(
     compact: Boolean,
     onSettings: (HomeSettings) -> Unit,
     onQuery: (String) -> Unit,
+    onTyping: (Boolean) -> Unit,
     onFavourites: (Boolean) -> Unit,
 ) {
     @Composable
@@ -353,10 +376,10 @@ private fun FilesHeader(
     Column(Modifier.padding(top = Space.Medium)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.XSmall)) {
             Title(stringResource(Res.string.recent_files), Modifier.weight(1f))
-            if (!compact) NameSearch(query, onQuery, Modifier.width(280.dp).padding(end = Space.Small))
+            if (!compact) NameSearch(query, onQuery, Modifier.width(280.dp).padding(end = Space.Small).onFocusChanged { onTyping(it.isFocused) })
             choices()
         }
-        if (compact) NameSearch(query, onQuery, Modifier.fillMaxWidth().padding(vertical = Space.Small))
+        if (compact) NameSearch(query, onQuery, Modifier.fillMaxWidth().padding(vertical = Space.Small).onFocusChanged { onTyping(it.isFocused) })
     }
 }
 
@@ -459,3 +482,4 @@ internal fun List<RecentFile>.matching(query: String, favouritesOnly: Boolean, o
 private val CONTENT_WIDTH: Dp = 1080.dp
 private val CARD_WIDTH: Dp = 156.dp
 private val LIST_WIDTH: Dp = 380.dp
+private const val LARGE_LETTERS = 1.3f

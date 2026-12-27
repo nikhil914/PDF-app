@@ -47,6 +47,7 @@ import io.github.nikhil914.pdfapp.security.SecurityState
 import io.github.nikhil914.pdfapp.security.SecurityStore
 import io.github.nikhil914.pdfapp.security.movedBy
 import io.github.nikhil914.pdfapp.security.resources.Res
+import io.github.nikhil914.pdfapp.security.resources.redact_unmark
 import io.github.nikhil914.pdfapp.security.resources.sign_resize
 import io.github.nikhil914.pdfapp.security.stretchedTo
 import org.jetbrains.compose.resources.stringResource
@@ -105,7 +106,7 @@ private fun RedactionLayer(store: SecurityStore, state: SecurityState, page: Int
             Box(Modifier.at(mapper.toView(area.rect)).background(MARKED).border(1.dp, edge)) {
                 Icon(
                     Icons.Default.Close,
-                    "Remove this mark",
+                    stringResource(Res.string.redact_unmark),
                     // Beside the corner, so that it does not hide a short line.
                     Modifier.align(Alignment.TopEnd).offset(9.dp, (-9).dp).size(18.dp).background(edge, CircleShape).clickable { store.unmark(area) },
                     tint = Color.White,
