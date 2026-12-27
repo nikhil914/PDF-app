@@ -29,7 +29,7 @@ jobs:
           curl -sSfo jna.jar $B/net/java/dev/jna/jna/5.18.1/jna-5.18.1.jar
           curl -sSfo ort.jar $B/com/jyuzawa/onnxruntime-cpu/1.32.0/onnxruntime-cpu-1.32.0-windows-${{ matrix.arch }}.jar
           curl -sSfo ocr.zip https://files.pythonhosted.org/packages/95/6b/9867b4316ef83931a631470c9a79145a4f1206866085363b012b7bf58c75/rapidocr-3.10.1-py3-none-any.whl
-          unzip -qj ort.jar '*onnxruntime.dll'; unzip -qj ocr.zip '*det_small.onnx'
+          jar xf ort.jar; jar xf ocr.zip; find . -name onnxruntime.dll -exec cp {} . ';'; find . -name '*det_small.onnx' -exec cp {} . ';'
           ls -l; ls -l "$JAVA_HOME/bin/"*140*
           powershell -c "Get-Item '$(cygpath -w "$JAVA_HOME")\bin\*140*.dll','C:\Windows\System32\*140*.dll' | % { \$_.FullName + ' ' + \$_.VersionInfo.FileVersion }"
           javac -cp jna.jar Probe.java
