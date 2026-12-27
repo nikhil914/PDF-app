@@ -368,6 +368,15 @@ class ReaderTapsTest {
     }
 
     @Test
+    fun aPhoneOnItsSideLeavesThePageItsRoom() = device(Size(2220f, 1080f), 2.625f) {
+        capture("reader-phone-side")
+        assertTrue(!shows("Start page"), "the tabs take room from the page")
+        page().performTouchInput { swipe(Offset(width / 2f, height * 0.7f), Offset(width / 2f, height * 0.3f), 300) }
+        until("the bars to leave") { !shows("Find") && !shows("Contents") }
+        capture("reader-phone-side-reading")
+    }
+
+    @Test
     fun everythingFitsAWindow() = device(Size(1280f, 860f), 1f) {
         tap("Contents")
         capture("reader-window")

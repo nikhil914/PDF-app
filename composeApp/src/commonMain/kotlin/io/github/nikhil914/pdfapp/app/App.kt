@@ -63,7 +63,7 @@ import io.github.nikhil914.pdfapp.designsystem.LocalBackStack
 import io.github.nikhil914.pdfapp.designsystem.OnBack
 import io.github.nikhil914.pdfapp.designsystem.PdfAppTheme
 import io.github.nikhil914.pdfapp.designsystem.TouchTarget
-import io.github.nikhil914.pdfapp.designsystem.WidthClass
+import io.github.nikhil914.pdfapp.designsystem.isPhone
 import io.github.nikhil914.pdfapp.library.LibraryActions
 import io.github.nikhil914.pdfapp.library.LibraryScreen
 import io.github.nikhil914.pdfapp.library.SettingsActions
@@ -104,7 +104,7 @@ fun App(
             Column(modifier.fillMaxSize()) {
                 BoxWithConstraints {
                     // One document on a phone has its name and a way back in its own bar.
-                    val alone = state.active != null && state.tabs.size == 1 && WidthClass.of(maxWidth) == WidthClass.Compact
+                    val alone = state.active != null && state.tabs.size == 1 && isPhone(maxWidth)
                     if (state.tabs.isNotEmpty() && !alone) TabStrip(state, store)
                 }
                 if (state.opening) LinearProgressIndicator(Modifier.fillMaxWidth())

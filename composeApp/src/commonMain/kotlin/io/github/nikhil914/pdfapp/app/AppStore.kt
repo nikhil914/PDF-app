@@ -239,6 +239,16 @@ class AppStore(
         }
     }
 
+    /** Opens again what was open when the system stopped the app, with [active] in front, or the start page. */
+    fun reopen(locations: List<String>, active: String?) {
+        locations.forEach(::open)
+        val last = openJob
+        scope.launch {
+            last?.join()
+            show(state.value.tabs.find { it.location == active })
+        }
+    }
+
     /** Opens every document that was still unsaved when the app last stopped. */
     fun recover() {
         scope.launch { attempt(DRAFT_UNREADABLE) { drafts.locations() }?.forEach(::open) }

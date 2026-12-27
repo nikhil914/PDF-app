@@ -692,6 +692,16 @@ class AppTest {
     }
 
     @Test
+    fun whatWasOpenComesBackInTheSameOrder() = run {
+        for (name in listOf("A.pdf", "B.pdf", "C.pdf")) files[name] = testPdf(2)
+        store.reopen(listOf("A.pdf", "B.pdf", "C.pdf"), active = "A.pdf")
+        until("three tabs") { store.state.value.tabs.size == 3 && store.state.value.active?.location == "A.pdf" }
+        assertEquals(listOf("A.pdf", "B.pdf", "C.pdf"), store.state.value.tabs.map { it.location })
+        store.reopen(listOf("B.pdf"), active = null)
+        until("the start page") { store.state.value.active == null }
+    }
+
+    @Test
     fun organizesPagesThenSavesAndUndoes() = run {
         files["Survey.pdf"] = testPdf(6)
         open("Survey.pdf")

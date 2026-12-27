@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity(), SystemDialogs.Host {
             openFrom(intent)
         } else if (store.state.value.tabs.isEmpty()) {
             // The process was stopped in the background.
-            savedInstanceState.getStringArrayList(OPEN_TABS)?.forEach(store::open)
+            savedInstanceState.getStringArrayList(OPEN_TABS)?.let { store.reopen(it, savedInstanceState.getString(ACTIVE_TAB)) }
         }
         setContent {
             val back = remember { BackStack() }
@@ -127,6 +127,7 @@ class MainActivity : ComponentActivity(), SystemDialogs.Host {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putStringArrayList(OPEN_TABS, ArrayList(store.state.value.tabs.map { it.location }))
+        outState.putString(ACTIVE_TAB, store.state.value.active?.location)
     }
 
     private fun openFrom(intent: Intent) {
@@ -162,6 +163,7 @@ class MainActivity : ComponentActivity(), SystemDialogs.Host {
 
     private companion object {
         const val OPEN_TABS = "open-tabs"
+        const val ACTIVE_TAB = "active-tab"
 
         // What the system puts behind its three buttons unless told otherwise.
         val LIGHT_SCRIM = Color.argb(0xE6, 0xFF, 0xFF, 0xFF)

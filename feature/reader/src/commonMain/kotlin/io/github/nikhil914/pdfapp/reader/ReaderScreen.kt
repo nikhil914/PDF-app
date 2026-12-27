@@ -61,6 +61,7 @@ import io.github.nikhil914.pdfapp.designsystem.OnBack
 import io.github.nikhil914.pdfapp.designsystem.Space
 import io.github.nikhil914.pdfapp.designsystem.Tone
 import io.github.nikhil914.pdfapp.designsystem.WidthClass
+import io.github.nikhil914.pdfapp.designsystem.isPhone
 import io.github.nikhil914.pdfapp.domain.CoordinateMapper
 import io.github.nikhil914.pdfapp.domain.LayoutMode
 import io.github.nikhil914.pdfapp.domain.LinkTarget
@@ -114,11 +115,10 @@ fun ReaderScreen(
 
     val copy: () -> Unit = { scope.launch { onCopy(session.store.selectedText()) } }
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val width = WidthClass.of(maxWidth)
-        if (width == WidthClass.Compact) {
+        if (isPhone(maxWidth)) {
             PhoneReader(session, state, slots, onOpenUri, copy, closePanel, onBack)
         } else {
-            WideReader(session, state, slots, onOpenUri, copy, closePanel, roomy = width == WidthClass.Expanded)
+            WideReader(session, state, slots, onOpenUri, copy, closePanel, roomy = WidthClass.of(maxWidth) == WidthClass.Expanded)
         }
     }
 }

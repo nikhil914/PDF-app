@@ -6,6 +6,8 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
@@ -40,6 +42,16 @@ enum class WidthClass {
         }
     }
 }
+
+/** For a narrow window, or one as low as a phone on its side. There the document needs the room of the bars. */
+@Composable
+fun isPhone(width: Dp): Boolean {
+    // The whole window, because what is left above a keyboard is low on a tablet too.
+    val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    return WidthClass.of(width) == WidthClass.Compact || height > 0.dp && height < LOW
+}
+
+private val LOW = 480.dp
 
 val LocalReduceMotion = staticCompositionLocalOf { false }
 

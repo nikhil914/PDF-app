@@ -49,7 +49,7 @@ import io.github.nikhil914.pdfapp.designsystem.MenuEntry
 import io.github.nikhil914.pdfapp.designsystem.OnBack
 import io.github.nikhil914.pdfapp.designsystem.ToolButton
 import io.github.nikhil914.pdfapp.designsystem.ToolFamily
-import io.github.nikhil914.pdfapp.designsystem.WidthClass
+import io.github.nikhil914.pdfapp.designsystem.isPhone
 import io.github.nikhil914.pdfapp.domain.RedactionArea
 import io.github.nikhil914.pdfapp.editing.EditorState
 import io.github.nikhil914.pdfapp.reader.ReaderSession
@@ -139,7 +139,7 @@ internal fun editingSlots(
         },
         toolRow = {
             SecurityRow(tab)
-            BoxWithConstraints { SecurityDialogs(tab.security, store.files, WidthClass.of(maxWidth) == WidthClass.Compact) }
+            BoxWithConstraints { SecurityDialogs(tab.security, store.files, isPhone(maxWidth)) }
         },
         overlay = {
             AnnotationOverlay(annotator, Modifier.matchParentSize())
