@@ -20,12 +20,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import io.github.nikhil914.pdfapp.designsystem.AppIcons
+import io.github.nikhil914.pdfapp.designsystem.Artwork
 import io.github.nikhil914.pdfapp.designsystem.Banner
 import io.github.nikhil914.pdfapp.designsystem.EmptyState
 import io.github.nikhil914.pdfapp.designsystem.FileCard
 import io.github.nikhil914.pdfapp.designsystem.FileRow
 import io.github.nikhil914.pdfapp.designsystem.FileSummary
 import io.github.nikhil914.pdfapp.designsystem.IconAction
+import io.github.nikhil914.pdfapp.designsystem.Illustration
 import io.github.nikhil914.pdfapp.designsystem.PdfAppTheme
 import io.github.nikhil914.pdfapp.designsystem.Tone
 import io.github.nikhil914.pdfapp.designsystem.ToolButton
@@ -42,7 +44,7 @@ class DesignSystemTest {
     @Test
     fun componentsInLightAndDark() {
         for (dark in listOf(false, true)) {
-            val scene = ImageComposeScene(1200, 1000, Density(1f)) { PdfAppTheme(dark) { Gallery() } }
+            val scene = ImageComposeScene(1200, 1200, Density(1f)) { PdfAppTheme(dark) { Gallery() } }
             try {
                 repeat(30) { scene.render(it * 16_000_000L).close() }
                 val image = scene.render(1_000_000_000L)
@@ -87,6 +89,9 @@ class DesignSystemTest {
             Banner("Saved. The file is 1.2 MB smaller.", tone = Tone.Success)
             Banner("Any change ends the validity of its signatures.", tone = Tone.Warning)
             Banner("The file could not be saved.", tone = Tone.Problem)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                for (artwork in Artwork.entries) Illustration(artwork, 120.dp)
+            }
             FlowRow {
                 EmptyState(AppIcons.Search, "Nothing found", "No file has this in its name.") { Button({}) { Text("Clear") } }
             }
