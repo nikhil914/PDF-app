@@ -6,6 +6,9 @@ on:
       apk_run:
         description: Run that built the app
         required: true
+      artifact:
+        description: Name of the artifact, android-release-bundle installs what Google Play would send
+        default: android-release-app
       parts:
         description: 'JSON list such as [{"group":"start","api":36,"only":""}]'
         required: true
@@ -38,7 +41,7 @@ jobs:
           sdkmanager --install emulator platform-tools "$IMG" < /dev/null | tr '\r' '\n' | tail -1
           echo no | avdmanager create avd -n phone -k "$IMG" -d pixel_7 || echo no | avdmanager create avd -n phone -k "$IMG" -d pixel_6
           echo "hw.keyboard=no" >> $ANDROID_AVD_HOME/phone.avd/config.ini
-          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -camera-back emulated > emulator.log 2>&1 &
+          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -tcpdump $PWD/net.pcap -gpu swiftshader_indirect -memory 4096 -camera-back emulated > emulator.log 2>&1 &
           timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           adb shell 'settings put secure show_ime_with_hard_keyboard 1; settings put system screen_off_timeout 1800000; input keyevent 82; wm dismiss-keyguard'
       - name: App and files
@@ -47,8 +50,17 @@ jobs:
         run: |
           export PATH=$ANDROID_HOME/platform-tools:$PATH
           pip install --quiet --break-system-packages pillow
-          gh run download ${{ inputs.apk_run }} -n android-debug -D apk
-          adb install -r apk/*.apk
+          art=${{ matrix.part.artifact || inputs.artifact }}
+          gh run download ${{ inputs.apk_run }} -n $art -D apk; ls -la apk
+          if ls apk/*.aab 2>/dev/null; then
+            gh release download -R google/bundletool -p 'bundletool-all-*.jar' -O bundletool.jar
+            keytool -genkeypair -noprompt -keystore t.jks -storepass checking -alias t -keyalg RSA -keysize 2048 -dname CN=check
+            java -jar bundletool.jar validate --bundle=$(ls apk/*.aab) | tail -5
+            java -jar bundletool.jar build-apks --bundle=$(ls apk/*.aab) --output=all.apks --ks=t.jks --ks-pass=pass:checking --ks-key-alias=t
+            java -jar bundletool.jar get-size total --apks=all.apks --dimensions=ABI --human-readable-sizes
+            java -jar bundletool.jar install-apks --apks=all.apks
+          else adb install -r apk/*.apk; fi
+          adb shell pm path io.github.nikhil914.pdfapp; adb shell dumpsys package io.github.nikhil914.pdfapp | grep -E 'versionName|versionCode|flags=' 
           for f in tools/phone/files/*; do adb push "$f" /sdcard/Download/ > /dev/null; done
           adb shell content call --uri content://media --method scan_volume --arg external_primary > /dev/null || true
           adb shell 'for f in /sdcard/Download/*; do am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file://$f"; done' > /dev/null || true
@@ -57,6 +69,9 @@ jobs:
         run: |
           export PATH=$ANDROID_HOME/platform-tools:$PATH
           cd tools/phone && timeout 1500 python3 scenes.py '${{ matrix.part.group }}' '${{ matrix.part.only }}'
+      - name: Hosts asked for
+        if: always()
+        run: python3 tools/phone/hosts.py net.pcap
       - name: Pictures
         if: always()
         run: |

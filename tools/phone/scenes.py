@@ -303,5 +303,10 @@ def size_and_memory():
     for i in zipfile.ZipFile("/tmp/app.apk").infolist(): c["/".join(i.filename.split("/")[:2]) if i.filename.startswith("lib/") else i.filename.split("/")[0].split(".")[-1]]+=i.compress_size
     say("  MB:",{k:round(v/1048576,1) for k,v in c.most_common(9)},"all",round(os.path.getsize("/tmp/app.apk")/1048576,1))
     say(sh(f"dumpsys package {PKG} | grep -E 'codePath|versionName|primaryCpuAbi'")); say(sh(f"du -sh $(dirname $(pm path {PKG} | head -1 | cut -d: -f2))")); fresh(); guide(); m=re.search(r"TOTAL PSS:\s+(\d+)",sh(f"dumpsys meminfo {PKG}")); say("  memory with a document",m and int(m[1])//1024,"MB")
+@test("net")
+def usage_figures():
+    adb("root"); time.sleep(3); sh("pm clear "+PKG); start(); time.sleep(5); say("  ",sh("logcat -d | grep -iE 'ORTTelemetry|onnxruntime|1DS|MAT' | tail -20")); say(sh(f"cat /proc/$(pidof {PKG})/maps | grep -oE '[^/]*\\.so' | grep -E 'onnx|pdfium' | sort | uniq -c"))
+    tap("Skip",20); scanned(); recognised() ; time.sleep(60); say(sh(f"find /data/data/{PKG} -newermt '2020-01-01' -type f | head -40")); say(sh("logcat -d | grep -iE 'ORTTelemetry|onnxruntime|events.data' | tail -20")); say(sh(f"grep $(dumpsys package {PKG} | grep -m1 -oE 'uid=[0-9]+|appId=[0-9]+' | cut -d= -f2) /proc/net/tcp /proc/net/tcp6"))
+    sh("input keyevent KEYCODE_HOME"); time.sleep(40); say(sh(f"find /data/data/{PKG} -type f | head -40"))
 import side_scenes, aloud_scenes
 if __name__=="__main__": run(sys.argv[1],sys.argv[2].split(",") if len(sys.argv)>2 and sys.argv[2] else None)
