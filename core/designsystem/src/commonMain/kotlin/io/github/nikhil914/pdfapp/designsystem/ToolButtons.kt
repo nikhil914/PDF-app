@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -63,6 +64,27 @@ fun ToolTile(icon: ImageVector, label: String, family: ToolFamily, onClick: () -
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.labelLarge,
         )
+    }
+}
+
+/** A tool that takes a whole row, with a line that says what it does. */
+@Composable
+fun WideToolTile(icon: ImageVector, label: String, text: String, family: ToolFamily, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .clip(MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(Space.Medium),
+        horizontalArrangement = Arrangement.spacedBy(Space.Medium),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ToolBadge(icon, family)
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.titleMedium)
+            Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 

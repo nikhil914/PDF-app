@@ -91,7 +91,9 @@ class LibraryScreenTest {
     @Test
     fun theLastFileAndEveryToolAreOneTapAway() = page {
         test.onNodeWithText("Continue reading").performClick()
-        for (label in listOf("Sign", "Combine files", "Pictures to PDF", "Organize pages", "Make smaller", "Add a password")) tap(label)
+        for (label in listOf("Scan to PDF", "Sign", "Combine files", "Pictures to PDF", "Organize pages", "Make smaller", "Add a password")) {
+            tap(label)
+        }
         tap("Open PDF")
         press("Settings")
         assertEquals(listOf("open Lease.pdf") + HomeTool.entries.map { "tool $it" } + "pick" + "settings", done)

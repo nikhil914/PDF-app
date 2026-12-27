@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="scan">Scan</string>
+    <string name="close_scan">Close the scan</string>
+    <string name="save_pdf">Save PDF</string>
+    <string name="one_page">1 page</string>
+    <string name="page_count">%1$d pages</string>
+
+    <string name="empty_title">Turn paper into a PDF</string>
+    <string name="empty_text">Photograph letters, forms or receipts, or choose photos you already have. Then straighten the pages and put them in order.</string>
+    <string name="use_camera">Use the camera</string>
+    <string name="choose_photos">Choose photos</string>
+    <string name="add_camera">Scan more</string>
+    <string name="add_photos">Add photos</string>
+
+    <string name="page">Page %1$d</string>
+    <string name="page_of">Page %1$d of %2$d</string>
+    <string name="page_menu">More for page %1$d</string>
+    <string name="move_earlier">Move one place earlier</string>
+    <string name="move_later">Move one place later</string>
+    <string name="delete_page">Delete</string>
+    <string name="page_deleted">Page %1$d is deleted.</string>
+    <string name="undo">Undo</string>
+
+    <string name="back_to_pages">Back to all pages</string>
+    <string name="previous_page">Previous page</string>
+    <string name="next_page">Next page</string>
+    <string name="corners">Corners</string>
+    <string name="turn">Turn</string>
+    <string name="retake">Retake</string>
+    <string name="replace">Replace</string>
+    <string name="filters">Filters</string>
+    <string name="filter_auto">Auto</string>
+    <string name="filter_colour">Colour</string>
+    <string name="filter_black_and_white">Black &amp; white</string>
+    <string name="filter_grey">Grey</string>
+    <string name="filter_faint_text">Faint text</string>
+    <string name="filter_photo">Photo</string>
+    <string name="filter_original">Original</string>
+    <string name="use_on_all_pages">Use on all pages</string>
+    <string name="adjust">Adjust</string>
+    <string name="brightness">Brightness</string>
+    <string name="contrast">Contrast</string>
+    <string name="reset">Reset</string>
+    <string name="photo_missing">This photo could not be shown.</string>
+
+    <string name="corners_title">Drag the corners onto the page</string>
+    <string name="corner_top_left">Top left corner</string>
+    <string name="corner_top_right">Top right corner</string>
+    <string name="corner_bottom_right">Bottom right corner</string>
+    <string name="corner_bottom_left">Bottom left corner</string>
+    <string name="whole_photo">Whole photo</string>
+    <string name="cancel">Cancel</string>
+    <string name="done">Done</string>
+
+    <string name="adding">Adding the pages…</string>
+    <string name="making">Making page %1$d of %2$d…</string>
+    <string name="saving">Saving…</string>
+
+    <string name="discard_title">Throw this scan away?</string>
+    <string name="discard_one">The page you scanned has not been saved yet.</string>
+    <string name="discard_many">The %1$d pages you scanned have not been saved yet.</string>
+    <string name="discard">Throw away</string>
+    <string name="keep">Keep scanning</string>
+
+    <string name="problem_no_picture">That is not a picture this device can read. Choose a JPEG or PNG photo.</string>
+    <string name="problem_some_left_out">Some of the files were left out, because this device cannot read them as pictures.</string>
+    <string name="problem_storage">A photo could not be kept. Free some space on this device and try again.</string>
+    <string name="problem_document">The PDF could not be made from these pages.</string>
+    <string name="ok">OK</string>
+</resources>

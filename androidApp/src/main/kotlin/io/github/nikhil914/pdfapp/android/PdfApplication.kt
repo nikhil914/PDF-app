@@ -7,6 +7,7 @@ import io.github.nikhil914.pdfapp.ai.UrlConnectionHttp
 import io.github.nikhil914.pdfapp.app.AppStore
 import io.github.nikhil914.pdfapp.app.Previews
 import io.github.nikhil914.pdfapp.app.ReceivedFiles
+import io.github.nikhil914.pdfapp.app.ScanTools
 import io.github.nikhil914.pdfapp.app.SpeechTools
 import io.github.nikhil914.pdfapp.app.Toolbox
 import io.github.nikhil914.pdfapp.data.FileTextStorage
@@ -34,6 +35,7 @@ class PdfApplication : Application() {
 
     val dialogs = SystemDialogs()
     val files by lazy { ContentFiles(contentResolver, dialogs, ReceivedFiles(FileDraftStorage(filesDir.resolve("received")))) }
+    val camera by lazy { DeviceCamera(this, dialogs) }
 
     /** Null until the store is there, so that asking for it does not open anything. */
     internal var readAloud: ReadAloud? = null
@@ -71,6 +73,7 @@ class PdfApplication : Application() {
             speech = SpeechTools(DeviceSpeech(this), FileTextStorage(filesDir.resolve("speech.json"))),
             // The slower cores of a phone would hold up the fast ones.
             ocr = bundledOcr(OnnxJavaRuntime((Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4))),
+            scanning = ScanTools(camera, FileDraftStorage(filesDir.resolve("scan"))),
         ).also { store ->
             store.recover()
             readAloud = store.narrator?.let { ReadAloud(this, it, scope) }

@@ -37,5 +37,6 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.resources)
     implementation(libs.coroutines.android)
+    implementation(libs.mlkit.document.scanner)
     implementation(libs.onnxruntime.android)
 }

@@ -23,6 +23,8 @@ An offline PDF reader and editor for desktop, Android and the web, built with Ko
 - Comments panel with filter; comments import from XFDF and JSON, and export to those and Markdown
 - Undo and redo for every change, and saving that appends to the file and leaves what was there untouched
 - Unsaved changes are kept on the device and offered again after a crash
+- Scan paper to PDF: Google's document scanner on Android and photos everywhere, with corners to drag, straightening, and pages to reorder, retake or delete. An unfinished scan is kept until it is saved or thrown away
+- Filters for scans that put readable text first. They take away shadows and yellow paper, and make faint print and pencil darker and sharper: automatic, colour, black and white, grey, faint text and photo, each with brightness and contrast. The original photo stays, so any page can be changed again
 - Page organizer: drag to reorder, rotate, duplicate, crop, delete, insert blank, lined or grid pages, all with undo
 - Merge PDFs and pictures, split by count, range or chapter, extract pages
 - Add text, pictures, watermarks, headers, footers, page numbers and Bates numbers, with a preview
@@ -35,9 +37,16 @@ An offline PDF reader and editor for desktop, Android and the web, built with Ko
 - Reading aloud from the page on screen, from a word or only what is selected, with the words marked and the pages turned along. It goes on behind other tabs and, on Android, with the screen off
 - Summaries and answers about the open document from an AI model of your choice, with links to the pages they rest on
 
+## What uses the internet
+
+Documents, photos and scans stay on the device unless you send them somewhere yourself. Two parts of the app use the internet:
+
+- **AI questions**, once you have set them up. They send text of the document to the service you chose; see below.
+- **The scanner on Android.** It is part of Google Play services, which download it before its first use. The app takes only the cut out pages from it and cleans them itself, on the phone. Google says that the pictures are worked on only on the phone, and that the scanner sends Google figures about its use: the phone's model, the app's version, an identifier, how long steps took and which errors came up. Phones without Google Play services take plain photos with their camera app instead, and photos you choose yourself never go through Google's scanner. [docs/google-play.md](docs/google-play.md) lists what to declare for this in Google Play.
+
 ## AI questions
 
-This is the only part of the app that uses the internet, and it is off until you set it up under "Ask AI". You bring your own key for Claude, OpenAI, Gemini or another service that works like OpenAI's chat completions, and pay that service. It is not in the web and iOS versions yet. On desktop you can also use a model on your own computer, through Ollama or LM Studio, and then nothing leaves it.
+They are off until you set them up under "Ask AI". You bring your own key for Claude, OpenAI, Gemini or another service that works like OpenAI's chat completions, and pay that service. It is not in the web and iOS versions yet. On desktop you can also use a model on your own computer, through Ollama or LM Studio, and then nothing leaves it.
 
 - The app asks before it sends the text of a document. If you let it send without asking, the AI settings can take that back. It sends the question and the text of the pages it needs, never the file.
 - Keys are encrypted by Windows, or kept in the macOS keychain, the Linux password store (needs `secret-tool`) or the Android keystore. Without such a place the key is forgotten when the app closes.
@@ -67,7 +76,7 @@ The voices are those of the device, and only voices that work without the intern
 | Platform | State |
 | --- | --- |
 | Windows, macOS, Linux | Installers that open `.pdf` files. They are not signed, so Windows and macOS warn on first start. Windows also has a [Microsoft Store package](docs/microsoft-store.md), not published yet. The Mac one is [built by hand](docs/macos.md) |
-| Android | App with open-with, share and print. Password-protected files cannot be printed |
+| Android | App with open-with, share, print and scanning with the camera. Password-protected files cannot be printed |
 | Web | The same tabs and editing tools as on desktop, without printing, recent files or signing with a certificate. Chrome and Edge can save into the opened file; other browsers download a copy. Pages are drawn by KitePDF, which is slower than PDFium |
 | iOS | The same screens as the web, with recent files. The Kotlin code compiles, but editing has never been tried in the simulator or on a device |
 
@@ -79,6 +88,7 @@ Limits of the web and iOS versions:
 
 - Text boxes and stamps can be Latin, Greek or Cyrillic. Other letters are saved as question marks.
 - A browser does all work on one thread, so the page stands still during long edits.
+- Scans start from photos. The camera is not built in, though browsers on phones offer it when they ask for a photo.
 - For text the app's own font cannot show, such as a file name in Arabic, the web page loads a font from Google.
 
 Limits of text recognition:
@@ -101,6 +111,13 @@ Limits of the page tools:
 - Cropping hides the edges of a page and does not remove what they hold.
 - Added text can be Latin, Greek or Cyrillic.
 - Changing the pages of a signed file ends the validity of its signatures.
+
+Limits of scanning:
+
+- The corners are found by themselves only when light paper lies on something darker. Otherwise they start at the edges of the photo.
+- Curved pages of a thick book stay curved.
+- Black and white is for text. It turns pictures on the page into dark patches.
+- The text of a scan cannot be searched yet.
 
 Limits of forms and security:
 
@@ -136,7 +153,7 @@ For iOS, open `iosApp/xcode/PDFApp.xcodeproj` in Xcode 16 or newer.
 | `core/speech` | Reading aloud: the order of the text, sentences, languages and playing them |
 | `core/data` | Recent files and settings |
 | `core/designsystem` | Theme, font, icons and shared components |
-| `feature/library`, `feature/reader`, `feature/assistant`, `feature/annotator`, `feature/organizer`, `feature/readaloud`, `feature/security` | Screens |
+| `feature/library`, `feature/reader`, `feature/assistant`, `feature/annotator`, `feature/organizer`, `feature/readaloud`, `feature/scan`, `feature/security` | Screens |
 | `composeApp` | Tabs and the app shared by all platforms, and the desktop app |
 | `androidApp` | The Android app |
 | `webApp`, `iosApp` | The web page and the iOS app |

@@ -44,6 +44,7 @@ kotlin {
             api(project(":feature:organizer"))
             implementation(project(":feature:readaloud"))
             implementation(project(":feature:reader"))
+            api(project(":feature:scan"))
             implementation(libs.compose.resources)
             implementation(libs.coroutines.core)
         }
