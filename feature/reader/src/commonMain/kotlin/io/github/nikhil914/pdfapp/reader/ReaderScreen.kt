@@ -184,12 +184,21 @@ private fun PhoneReader(
         // Nothing hides while a tool or panel is open, and nothing has moved yet when it closes.
         if (held) wanted = true
         var last = viewport.offset.y
+        var jumps = viewport.jumps
         var run = 0f
-        snapshotFlow { viewport.offset.y }.collect { y ->
+        snapshotFlow { viewport.offset.y to viewport.jumps }.collect { (y, count) ->
+            if (count != jumps) {
+                // Whoever goes to another page wants to see where that is.
+                jumps = count
+                last = y
+                run = 0f
+                wanted = true
+                return@collect
+            }
             val by = y - last
             last = y
             run = if (by > 0 == run > 0) run + by else by
-            if (run > patience) wanted = false
+            if (run > patience) wanted = held
             if (run < -patience || y <= -viewport.coveredTop) wanted = true
         }
     }

@@ -114,7 +114,7 @@ class Viewport(private val sizes: List<PdfPageSize>, initialPage: Int, options: 
         val page = currentPage
         this.options = options
         anchorPage = page
-        goTo(page)
+        moveTo(page)
     }
 
     fun fitTo(mode: FitMode) {
@@ -152,7 +152,16 @@ class Viewport(private val sizes: List<PdfPageSize>, initialPage: Int, options: 
         return offset - before
     }
 
+    /** Counts how often a page was asked for by its number, which is not reading on. */
+    var jumps by mutableIntStateOf(0)
+        private set
+
     fun goTo(page: Int) {
+        moveTo(page)
+        jumps++
+    }
+
+    private fun moveTo(page: Int) {
         if (page !in sizes.indices) return
         anchorPage = page
         val rect = layout.placement(page)?.rect ?: return
@@ -163,7 +172,7 @@ class Viewport(private val sizes: List<PdfPageSize>, initialPage: Int, options: 
 
     /** Scrolls only if [target], relative to the page corner, is not comfortably in view. */
     fun reveal(page: Int, target: ViewRect) {
-        if (options.mode == LayoutMode.SinglePage && page != anchorPage) goTo(page)
+        if (options.mode == LayoutMode.SinglePage && page != anchorPage) moveTo(page)
         val rect = layout.placement(page)?.rect ?: return
         val left = rect.left + target.left
         val top = rect.top + target.top
@@ -186,7 +195,7 @@ class Viewport(private val sizes: List<PdfPageSize>, initialPage: Int, options: 
     private fun turn(by: Int) {
         val groups = spreads(sizes.size, options)
         val index = groups.indexOfFirst { currentPage in it }
-        groups.getOrNull(index + by)?.let { goTo(it.first()) }
+        groups.getOrNull(index + by)?.let { moveTo(it.first()) }
     }
 
     private fun fitZoom(mode: FitMode): Float {
@@ -209,7 +218,7 @@ class Viewport(private val sizes: List<PdfPageSize>, initialPage: Int, options: 
     }
 
     private fun restore(page: Int, within: Float) {
-        goTo(page)
+        moveTo(page)
         val rect = layout.placement(page)?.rect ?: return
         if (within > 0f) offset = clamp(Offset(offset.x, rect.top + within * rect.height - coveredTop))
     }

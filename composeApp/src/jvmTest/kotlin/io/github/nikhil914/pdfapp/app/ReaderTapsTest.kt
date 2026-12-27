@@ -230,6 +230,15 @@ class ReaderTapsTest {
         capture("reader-phone-contents")
         tap("Chapter 5")
         until("page 5") { session.viewport.currentPage == 4 && reader.sidebar == null }
+        test.waitForIdle()
+        assertTrue(shows("Find") && shows("Contents"), "the bars left with the contents")
+        tap("More")
+        tap("Go to page…")
+        test.onNode(hasSetTextAction()).performTextInput("9")
+        tap("Go")
+        until("page 9") { session.viewport.currentPage == 8 }
+        test.waitForIdle()
+        assertTrue(shows("Find") && shows("Contents"), "the bars left on the way to another page")
     }
 
     @Test
