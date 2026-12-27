@@ -583,9 +583,9 @@ class AppStore(
         }
         if (!write(tab, location)) return false
         val name = files.name(location)
-        tab.session.store.dispatch(ReaderAction.Rename(name))
         tab.mutableState.update { it.copy(location = location, name = name) }
-        tab.session.store.rename(name)
+        // Both places of a document that is shown twice.
+        with(tab.state.value) { listOfNotNull(session, second) }.forEach { it.store.rename(name) }
         attempt(PLACE_UNSAVED) {
             library.opened(location, name, tab.session.store.state.value.pageCount, now(), locked = tab.editor.state.value.file.password != null)
         }
