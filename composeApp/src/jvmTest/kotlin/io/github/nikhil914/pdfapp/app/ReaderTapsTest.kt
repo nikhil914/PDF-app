@@ -225,6 +225,17 @@ class ReaderTapsTest {
     }
 
     @Test
+    fun zoomAndLayoutLeaveTheirSheetOpen() = phone {
+        session.viewport.goTo(8)
+        tap("Display")
+        for (choice in listOf("Zoom in", "Two pages", "Scroll")) {
+            tap(choice)
+            test.waitForIdle()
+            assertTrue(shows("Sepia"), "$choice closed the sheet")
+        }
+    }
+
+    @Test
     fun choosingAChapterClosesTheContents() = phone {
         tap("Contents")
         capture("reader-phone-contents")
