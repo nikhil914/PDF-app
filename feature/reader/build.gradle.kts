@@ -24,19 +24,27 @@ kotlin {
         }
         minSdk = libs.versions.android.minSdk.get().toInt()
         compilerOptions { jvmTarget = JvmTarget.JVM_21 }
+        androidResources { enable = true }
     }
 
     sourceSets {
         // Compose draws with Skia everywhere but on Android.
         for (target in listOf(jvmMain, wasmJsMain, iosMain)) target { kotlin.srcDir("src/skikoMain/kotlin") }
         commonMain.dependencies {
-            implementation(project(":core:designsystem"))
+            api(project(":core:designsystem"))
             implementation(project(":core:pdf-engine"))
+            implementation(libs.compose.resources)
             implementation(libs.coroutines.core)
         }
         jvmTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.coroutines.test)
+            implementation(libs.compose.ui.test)
+            implementation(compose.desktop.currentOs)
         }
     }
+}
+
+compose.resources {
+    packageOfResClass = "io.github.nikhil914.pdfapp.reader.resources"
 }

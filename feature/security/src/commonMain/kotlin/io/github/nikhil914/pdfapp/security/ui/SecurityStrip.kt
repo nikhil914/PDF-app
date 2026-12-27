@@ -37,7 +37,6 @@ import io.github.nikhil914.pdfapp.designsystem.ToolFamily
 import io.github.nikhil914.pdfapp.designsystem.colors
 import io.github.nikhil914.pdfapp.domain.RedactionArea
 import io.github.nikhil914.pdfapp.domain.SignatureVerdict
-import io.github.nikhil914.pdfapp.security.Placing
 import io.github.nikhil914.pdfapp.security.SecurityDialog
 import io.github.nikhil914.pdfapp.security.SecurityStore
 import io.github.nikhil914.pdfapp.security.headline
@@ -76,7 +75,6 @@ fun SecurityStrip(
 ) {
     val state by store.state.collectAsState()
     var formNoteClosed by remember(store) { mutableStateOf(false) }
-    val placing = state.placing
     Column(modifier.fillMaxWidth()) {
         if (state.working) LinearProgressIndicator(Modifier.fillMaxWidth())
         state.verdict?.let { verdict ->
@@ -97,10 +95,7 @@ fun SecurityStrip(
                 TextButton({ formNoteClosed = true }) { Text(stringResource(Res.string.ok)) }
             }
         }
-        when {
-            placing != null -> PlacingTools(store, placing, state.working)
-            state.redacting -> RedactionTools(store, state.areas, found, foundEverywhere, selection, state.working)
-        }
+        if (state.redacting) RedactionTools(store, state.areas, found, foundEverywhere, selection, state.working)
     }
 }
 
@@ -115,19 +110,6 @@ private fun Strip(content: @Composable RowScope.() -> Unit) {
         )
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-}
-
-@Composable
-private fun PlacingTools(store: SecurityStore, placing: Placing, working: Boolean) = Strip {
-    Text(
-        if (placing.placement == null) "Click where the signature should go." else "Drag to move it, or pull the corner to change its size.",
-        Modifier.weight(1f),
-        style = MaterialTheme.typography.bodyMedium,
-    )
-    TextButton(store::cancelPlacing, enabled = !working) { Text("Cancel") }
-    Button(store::finishPlacing, enabled = placing.placement != null && !working) {
-        Text(if (placing.signing == null) "Place" else "Sign")
-    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

@@ -77,7 +77,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private class MemoryStorage(var text: String? = null) : TextStorage {
+internal class MemoryStorage(var text: String? = null) : TextStorage {
     override suspend fun read() = text
 
     override suspend fun write(text: String) {
@@ -85,7 +85,7 @@ private class MemoryStorage(var text: String? = null) : TextStorage {
     }
 }
 
-private class MemoryDrafts(val files: MutableMap<String, ByteArray> = HashMap()) : DraftStorage {
+internal class MemoryDrafts(val files: MutableMap<String, ByteArray> = HashMap()) : DraftStorage {
     override suspend fun names() = files.keys.toList()
 
     override suspend fun read(name: String) = files[name]
@@ -99,7 +99,7 @@ private class MemoryDrafts(val files: MutableMap<String, ByteArray> = HashMap())
     }
 }
 
-private class MemorySecrets : SecretStore {
+internal class MemorySecrets : SecretStore {
     private val kept = HashMap<String, String>()
 
     override suspend fun read(name: String) = kept[name]
@@ -114,7 +114,7 @@ private class MemorySecrets : SecretStore {
 }
 
 /** Gives [answer] to every question. */
-private class FakeModel : AiHttp {
+internal class FakeModel : AiHttp {
     var answer = ""
     val questions = ArrayList<String>()
 
@@ -134,7 +134,7 @@ private class FakeModel : AiHttp {
     }
 }
 
-private class FakeFiles(private val files: MutableMap<String, ByteArray>, private val saveTargets: ArrayDeque<String>) : Files {
+internal class FakeFiles(private val files: MutableMap<String, ByteArray>, private val saveTargets: ArrayDeque<String>) : Files {
     var chosen = emptyList<String>()
 
     override suspend fun read(location: String) =
@@ -187,7 +187,6 @@ class AppTest {
             library = library,
             annotator = KiteAnnotator(),
             security = SecurityTools(KiteSecurity(), Pkcs12Reader, SignatureBook(MemoryStorage())),
-
             ai = ai,
             editor = KitePageEditor(),
             files = picker,
@@ -628,6 +627,7 @@ class AppTest {
         files["Survey.pdf"] = testPdf(20)
         open("Survey.pdf")
         session.viewport.goTo(1)
+        session.viewport.scrollBy(Offset(0f, 300f))
         val red = { r: Int, g: Int, b: Int -> abs(r - 0xE0) < 24 && abs(g - 0x40) < 40 && abs(b - 0x40) < 40 }
         val expected = capture("mode-light").count(red)
         assertTrue(expected > 500, "the picture is missing")
@@ -1131,6 +1131,8 @@ class AppTest {
         val tab = store.state.value.active!!
         session.viewport.fitTo(FitMode.Page)
         until("the form") { tab.editor.state.value.canEdit && tab.security.state.value.form.fields.isNotEmpty() }
+        // A tool finds its page only once the content of the page is there.
+        until("the page") { session.store.state.value.content[0] != null }
         settle()
         return tab
     }
@@ -1172,7 +1174,7 @@ class AppTest {
         val tab = openForm()
         tab.security.show(SecurityDialog.Signatures)
         capture("signature-dialog")
-        val middle = Offset(scene.width() / 2, scene.height() / 2)
+        val middle = Offset(scene.width() / 2, scene.height() * 0.42f)
         drag(listOf(middle, middle + Offset(40f, -30f), middle + Offset(60f, 20f), middle + Offset(100f, -20f)))
         capture("signature-drawn")
         tab.security.show(null)

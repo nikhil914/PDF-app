@@ -148,10 +148,10 @@ fun interface FilePicker {
 }
 
 @Composable
-fun SecurityDialogs(store: SecurityStore, picker: FilePicker) {
+fun SecurityDialogs(store: SecurityStore, picker: FilePicker, compact: Boolean) {
     val state by store.state.collectAsState()
     when (state.dialog) {
-        SecurityDialog.Signatures -> SignaturesDialog(store, picker)
+        SecurityDialog.Signatures -> SignaturesDialog(store, picker, compact)
         SecurityDialog.Certificate -> CertificateDialog(store, picker)
         SecurityDialog.SignatureDetails -> SignatureDetailsDialog(store, state)
         SecurityDialog.Protection -> ProtectionDialog(store, state)

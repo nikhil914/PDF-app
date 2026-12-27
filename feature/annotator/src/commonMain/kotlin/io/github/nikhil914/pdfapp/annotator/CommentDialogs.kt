@@ -27,11 +27,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
+import io.github.nikhil914.pdfapp.annotator.resources.Res
+import io.github.nikhil914.pdfapp.annotator.resources.black
+import io.github.nikhil914.pdfapp.annotator.resources.blue
+import io.github.nikhil914.pdfapp.annotator.resources.green
+import io.github.nikhil914.pdfapp.annotator.resources.red
 import io.github.nikhil914.pdfapp.domain.AnnotationShape
 import io.github.nikhil914.pdfapp.domain.PdfAnnotation
 import io.github.nikhil914.pdfapp.editing.exchange.label
 import io.github.nikhil914.pdfapp.editing.tools.StampChoice
 import io.github.nikhil914.pdfapp.editing.tools.TextRequest
+import org.jetbrains.compose.resources.stringResource
 
 /** The dialogs the tools ask for. */
 @Composable
@@ -117,7 +123,7 @@ internal fun NewStampDialog(onDismiss: () -> Unit, onAdd: (StampChoice) -> Unit)
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(title, { title = it.take(40) }, Modifier.fillMaxWidth(), label = { Text("Words on the stamp") }, singleLine = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (choice in PALETTE.filter { it.first in STAMP_COLORS }) FilterChip(color == choice, { color = choice }, { Text(choice.first) })
+                    for (choice in PALETTE.filter { it.first in STAMP_COLORS }) FilterChip(color == choice, { color = choice }, { Text(stringResource(choice.first)) })
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(signed, { signed = it })
@@ -132,4 +138,4 @@ internal fun NewStampDialog(onDismiss: () -> Unit, onAdd: (StampChoice) -> Unit)
     )
 }
 
-private val STAMP_COLORS = setOf("Red", "Green", "Blue", "Black")
+private val STAMP_COLORS = setOf(Res.string.red, Res.string.green, Res.string.blue, Res.string.black)

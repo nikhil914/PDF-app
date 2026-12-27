@@ -75,12 +75,12 @@ async function save(name) {
 
 /** What the comments panel lists. */
 async function comments() {
-    await press('Show or hide the sidebar');
+    await press('Contents');
     await press('Comments');
     await page.waitForTimeout(500);
     const listed = await shown();
     await shot('comments');
-    await press('Show or hide the sidebar');
+    await press('Close');
     return listed;
 }
 
@@ -105,17 +105,18 @@ try {
     await shot('open');
 
     await part('marking up', async () => {
-        await press('Annotation tools');
+        await press('Mark up');
         await press('Pen');
         await draw([[700, 400], [760, 340], [820, 460], [900, 400]]);
-        await press('Highlight text');
-        await draw([[312, 398], [400, 398], [510, 398]]);
-        await press('Text box');
+        await press('Highlight');
+        await draw([[312, 377], [400, 377], [510, 377]]);
+        await press('Text');
         await draw([[650, 520], [900, 580]]);
         await page.keyboard.type('Paid on Friday');
         await shot('typing');
         await press('Add');
-        await press('Rectangle');
+        await press('All tools');
+        await press('Box');
         await draw([[650, 620], [900, 700]]);
         await shot('marked');
         await press('Undo: Add rectangle');
@@ -164,7 +165,7 @@ try {
         await page.keyboard.press('Control+o');
         await title('chosen.pdf');
         await page.waitForTimeout(3000);
-        if (!(await shown()).includes('Undo')) await press('Annotation tools');
+        if (!(await shown()).includes('All tools')) await press('Mark up');
         await press('Pen');
         await draw([[650, 620], [900, 700]]);
         await page.keyboard.press('Control+s');
@@ -177,8 +178,7 @@ try {
         expect(text.length > original.length && text.includes('/Ink'), 'the file on disk did not change');
     });
     await part('changing pages', async () => {
-        await press('View options');
-        await press('Organize pages…');
+        await press('Pages');
         await page.waitForTimeout(3000);
         await press('Page 1');
         await press('Rotate right');

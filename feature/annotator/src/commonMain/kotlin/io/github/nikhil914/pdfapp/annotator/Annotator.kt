@@ -4,6 +4,7 @@ import io.github.nikhil914.pdfapp.domain.AnnotationShape
 import io.github.nikhil914.pdfapp.domain.CoordinateMapper
 import io.github.nikhil914.pdfapp.domain.MarkupKind
 import io.github.nikhil914.pdfapp.domain.PdfAnnotation
+import io.github.nikhil914.pdfapp.domain.PdfColor
 import io.github.nikhil914.pdfapp.domain.frame
 import io.github.nikhil914.pdfapp.domain.under
 import io.github.nikhil914.pdfapp.editing.DocumentEditor
@@ -12,6 +13,7 @@ import io.github.nikhil914.pdfapp.editing.exchange.Xfdf
 import io.github.nikhil914.pdfapp.editing.exchange.markdownSummary
 import io.github.nikhil914.pdfapp.editing.exchange.readAnnotations
 import io.github.nikhil914.pdfapp.editing.tools.AnnotationTools
+import io.github.nikhil914.pdfapp.editing.tools.Tool
 import io.github.nikhil914.pdfapp.reader.ReaderAction
 import io.github.nikhil914.pdfapp.reader.ReaderSession
 
@@ -36,6 +38,21 @@ class Annotator(
         val lines = reader.store.selectedLines()
         reader.store.dispatch(ReaderAction.Select(null))
         tools.mark(kind, lines.map { Triple(it.page, it.geometry, it.rects) })
+    }
+
+    /** Highlights the selected text in [color], which the highlight tool then uses too. */
+    suspend fun highlightSelection(color: PdfColor) {
+        val settings = tools.state.value.settings
+        val style = settings.style(Tool.Highlight).copy(color = color)
+        tools.change(settings.copy(styles = settings.styles + (Tool.Highlight to style)))
+        markSelection(MarkupKind.Highlight)
+    }
+
+    /** Highlights the selected text and opens its comment. */
+    suspend fun noteOnSelection() {
+        val known = editor.state.value.annotations.items.mapTo(HashSet()) { it.id }
+        markSelection(MarkupKind.Highlight)
+        editor.state.value.annotations.items.firstOrNull { it.id !in known }?.let { tools.openComment(it.id) }
     }
 
     fun show(item: PdfAnnotation) {

@@ -105,4 +105,32 @@ class ViewportTest {
         viewport.reveal(7, ViewRect(100f, 100f, 200f, 120f))
         assertEquals(7, viewport.currentPage)
     }
+
+    @Test
+    fun pagesStayClearOfBarsOverTheCanvas() {
+        val viewport = viewport()
+        val top = viewport.layout.placement(0)!!.rect.top - viewport.offset.y
+        viewport.cover(60f, 80f)
+        assertEquals(top + 60f, viewport.layout.placement(0)!!.rect.top - viewport.offset.y, 0.5f)
+        assertEquals(0f, viewport.progress, 0.001f)
+
+        viewport.goTo(9)
+        viewport.scrollBy(Offset(0f, 100_000f))
+        val end = viewport.layout.placement(9)!!.rect.bottom - viewport.offset.y
+        assertTrue(end <= 700f - 80f, "the last page ends under the bar, at $end")
+        assertEquals(1f, viewport.progress, 0.001f)
+
+        viewport.goTo(4)
+        val before = viewport.under(Offset(500f, 300f), 4)
+        viewport.cover(60f, 0f)
+        assertEquals(before.y, viewport.under(Offset(500f, 300f), 4).y, 0.001f)
+    }
+
+    @Test
+    fun aWholePageFitsBetweenTheBars() {
+        val viewport = viewport(page = 3).apply { fitTo(FitMode.Page) }
+        viewport.cover(60f, 80f)
+        val page = viewport.layout.placement(3)!!.rect
+        assertTrue(page.top - viewport.offset.y >= 60f && page.bottom - viewport.offset.y <= 620f)
+    }
 }
