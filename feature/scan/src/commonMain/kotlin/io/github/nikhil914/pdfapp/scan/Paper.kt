@@ -103,9 +103,6 @@ internal class Paper private constructor(
     /** How much of the photo is paper, from 0 to 1. */
     val share: Float = cover.values.average().toFloat()
 
-    /** What green is multiplied with on most of the paper. */
-    val usualGain: Float = gain.values.filterIndexed { index, _ -> index % 3 == 1 }.sorted().let { it[it.size / 3] }
-
     companion object {
         private const val CELLS = 28
 
@@ -131,7 +128,8 @@ internal class Paper private constructor(
 
         /**
          * Adds paper that lies in a deep shadow to what is [known] to be paper. A shadow has the colour of
-         * the paper and takes the same share of the light everywhere, which a picture seldom does.
+         * the paper, takes the same share of the light everywhere and ends on lit paper, which a part of a
+         * picture seldom does.
          */
         private fun shadows(cells: FloatArray, levels: FloatArray, light: FloatArray, known: BooleanArray, columns: Int, rows: Int): BooleanArray {
             val out = known.copyOf()
@@ -145,17 +143,25 @@ internal class Paper private constructor(
                 val area = arrayListOf(start)
                 open[start] = false
                 var next = 0
+                var lit = 0
+                var other = 0
                 while (next < area.size) {
                     val at = area[next++]
                     val column = at % columns
-                    for (other in intArrayOf(if (column > 0) at - 1 else at, if (column < columns - 1) at + 1 else at, at - columns, at + columns)) {
-                        if (other !in open.indices || !open[other]) continue
-                        open[other] = false
-                        area += other
+                    for (beside in intArrayOf(if (column > 0) at - 1 else -1, if (column < columns - 1) at + 1 else -1, at - columns, at + columns)) {
+                        if (beside !in open.indices) continue
+                        if (open[beside]) {
+                            open[beside] = false
+                            area += beside
+                        } else if (known[beside]) {
+                            lit++
+                        } else if (beside !in area) {
+                            other++
+                        }
                     }
                 }
                 val sorted = area.map { shares[it] }.sorted()
-                if (area.size >= 4 && sorted[area.size * 3 / 4] < sorted[area.size / 4] * EVEN) for (index in area) out[index] = true
+                if (area.size >= 4 && lit > other * 2 && sorted[area.size * 3 / 4] < sorted[area.size / 4] * EVEN) for (index in area) out[index] = true
             }
             return out
         }
@@ -166,7 +172,7 @@ internal class Paper private constructor(
          */
         private fun RasterImage.shaded(gain: Grid, cover: Grid): Grid {
             val millimetre = max(width, height) / 297f
-            val cell = max(2, (millimetre * 0.7f).toInt())
+            val cell = max(2, (millimetre / 2).toInt())
             val columns = (width + cell - 1) / cell
             val rows = (height + cell - 1) / cell
             val brightest = FloatArray(columns * rows)
@@ -206,8 +212,9 @@ internal class Paper private constructor(
                 for (column in 0 until columns) {
                     val index = row * columns + column
                     val x = min(column * cell + cell / 2, width - 1)
-                    val light = if (paper.values[index] > SLIGHT) paper.values[index] else wide[index]
-                    val plain = ((0.22f - chroma[index * 2] / max(chroma[index * 2 + 1], 0.01f)) / 0.08f).coerceIn(0f, 1f) * covers[x]
+                    val near = paper.values[index] - paper.halfStep(row, column)
+                    val light = if (near > SLIGHT || wide[index] < paper.values[index] * 1.3f) near else wide[index]
+                    val plain = ((0.22f - chroma[index * 2] / max(chroma[index * 2 + 1], 0.01f)) / 0.08f).coerceIn(0f, 1f) * (covers[x] * 2 - 1).coerceAtLeast(0f)
                     val shade = if (light < DEEPEST) 1f else 1 + (min(light, 1f) - 1) * plain
                     for (part in 0..2) out[index * 3 + part] = coarse[x * 3 + part] / shade
                 }
@@ -294,6 +301,16 @@ internal class Paper private constructor(
                 val terms = terms(index)
                 (0..5).sumOf { terms[it] * sums[it][6] / sums[it][it] }.toFloat().coerceAtLeast(1f)
             }
+        }
+
+        /**
+         * How much lighter the lightest pixel of a place is than its middle, where a shadow begins or ends.
+         * Without this, a thin dark line would follow every shadow.
+         */
+        private fun Grid.halfStep(row: Int, column: Int): Float {
+            fun value(row: Int, column: Int) = values[row.coerceIn(0, rows - 1) * columns + column.coerceIn(0, columns - 1)]
+            val slope = abs(value(row, column + 1) - value(row, column - 1)) + abs(value(row + 1, column) - value(row - 1, column))
+            return if (slope < 0.06f) 0f else slope / 4
         }
 
         /** Other cells take the paper around them. */

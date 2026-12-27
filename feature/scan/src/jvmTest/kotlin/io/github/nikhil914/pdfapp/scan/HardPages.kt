@@ -40,16 +40,13 @@ internal enum class HardPage(
     ColouredInk(paper = 0xFFF6F3EC.toInt(), inks = listOf(0xFF2F62C4.toInt(), 0xFFC8373B.toInt(), 0xFF2F8A54.toInt(), 0xFF7FA6DA.toInt()), size = 5f);
 
     /** What is left of the photo once the sheet is cut out of it. */
-    val scanned: RasterImage by lazy { checkNotNull(decodePhoto(photo(), 2800)).straighten(Photos.Tilted) }
+    fun scanned(): RasterImage = checkNotNull(decodePhoto(photo(), 2800)).straighten(Photos.Tilted)
 
-    /** Black print on white at the size of [scanned]. */
-    val print: RasterImage by lazy {
-        val image = draw(scanned.width, scanned.height) { canvas ->
-            canvas.clear(Color.WHITE)
-            canvas.scale(scanned.width / 210f, scanned.height / 297f)
-            write(canvas, listOf(Color.BLACK))
-        }
-        image
+    /** The same in black on white. */
+    fun print(width: Int, height: Int): RasterImage = draw(width, height) { canvas ->
+        canvas.clear(Color.WHITE)
+        canvas.scale(width / 210f, height / 297f)
+        write(canvas, listOf(Color.BLACK))
     }
 
     private fun write(canvas: Canvas, inks: List<Int>) {

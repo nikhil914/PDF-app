@@ -62,13 +62,13 @@ class ScanPicturesTest {
     fun filtersTakeTheShadowAway() {
         val page = photo().straighten(Photos.Tilted)
         assertTrue(page.at(0.95f, 0.98f)[0] < 190, "the photo has no shadow to remove")
-        for (filter in ScanFilter.entries) Photos.save("scan-${filter.name.lowercase()}", page.filtered(filter))
-        for (filter in listOf(ScanFilter.Colour, ScanFilter.Grey, ScanFilter.BlackAndWhite)) {
+        for (filter in listOf(ScanFilter.Auto, ScanFilter.Colour, ScanFilter.Grey, ScanFilter.BlackAndWhite, ScanFilter.FaintText)) {
             val clean = page.filtered(filter)
+            Photos.save("sheet-${filter.name.lowercase()}", clean)
             for ((x, y) in listOf(0.03f to 0.03f, 0.95f to 0.98f, 0.5f to 0.98f, 0.97f to 0.5f)) {
                 assertTrue(clean.at(x, y).all { it > 235 }, "$filter leaves ${clean.at(x, y)} at $x, $y")
             }
-            assertTrue(clean.at(31f / 210, 51.5f / 297).all { it < 90 }, "$filter bleaches the text")
+            assertTrue(clean.at(31f / 210, 51.5f / 297).all { it < 90 }, "$filter bleaches the text to ${clean.at(31f / 210, 51.5f / 297)}")
         }
         val (red, green, blue) = page.filtered(ScanFilter.Colour).at(160f / 210, 256f / 297)
         assertTrue(blue > red + 60 && green < 140, "the box lost its colour")
@@ -78,19 +78,40 @@ class ScanPicturesTest {
     }
 
     @Test
-    fun everyFilterOnOneLetter() {
-        val start = System.nanoTime()
+    fun aLetterKeepsWhatIsNotText() {
         val letter = photo(Photos.letter(), 2800).straighten(Photos.Tilted)
-        println("decode and cut ${letter.width} x ${letter.height}: ${(System.nanoTime() - start) / 1_000_000} ms")
-        for (filter in ScanFilter.entries) {
-            val from = System.nanoTime()
-            val clean = letter.filtered(filter)
-            println("$filter: ${(System.nanoTime() - from) / 1_000_000} ms")
-            Photos.save("letter-${filter.name.lowercase()}", clean)
+        val clean = ScanFilter.entries.associateWith { letter.filtered(it) }
+        for ((filter, image) in clean) Photos.save("letter-${filter.name.lowercase()}", image)
+        fun RasterImage.on(x: Float, y: Float) = at(x / 210, y / 297)
+        for (filter in listOf(ScanFilter.Auto, ScanFilter.Colour, ScanFilter.BlackAndWhite, ScanFilter.Grey, ScanFilter.FaintText)) {
+            val image = clean.getValue(filter)
+            for ((x, y) in listOf(6f to 6f, 204f to 290f, 150f to 105f, 100f to 280f)) assertTrue(image.on(x, y).all { it > 240 }, "$filter leaves ${image.on(x, y)} at $x, $y")
+        }
+        for (filter in listOf(ScanFilter.Auto, ScanFilter.Colour, ScanFilter.FaintText)) {
+            val image = clean.getValue(filter)
+            val (markRed, markGreen, markBlue) = image.on(60f, 98f)
+            assertTrue(markRed > 220 && markGreen > 200 && markBlue < 190, "$filter: the highlighter is ${image.on(60f, 98f)}")
+            val (stampRed, stampGreen) = image.on(159.5f, 124f)
+            assertTrue(stampRed > stampGreen + 80, "$filter: the stamp is ${image.on(159.5f, 124f)}")
+            // Neither the sky nor the pale band above the sea is paper.
+            val (skyRed, _, skyBlue) = image.on(100f, 144f)
+            assertTrue(skyBlue > skyRed + 40, "$filter: the sky is ${image.on(100f, 144f)}")
+            assertTrue(image.on(60f, 165f).any { it < 225 }, "$filter: the band is ${image.on(60f, 165f)}")
         }
         val picture = photo(Photos.picture(), 1200).straighten(Photos.Tilted)
-        Photos.save("picture-original", picture)
-        Photos.save("picture-auto", picture.filtered(ScanFilter.Auto))
+        val kept = picture.filtered(ScanFilter.Auto)
+        assertTrue(listOf(0.1f, 0.4f, 0.7f, 0.95f).none { y -> kept.at(0.5f, y).all { it > 245 } }, "a picture without paper was whitened")
+    }
+
+    @Test
+    fun brightnessAndContrastChangeEveryPixelAlike() {
+        val page = RasterImage(3, 1, byteArrayOf(0, 0, 0, -1, 127, 127, 127, -1, -1, -1, -1, -1))
+        fun greys(image: RasterImage) = listOf(0, 4, 8).map { image.rgba[it].toInt() and 255 }
+        assertSame(page, page.adjusted(0f, 0f))
+        assertTrue(greys(page.adjusted(0.5f, 0f)).zip(greys(page)).all { (after, before) -> after > before || before == 255 })
+        assertTrue(greys(page.adjusted(-0.5f, 0f)).zip(greys(page)).all { (after, before) -> after < before || before == 0 })
+        val (dark, middle, light) = greys(page.adjusted(0f, -0.5f))
+        assertTrue(dark > 20 && light < 235 && middle in 125..130, "$dark, $middle, $light")
     }
 
     @Test
