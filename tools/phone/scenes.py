@@ -227,7 +227,8 @@ def paper():
 @test("scan")
 def scan_photos():
     fresh(); shot("home"); tap("Scan to PDF"); time.sleep(3); shot("start"); say("  ",top(),texts()[:300])
-    if not inapp(): back(); time.sleep(2); shot("after-back"); say("  ",top(),texts()[:300])
+    if find("Something went wrong"): tap("Cancel"); time.sleep(2); shot("after-cancel"); say("  ",top(),texts()[:300])
+    elif not inapp(): back(); time.sleep(2); shot("after-back"); say("  ",top(),texts()[:300])
     if not find("Choose photos") and find("Scan to PDF"): tap("Scan to PDF"); time.sleep(3)
     tap("Choose photos",4,must=False) or tap("Add photos"); time.sleep(3); shot("photo-picker"); pick("Letter 1.jpg","Letter 2.jpg"); time.sleep(6); shot("pages"); say("  ",texts()[:300]); tap("Page 1",exact=True); paper()
     for f in ("Black & white","Grey","Faint text","Photo","Original","Auto"): 
@@ -241,6 +242,7 @@ def scan_photos():
 @test("scan")
 def scan_camera():
     fresh(); tap("Scan to PDF"); time.sleep(4); shot("start"); say("  ",top(),texts()[:300])
+    if find("Something went wrong"): tap("Cancel"); time.sleep(2); say("  after Cancel",texts()[:200])
     if inapp() and find("Use the camera"): tap("Use the camera"); time.sleep(4); shot("camera"); say("  ",top(),texts()[:300])
     for q in ("While using the app","NEXT","Next","Allow","Got it","OK"):
         if find(q,exact=True): tap(q,1,must=False); time.sleep(1.5)
