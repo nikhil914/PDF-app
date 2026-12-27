@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,8 +71,8 @@ import kotlin.math.roundToInt
 @Composable
 internal fun PageEditor(store: ScanStore, state: ScanState, index: Int) {
     val page = state.pages[index]
-    var cornering by remember { mutableStateOf(false) }
-    var adjusting by remember { mutableStateOf(false) }
+    var cornering by rememberSaveable { mutableStateOf(false) }
+    var adjusting by rememberSaveable { mutableStateOf(false) }
     if (cornering) {
         OnBack { cornering = false }
         return CornerEditor(store, page, onCancel = { cornering = false }) {
