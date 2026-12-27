@@ -1,34 +1,72 @@
 package io.github.nikhil914.pdfapp.app
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import io.github.nikhil914.pdfapp.domain.RedactionArea
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import io.github.nikhil914.pdfapp.annotator.AnnotationOverlay
-import io.github.nikhil914.pdfapp.annotator.AnnotationToolbar
 import io.github.nikhil914.pdfapp.annotator.Annotator
 import io.github.nikhil914.pdfapp.annotator.CommentsPanel
+import io.github.nikhil914.pdfapp.annotator.MarkUpBar
+import io.github.nikhil914.pdfapp.annotator.MarkUpTray
+import io.github.nikhil914.pdfapp.annotator.SelectionTools
 import io.github.nikhil914.pdfapp.annotator.annotationInput
+import io.github.nikhil914.pdfapp.app.resources.Res
+import io.github.nikhil914.pdfapp.app.resources.ask_ai
+import io.github.nikhil914.pdfapp.app.resources.ask_ai_menu
+import io.github.nikhil914.pdfapp.app.resources.close_document
+import io.github.nikhil914.pdfapp.app.resources.mark_up
+import io.github.nikhil914.pdfapp.app.resources.not_saved
+import io.github.nikhil914.pdfapp.app.resources.pages
+import io.github.nikhil914.pdfapp.app.resources.protect_menu
+import io.github.nikhil914.pdfapp.app.resources.redo
+import io.github.nikhil914.pdfapp.app.resources.redo_what
+import io.github.nikhil914.pdfapp.app.resources.save
+import io.github.nikhil914.pdfapp.app.resources.save_as
+import io.github.nikhil914.pdfapp.app.resources.saving
+import io.github.nikhil914.pdfapp.app.resources.sign
+import io.github.nikhil914.pdfapp.app.resources.undo
+import io.github.nikhil914.pdfapp.app.resources.undo_what
+import io.github.nikhil914.pdfapp.designsystem.AppIcons
+import io.github.nikhil914.pdfapp.designsystem.IconAction
+import io.github.nikhil914.pdfapp.designsystem.MenuEntry
 import io.github.nikhil914.pdfapp.designsystem.OnBack
+import io.github.nikhil914.pdfapp.designsystem.ToolButton
+import io.github.nikhil914.pdfapp.designsystem.ToolFamily
+import io.github.nikhil914.pdfapp.designsystem.WidthClass
+import io.github.nikhil914.pdfapp.domain.RedactionArea
+import io.github.nikhil914.pdfapp.editing.EditorState
 import io.github.nikhil914.pdfapp.reader.ReaderSession
 import io.github.nikhil914.pdfapp.reader.ReaderSlots
+import io.github.nikhil914.pdfapp.reader.ReaderTool
+import io.github.nikhil914.pdfapp.security.SecurityDialog
+import io.github.nikhil914.pdfapp.security.ui.PlacingBar
+import io.github.nikhil914.pdfapp.security.ui.PlacingTray
 import io.github.nikhil914.pdfapp.security.ui.SecurityBack
 import io.github.nikhil914.pdfapp.security.ui.SecurityDialogs
-import io.github.nikhil914.pdfapp.security.ui.SecurityMenu
+import io.github.nikhil914.pdfapp.security.ui.SecurityEntries
 import io.github.nikhil914.pdfapp.security.ui.SecurityOverlay
 import io.github.nikhil914.pdfapp.security.ui.SecurityStrip
+import io.github.nikhil914.pdfapp.security.ui.SignedNote
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import org.jetbrains.compose.resources.stringResource
 
 /** The editing tools of [tab], placed into the reader. */
 @Composable
@@ -57,26 +95,57 @@ internal fun editingSlots(
     OnBack(annotating && !securing, toolbox::toggle)
     OnBack(tools.tool != null || tools.selected != null) { tab.tools.choose(null) }
     SecurityBack(tab.security)
+    val editor by tab.editor.state.collectAsState()
+    val shown by tab.state.collectAsState()
+    val stopMarkingUp = {
+        toolbox.toggle()
+        tab.tools.choose(null)
+    }
+    PlaceInView(tab, session)
     return ReaderSlots(
-        actions = {
-            IconToggleButton(
-                annotating,
-                {
-                    toolbox.toggle()
-                    tab.tools.choose(null)
-                },
-                enabled = !securing,
-            ) { Icon(Icons.Default.Edit, "Annotation tools") }
-            SecurityMenu(tab.security)
+        tools = listOf(
+            ReaderTool(AppIcons.MarkUp, stringResource(Res.string.mark_up), ToolFamily.MarkUp, annotating && !securing, enabled = !securing, onClick = stopMarkingUp),
+            ReaderTool(AppIcons.Sign, stringResource(Res.string.sign), ToolFamily.Sign, security.placing != null, security.canChange && !security.working) {
+                tab.security.show(SecurityDialog.Signatures)
+            },
+            ReaderTool(AppIcons.Pages, stringResource(Res.string.pages), ToolFamily.Organize, enabled = editor.canEdit) {
+                store.organizers.open(tab)
+            },
+        ),
+        wideActions = {
+            if (assistant != null) ToolButton(AppIcons.Ask, stringResource(Res.string.ask_ai), assistant::toggle, selected = asking)
+            IconAction(AppIcons.Undo, undoLabel(editor), { store.undo(tab) }, enabled = editor.canUndo)
+            IconAction(AppIcons.Redo, redoLabel(editor), { store.redo(tab) }, enabled = editor.canRedo)
+            IconAction(AppIcons.Save, stringResource(Res.string.save), { store.save(tab) }, enabled = editor.isModified && !shown.saving)
         },
-        wideActions = if (assistant != null) ({ TextButton(assistant::toggle) { Text("Ask AI") } }) else null,
         menu = { close -> FileMenu(tab, store, actions, close) },
-        toolRow = {
-            if (annotating && !securing) AnnotationToolbar(annotator)
-            SecurityRow(tab)
-            SecurityDialogs(tab.security, store.files)
+        status = when {
+            shown.saving -> stringResource(Res.string.saving)
+            editor.isModified -> stringResource(Res.string.not_saved)
+            else -> null
         },
-        overlay = { AnnotationOverlay(annotator, Modifier.matchParentSize()) },
+        holdsBars = annotating || securing,
+        selectionTools = if (editor.canAnnotate) ({ SelectionTools(annotator) }) else null,
+        offersSelection = !securing && tools.tool == null,
+        modeBar = when {
+            security.placing != null -> ({ PlacingBar() })
+            annotating && !securing -> ({ MarkUpBar(annotator, stopMarkingUp) })
+            else -> null
+        },
+        tray = when {
+            security.placing != null -> ({ compact -> PlacingTray(tab.security, compact) })
+            annotating && !securing -> ({ compact -> MarkUpTray(annotator, compact, stopMarkingUp) })
+            else -> null
+        },
+        toolRow = {
+            SecurityRow(tab)
+            BoxWithConstraints { SecurityDialogs(tab.security, store.files, WidthClass.of(maxWidth) == WidthClass.Compact) }
+        },
+        overlay = {
+            AnnotationOverlay(annotator, Modifier.matchParentSize())
+            val covered = with(LocalDensity.current) { session.viewport.coveredBottom.toDp() }
+            SignedNote(tab.security, { store.save(tab) }, Modifier.align(Alignment.BottomCenter).padding(bottom = covered))
+        },
         pageOverlay = { page, mapper -> SecurityOverlay(tab.security, page, mapper) },
         canvasModifier = if (securing) Modifier else Modifier.annotationInput(annotator),
         annotations = {
@@ -94,6 +163,22 @@ internal fun editingSlots(
             null
         },
     )
+}
+
+/** Puts a signature that has no place yet in the middle of what is on screen, ready to be dragged. */
+@Composable
+private fun PlaceInView(tab: DocumentTab, session: ReaderSession) {
+    val security by tab.security.state.collectAsState()
+    if (security.placing.let { it == null || it.placement != null }) return
+    LaunchedEffect(session) {
+        val viewport = session.viewport
+        val hit = snapshotFlow {
+            val middle = (viewport.coveredTop + viewport.size.height - viewport.coveredBottom) / 2
+            if (viewport.size.isEmpty()) null else session.hitTest(Offset(viewport.size.width / 2, middle))
+        }.filterNotNull().first()
+        val page = hit.mapper.toView(hit.content.geometry.box)
+        tab.security.placeAt(hit.page, hit.point, page.width, page.height, hit.mapper)
+    }
 }
 
 private val COMMENT_FILES = listOf("xfdf", "json", "xml")
@@ -119,25 +204,40 @@ private fun SecurityRow(tab: DocumentTab) {
 }
 
 @Composable
+private fun undoLabel(editor: EditorState) =
+    editor.undoLabel?.let { stringResource(Res.string.undo_what, it) } ?: stringResource(Res.string.undo)
+
+@Composable
+private fun redoLabel(editor: EditorState) =
+    editor.redoLabel?.let { stringResource(Res.string.redo_what, it) } ?: stringResource(Res.string.redo)
+
+@Composable
 private fun FileMenu(tab: DocumentTab, store: AppStore, actions: List<TabAction>, onClose: () -> Unit) {
     val editor by tab.editor.state.collectAsState()
+    // The rarer tools have a page of their own, so that the menu stays short.
+    var protecting by remember { mutableStateOf(false) }
+    if (protecting) return SecurityEntries(tab.security, onClose)
 
     @Composable
-    fun entry(label: String, enabled: Boolean, action: (DocumentTab) -> Unit) = DropdownMenuItem(
-        text = { Text(label) },
-        enabled = enabled,
-        onClick = {
+    fun entry(label: String, icon: ImageVector, enabled: Boolean = true, action: (DocumentTab) -> Unit) = MenuEntry(
+        label,
+        icon,
+        {
             action(tab)
             onClose()
         },
+        enabled = enabled,
     )
-    if (tab.assistant != null) entry("Ask AI…", true) { it.assistant?.toggle() }
-    entry("Organize pages…", editor.canEdit) { store.organizers.open(it) }
-    entry("Save", editor.isModified, store::save)
-    entry("Save as…", true, store::saveAs)
-    for (action in actions) entry(action.label, true, action.run)
-    entry(editor.undoLabel?.let { "Undo: $it" } ?: "Undo", editor.canUndo, store::undo)
-    entry(editor.redoLabel?.let { "Redo: $it" } ?: "Redo", editor.canRedo, store::redo)
+    if (tab.assistant != null) entry(stringResource(Res.string.ask_ai_menu), AppIcons.Ask) { it.assistant?.toggle() }
+    for (action in actions) entry(action.label, action.icon, action = action.run)
+    entry(stringResource(Res.string.save), AppIcons.Save, editor.isModified, store::save)
+    entry(stringResource(Res.string.save_as), AppIcons.Document, action = store::saveAs)
+    HorizontalDivider()
+    entry(undoLabel(editor), AppIcons.Undo, editor.canUndo, store::undo)
+    entry(redoLabel(editor), AppIcons.Redo, editor.canRedo, store::redo)
+    HorizontalDivider()
+    MenuEntry(stringResource(Res.string.protect_menu), AppIcons.Protect, { protecting = true })
+    entry(stringResource(Res.string.close_document), AppIcons.Close, action = store::close)
 }
 
 @Composable

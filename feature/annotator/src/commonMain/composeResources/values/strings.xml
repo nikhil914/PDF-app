@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="highlight_yellow">Highlight yellow</string>
+    <string name="highlight_green">Highlight green</string>
+    <string name="highlight_blue">Highlight blue</string>
+    <string name="highlight_pink">Highlight pink</string>
+    <string name="underline">Underline</string>
+    <string name="add_note">Add a note</string>
+</resources>

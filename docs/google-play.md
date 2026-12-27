@@ -20,7 +20,7 @@ The disclosure covers ML Kit as a whole. It has no section on the document scann
 - **Processed ephemerally:** no. Google does not say so.
 - **Required or optional:** optional, because nothing is sent unless someone uses the scanner. This is a reading of the form, not something Google states.
 - **Shared:** Google says that ML Kit does not pass these data on to others.
-- **Photos and scans:** not declared for the scanner. Google says that the pictures are worked on only on the device, and Play does not ask about data that never leave it.
+- **Photos and scans:** not declared. Google says that its scanner works on the pictures only on the device. The filters (Auto, Colour, Black and white, Grey, Faint text, Photo), brightness and contrast are the app's own and run on the device too. Play does not ask about data that never leave it.
 
 Google also makes the app responsible for telling its users about these figures, so the privacy policy needs a sentence on them:
 

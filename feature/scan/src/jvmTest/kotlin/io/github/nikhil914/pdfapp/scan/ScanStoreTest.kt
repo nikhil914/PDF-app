@@ -59,7 +59,7 @@ class ScanStoreTest {
         until { it.pages.size == 1 && it.work == null }
         assertTrue(state.open)
         assertTrue(state.pages.single().sheet.isNear(Photos.Tilted, 0.015f))
-        assertEquals(ScanFilter.Colour, state.pages.single().filter)
+        assertEquals(ScanFilter.Auto, state.pages.single().filter)
         add(Shot(Photos.jpeg(Quad.Whole, 1000, 400, shadow = false)))
         store.turn(state.pages[1].id)
 
@@ -84,12 +84,14 @@ class ScanStoreTest {
     }
 
     @Test
-    fun theScannersOwnPagesGoInUntouched() = scan(FakeHost(withCamera = true)) {
+    fun theScannersOwnPagesAreNotCutAgain() = scan(FakeHost(withCamera = true)) {
         val scanned = Photos.jpeg(Quad.Whole, 1000, 1414, shadow = false)
         host.next = listOf(Shot(scanned, finished = true))
         store.start()
         until { it.pages.size == 1 && it.work == null }
-        assertEquals(Quad.Whole to ScanFilter.Original, state.pages.single().let { it.sheet to it.filter })
+        assertEquals(Quad.Whole to ScanFilter.Auto, state.pages.single().let { it.sheet to it.filter })
+        // Without a filter there is nothing to do to them.
+        store.setFilter(state.pages.single().id, ScanFilter.Original)
         store.save()
         until { !it.open }
         val file = host.saved.single()
@@ -97,6 +99,34 @@ class ScanStoreTest {
         assertTrue(file.decodeToString(throwOnInvalidSequence = false).startsWith("%PDF"))
         val part = scanned.copyOfRange(scanned.size / 2, scanned.size / 2 + 64)
         assertTrue((0..file.size - part.size).any { at -> part.indices.all { file[at + it] == part[it] } }, "the picture was packed again")
+    }
+
+    @Test
+    fun brightnessAndContrastEndUpInTheDocument() = scan {
+        add(photo, photo)
+        val (first, second) = state.pages.map { it.id }
+        val before = assertNotNull(store.picture(state.pages[0], 300))
+        store.setFilter(first, ScanFilter.Grey)
+        store.setAdjustment(first, -0.3f, 7f)
+        assertEquals(1f, state.pages[0].contrast)
+        store.setAdjustment(first, -0.3f, 0f)
+        assertEquals(ScanFilter.Auto, state.pages[1].filter)
+        store.useOnAllPages(first)
+        assertEquals(second, state.pages[1].id)
+        assertTrue(state.pages.all { it.filter == ScanFilter.Grey && it.brightness == -0.3f && it.contrast == 0f })
+        store.setFilter(first, ScanFilter.Auto)
+        assertTrue(store.picture(state.pages[0], 300) === before, "brightness is added while drawing, and needs no new picture")
+
+        store.save()
+        until { !it.open }
+        val document = PdfiumEngine().open(host.saved.single())
+        try {
+            val page = document.render(1, 595, 842, PixelRegion(0, 0, 595, 842), RenderPriority.Visible)
+            val paper = page.at(0.5f, 0.03f)
+            assertTrue(paper.all { it in 210..234 }, "white paper became $paper")
+        } finally {
+            document.close()
+        }
     }
 
     @Test
@@ -142,6 +172,7 @@ class ScanStoreTest {
         host.next = listOf(photo, photo)
         store.start()
         until { it.pages.size == 2 && it.work == null }
+        store.setFilter(state.pages[0].id, ScanFilter.Grey)
         val old = state.pages[0]
         host.next = listOf(Shot(Photos.jpeg(Quad.Whole), finished = true), photo)
         store.retake(old.id)
@@ -154,8 +185,7 @@ class ScanStoreTest {
         store.retake(old.id)
         rest()
         assertEquals(2, state.pages.size)
-        store.setFilterForAll(ScanFilter.Grey)
-        assertEquals(listOf(ScanFilter.Grey, ScanFilter.Grey), filters)
+        assertEquals(listOf(ScanFilter.Grey, ScanFilter.Auto), filters, "the new photo is of the same page, so it keeps the filter")
     }
 
     @Test
@@ -165,6 +195,7 @@ class ScanStoreTest {
         scan(storage = storage) {
             add(photo, photo)
             store.setFilter(state.pages[1].id, ScanFilter.BlackAndWhite)
+            store.setAdjustment(state.pages[1].id, 0.2f, -0.4f)
             store.move(state.pages[1].id, 0)
             rest()
             before = state.pages
@@ -183,6 +214,18 @@ class ScanStoreTest {
         scan(storage = storage) {
             rest()
             assertFalse(state.open)
+        }
+    }
+
+    @Test
+    fun aScanFromAnotherVersionStillOpens() {
+        val pages = """[{"id":4,"photo":"photo-4","filter":"Whiteboard","age":3},{"id":5,"photo":"photo-5","filter":"Grey"},{"id":6,"photo":"photo-6"}]"""
+        val storage = MemoryDrafts(hashMapOf("scan.json" to pages.encodeToByteArray()))
+        for (id in 4..6) storage.files["photo-$id"] = photo.bytes
+        scan(storage = storage) {
+            until { it.open }
+            assertEquals(listOf(ScanFilter.Auto, ScanFilter.Grey, ScanFilter.Auto), filters)
+            assertTrue(state.pages.all { it.brightness == 0f && it.contrast == 0f })
         }
     }
 

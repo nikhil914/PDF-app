@@ -3,149 +3,97 @@ package io.github.nikhil914.pdfapp.scan
 import io.github.nikhil914.pdfapp.engine.RasterImage
 import kotlinx.serialization.Serializable
 import kotlin.math.max
-import kotlin.math.min
 
+/** Ways to make a photo of paper look like the paper, in the order they are offered. */
 @Serializable
-enum class ScanFilter { Colour, Grey, BlackAndWhite, Original }
+enum class ScanFilter {
+    /** Text first: dark and sharp on white, with stamps, signatures and highlighter in their colours. */
+    Auto,
 
-/** Takes away shadows and the tint of the light by comparing each place with the paper around it. */
+    /** The same with every colour kept, and stronger. */
+    Colour,
+    BlackAndWhite,
+    Grey,
+
+    /** Pencil, carbon copies and worn receipts. */
+    FaintText,
+
+    /** Evens out light and colour and keeps every shade, for pages that are mostly pictures. */
+    Photo,
+    Original,
+}
+
 internal fun RasterImage.filtered(filter: ScanFilter): RasterImage {
     if (filter == ScanFilter.Original) return this
     val paper = Paper.of(this)
+    return when (filter) {
+        ScanFilter.Auto -> if (paper.share < MOSTLY_PAPER) asPhoto(paper) else clarify(paper, Clarity(gain = 3.2f, lift = 0.75f))
+        ScanFilter.Colour -> clarify(paper, Clarity(gain = 2f, lift = 0.85f, colour = 1.3f, keepsTint = true))
+        ScanFilter.BlackAndWhite -> clarify(paper, Clarity(gain = 9f, lift = 1f, twoTone = true))
+        ScanFilter.Grey -> clarify(paper, Clarity(gain = 3.2f, lift = 0.75f, colour = 0f))
+        ScanFilter.FaintText -> clarify(paper, Clarity(gain = 7f, lift = 0.65f, faintest = 0.045f, thicken = 0.35f))
+        else -> asPhoto(paper)
+    }
+}
+
+/**
+ * Makes everything lighter or darker by [brightness], and light and dark parts more or less different
+ * by [contrast]. Both run from -1 to 1, and 0 changes nothing.
+ */
+internal fun RasterImage.adjusted(brightness: Float, contrast: Float): RasterImage {
+    if (brightness == 0f && contrast == 0f) return this
+    val (scale, shift) = adjustment(brightness, contrast)
+    val table = ByteArray(256) { (it * scale + shift + 0.5f).toInt().coerceIn(0, 255).toByte() }
+    return RasterImage(width, height, ByteArray(rgba.size) { if (it and 3 == 3) -1 else table[rgba[it].toInt() and 255] })
+}
+
+/** What a colour value from 0 to 255 is multiplied with, and what is then added. */
+internal fun adjustment(brightness: Float, contrast: Float): Pair<Float, Float> {
+    val scale = if (contrast >= 0) 1 + contrast * 1.5f else 1 + contrast * 0.7f
+    return scale to 127.5f * (1 - scale) + brightness * 110
+}
+
+/** Uses the full range from black to white, without favouring paper, and takes out the tint of the lamp if there is paper to tell it by. */
+private fun RasterImage.asPhoto(paper: Paper): RasterImage {
+    val counts = IntArray(256)
+    var total = 0
+    for (index in 0 until width * height step max(1, width * height / SAMPLES)) {
+        counts[luma(index * 4)]++
+        total++
+    }
+    // Never so far that a dull picture turns harsh.
+    val dark = percentile(counts, total, 0.01f).coerceAtMost(70)
+    val light = percentile(counts, total, 0.99f).coerceAtLeast(80)
+    val (red, green, blue) = List(3) { part ->
+        val gain = if (paper.share > SOME_PAPER) 1 / paper.tint[part] else 1f
+        IntArray(256) { ((it * gain - dark) * 255 / (light - dark)).toInt().coerceIn(0, 255) }
+    }
     val out = ByteArray(rgba.size)
-    val light = FloatArray(width * 3)
-    var at = 0
-    for (y in 0 until height) {
-        paper.row(y, light)
-        for (x in 0 until width) {
-            val red = (rgba[at].toInt() and 255) / light[x * 3]
-            val green = (rgba[at + 1].toInt() and 255) / light[x * 3 + 1]
-            val blue = (rgba[at + 2].toInt() and 255) / light[x * 3 + 2]
-            if (filter == ScanFilter.Colour) {
-                out[at] = tone(red, INK, WHITE)
-                out[at + 1] = tone(green, INK, WHITE)
-                out[at + 2] = tone(blue, INK, WHITE)
-            } else {
-                val grey = 0.299f * red + 0.587f * green + 0.114f * blue
-                // A narrow ramp and not a hard step, so that letters keep smooth edges.
-                val value = if (filter == ScanFilter.Grey) tone(grey, INK, WHITE) else tone(grey, 0.6f, 0.76f)
-                out[at] = value
-                out[at + 1] = value
-                out[at + 2] = value
-            }
-            out[at + 3] = -1
-            at += 4
-        }
+    for (at in rgba.indices step 4) {
+        val r = red[rgba[at].toInt() and 255]
+        val g = green[rgba[at + 1].toInt() and 255]
+        val b = blue[rgba[at + 2].toInt() and 255]
+        val grey = (r * 77 + g * 151 + b * 28) shr 8
+        out[at] = (grey + (r - grey) * 11 / 10).coerceIn(0, 255).toByte()
+        out[at + 1] = (grey + (g - grey) * 11 / 10).coerceIn(0, 255).toByte()
+        out[at + 2] = (grey + (b - grey) * 11 / 10).coerceIn(0, 255).toByte()
+        out[at + 3] = -1
     }
     return RasterImage(width, height, out)
 }
 
-private fun tone(value: Float, black: Float, white: Float): Byte =
-    (((value - black) / (white - black)).coerceIn(0f, 1f) * 255 + 0.5f).toInt().toByte()
-
-/** How bright empty paper is in each part of a picture, on a coarse grid. */
-private class Paper(private val columns: Int, private val rows: Int, private val cell: Int, private val light: FloatArray, private val width: Int) {
-    /** Fills [out] with red, green and blue for each pixel of the row at [y]. */
-    fun row(y: Int, out: FloatArray) {
-        val down = ((y + 0.5f) / cell - 0.5f).coerceIn(0f, rows - 1f)
-        val top = down.toInt()
-        val bottom = min(top + 1, rows - 1)
-        val alongY = down - top
-        for (x in 0 until width) {
-            val across = ((x + 0.5f) / cell - 0.5f).coerceIn(0f, columns - 1f)
-            val left = across.toInt()
-            val right = min(left + 1, columns - 1)
-            val alongX = across - left
-            for (part in 0..2) {
-                val upper = light[(top * columns + left) * 3 + part] * (1 - alongX) + light[(top * columns + right) * 3 + part] * alongX
-                val lower = light[(bottom * columns + left) * 3 + part] * (1 - alongX) + light[(bottom * columns + right) * 3 + part] * alongX
-                out[x * 3 + part] = upper * (1 - alongY) + lower * alongY
-            }
-        }
+/** The value that [share] of all [total] counted values stay below. */
+internal fun percentile(counts: IntArray, total: Int, share: Float): Int {
+    var left = (total * share).toInt()
+    for (value in counts.indices) {
+        left -= counts[value]
+        if (left < 0) return value
     }
-
-    companion object {
-        private const val CELLS = 28
-
-        fun of(image: RasterImage): Paper {
-            val cell = max(8, max(image.width, image.height) / CELLS)
-            val columns = (image.width + cell - 1) / cell
-            val rows = (image.height + cell - 1) / cell
-            val cells = FloatArray(columns * rows * 3)
-            for (row in 0 until rows) for (column in 0 until columns) image.brightest(column * cell, row * cell, cell, cells, (row * columns + column) * 3)
-            val usual = usualLevel(cells)
-            return Paper(columns, rows, cell, smooth(bridge(cells, columns, rows, usual), columns, rows), image.width)
-        }
-
-        /** The mean colour of the bright pixels in a cell, which is paper wherever some of it shows between the letters. */
-        private fun RasterImage.brightest(left: Int, top: Int, cell: Int, out: FloatArray, at: Int) {
-            val right = min(left + cell, width)
-            val bottom = min(top + cell, height)
-            val step = max(1, cell / 32)
-            var peak = 0
-            for (y in top until bottom step step) for (x in left until right step step) peak = max(peak, luma((y * width + x) * 4))
-            var count = 0
-            val limit = peak * 9 / 10
-            for (y in top until bottom step step) for (x in left until right step step) {
-                val from = (y * width + x) * 4
-                if (luma(from) < limit) continue
-                for (part in 0..2) out[at + part] += (rgba[from + part].toInt() and 255).toFloat()
-                count++
-            }
-            for (part in 0..2) out[at + part] = max(1f, out[at + part] / count)
-        }
-
-        private fun level(cells: FloatArray, at: Int) = 0.299f * cells[at] + 0.587f * cells[at + 1] + 0.114f * cells[at + 2]
-
-        private fun usualLevel(cells: FloatArray): Float {
-            val levels = FloatArray(cells.size / 3) { level(cells, it * 3) }.apply { sort() }
-            return levels[levels.size * 3 / 4]
-        }
-
-        /**
-         * A dark photo or a bold heading can fill a whole cell. Such a cell takes the paper around it,
-         * or the dark part would be bleached.
-         */
-        private fun bridge(cells: FloatArray, columns: Int, rows: Int, usual: Float): FloatArray {
-            val known = BooleanArray(columns * rows) { level(cells, it * 3) >= usual * DARK }
-            if (known.none { it }) return cells
-            val out = cells.copyOf()
-            for (row in 0 until rows) for (column in 0 until columns) {
-                if (known[row * columns + column]) continue
-                var reach = 1
-                var found = 0
-                val sum = FloatArray(3)
-                while (found == 0 && reach <= max(columns, rows)) {
-                    for (y in max(0, row - reach)..min(rows - 1, row + reach)) for (x in max(0, column - reach)..min(columns - 1, column + reach)) {
-                        if (!known[y * columns + x]) continue
-                        for (part in 0..2) sum[part] += cells[(y * columns + x) * 3 + part]
-                        found++
-                    }
-                    reach++
-                }
-                for (part in 0..2) out[(row * columns + column) * 3 + part] = sum[part] / found
-            }
-            return out
-        }
-
-        private fun smooth(cells: FloatArray, columns: Int, rows: Int): FloatArray = FloatArray(cells.size) { index ->
-            val row = index / 3 / columns
-            val column = index / 3 % columns
-            var sum = 0f
-            var count = 0
-            for (y in max(0, row - 1)..min(rows - 1, row + 1)) for (x in max(0, column - 1)..min(columns - 1, column + 1)) {
-                sum += cells[(y * columns + x) * 3 + index % 3]
-                count++
-            }
-            sum / count
-        }
-
-        private const val DARK = 0.55f
-    }
+    return counts.lastIndex
 }
 
-internal fun RasterImage.luma(at: Int): Int =
-    ((rgba[at].toInt() and 255) * 77 + (rgba[at + 1].toInt() and 255) * 151 + (rgba[at + 2].toInt() and 255) * 28) shr 8
+private const val SAMPLES = 100_000
 
-private const val INK = 0.12f
-private const val WHITE = 0.92f
+/** Below this share of the page, whitening the paper would do more harm than good. */
+private const val MOSTLY_PAPER = 0.4f
+private const val SOME_PAPER = 0.25f

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mark_up">Mark up</string>
+    <string name="sign">Sign</string>
+    <string name="pages">Pages</string>
+    <string name="ask_ai">Ask AI</string>
+    <string name="ask_ai_menu">Ask AI…</string>
+    <string name="not_saved">Not saved</string>
+    <string name="saving">Saving…</string>
+    <string name="save">Save</string>
+    <string name="save_as">Save as…</string>
+    <string name="undo">Undo</string>
+    <string name="undo_what">Undo: %1$s</string>
+    <string name="redo">Redo</string>
+    <string name="redo_what">Redo: %1$s</string>
+    <string name="protect_menu">Protect and forms…</string>
+    <string name="close_document">Close document</string>
+</resources>

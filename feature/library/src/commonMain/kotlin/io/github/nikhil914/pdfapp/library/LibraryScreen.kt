@@ -25,7 +25,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +58,7 @@ import io.github.nikhil914.pdfapp.data.FileOrder
 import io.github.nikhil914.pdfapp.data.HomeSettings
 import io.github.nikhil914.pdfapp.data.RecentFile
 import io.github.nikhil914.pdfapp.designsystem.AppIcons
+import io.github.nikhil914.pdfapp.designsystem.AppMenu
 import io.github.nikhil914.pdfapp.designsystem.AppSnackbarHost
 import io.github.nikhil914.pdfapp.designsystem.EmptyState
 import io.github.nikhil914.pdfapp.designsystem.FileCard
@@ -71,6 +71,7 @@ import io.github.nikhil914.pdfapp.designsystem.ReadingProgress
 import io.github.nikhil914.pdfapp.designsystem.Space
 import io.github.nikhil914.pdfapp.designsystem.ToolFamily
 import io.github.nikhil914.pdfapp.designsystem.ToolTile
+import io.github.nikhil914.pdfapp.designsystem.WideToolTile
 import io.github.nikhil914.pdfapp.designsystem.WidthClass
 import io.github.nikhil914.pdfapp.library.resources.Res
 import io.github.nikhil914.pdfapp.library.resources.app_name
@@ -93,12 +94,14 @@ import io.github.nikhil914.pdfapp.library.resources.open_pdf
 import io.github.nikhil914.pdfapp.library.resources.page_of
 import io.github.nikhil914.pdfapp.library.resources.recent_files
 import io.github.nikhil914.pdfapp.library.resources.search_files
+import io.github.nikhil914.pdfapp.library.resources.settings
 import io.github.nikhil914.pdfapp.library.resources.show_all
 import io.github.nikhil914.pdfapp.library.resources.show_grid
 import io.github.nikhil914.pdfapp.library.resources.show_list
 import io.github.nikhil914.pdfapp.library.resources.sort
 import io.github.nikhil914.pdfapp.library.resources.sort_name
 import io.github.nikhil914.pdfapp.library.resources.sort_opened
+import io.github.nikhil914.pdfapp.library.resources.tool_scan_text
 import io.github.nikhil914.pdfapp.library.resources.tools
 import io.github.nikhil914.pdfapp.library.resources.try_sample
 import io.github.nikhil914.pdfapp.library.resources.undo
@@ -117,6 +120,7 @@ class LibraryActions(
     val onRemovalSettled: () -> Unit,
     val onSettings: (HomeSettings) -> Unit,
     val onIntroduced: () -> Unit,
+    val onOpenSettings: () -> Unit,
 )
 
 /**
@@ -169,7 +173,7 @@ fun LibraryScreen(
             horizontalArrangement = Arrangement.spacedBy(Space.Medium),
             verticalArrangement = Arrangement.spacedBy(if (settings.asList) Space.XSmall else Space.Medium),
         ) {
-            wide("header") { Header(withButton = files.isNotEmpty(), actions.onPick) }
+            wide("header") { Header(withButton = files.isNotEmpty(), actions) }
             if (files.isEmpty()) {
                 wide("empty") { NoFiles(welcome, actions, withSample = welcome == null) }
                 wide("tools") { ToolGrid(actions.onTool, columns = if (compact) 3 else 6) }
@@ -244,14 +248,15 @@ private fun RemovalNotice(removed: RecentFile?, snackbars: SnackbarHostState, ac
 }
 
 @Composable
-private fun Header(withButton: Boolean, onPick: () -> Unit) {
+private fun Header(withButton: Boolean, actions: LibraryActions) {
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(
             stringResource(Res.string.app_name),
             Modifier.weight(1f).semantics { heading() },
             style = MaterialTheme.typography.headlineMedium,
         )
-        if (withButton) OpenButton(onPick)
+        IconAction(AppIcons.Settings, stringResource(Res.string.settings), actions.onOpenSettings, Modifier.padding(end = Space.XSmall))
+        if (withButton) OpenButton(actions.onPick)
     }
 }
 
@@ -315,7 +320,10 @@ private fun ContinueCard(file: RecentFile, summary: FileSummary, actions: Librar
 private fun ToolGrid(onTool: (HomeTool) -> Unit, columns: Int, modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Space.Medium)) {
         Title(stringResource(Res.string.tools))
-        for (row in HomeTool.entries.chunked(columns)) {
+        // Scanning starts without a file. In a row of its own it is easy to find, and the others fill whole rows.
+        val scan = HomeTool.Scan
+        WideToolTile(scan.icon, stringResource(scan.label), stringResource(Res.string.tool_scan_text), scan.family, { onTool(scan) }, Modifier.fillMaxWidth())
+        for (row in (HomeTool.entries - scan).chunked(columns)) {
             Row(horizontalArrangement = Arrangement.spacedBy(Space.Medium)) {
                 for (tool in row) ToolTile(tool.icon, stringResource(tool.label), tool.family, { onTool(tool) }, Modifier.weight(1f))
             }
@@ -376,7 +384,7 @@ private fun SortMenu(order: FileOrder, onOrder: (FileOrder) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconAction(AppIcons.Sort, stringResource(Res.string.sort), { open = true })
-        DropdownMenu(open, { open = false }) {
+        AppMenu(open, { open = false }) {
             for ((entry, label) in listOf(FileOrder.LastOpened to Res.string.sort_opened, FileOrder.Name to Res.string.sort_name)) {
                 MenuEntry(
                     stringResource(label),
@@ -407,7 +415,7 @@ private fun FileMenu(file: RecentFile, actions: LibraryActions) {
     )
     Box {
         IconAction(AppIcons.More, stringResource(Res.string.file_menu, file.title), { open = true })
-        DropdownMenu(open, { open = false }) {
+        AppMenu(open, { open = false }) {
             entry(stringResource(Res.string.file_open), AppIcons.OpenFile) { actions.onOpen(file) }
             if (file.favourite) {
                 entry(stringResource(Res.string.file_unfavourite), AppIcons.StarFilled) { actions.onFavourite(file, false) }

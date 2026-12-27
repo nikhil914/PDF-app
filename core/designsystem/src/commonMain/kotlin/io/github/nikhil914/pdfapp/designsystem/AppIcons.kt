@@ -83,8 +83,16 @@ object AppIcons {
     val RotateRight = lineIcon("rotate-right", "M8 13H18V20.5H8Z M4.5 12.5A7 7 0 0 1 11.5 5.5H14 M11.3 2.8L14 5.5L11.3 8.2 M4.5 12.5V13")
     val Duplicate = lineIcon("duplicate", "M8.5 8.5H20V20H8.5Z M15.5 8.5V4H4V15.5H8.5 M14.25 11.5V17 M11.5 14.25H17")
     val Crop = lineIcon("crop", "M7 3V17H21 M3 7H17V21")
+    val Filters = lineIcon("filters", "M7.4 8.6a4.6 4.6 0 1 0 9.2 0a4.6 4.6 0 1 0 -9.2 0 M3.6 15a4.6 4.6 0 1 0 9.2 0a4.6 4.6 0 1 0 -9.2 0 M11.2 15a4.6 4.6 0 1 0 9.2 0a4.6 4.6 0 1 0 -9.2 0")
+    val Adjust = lineIcon("adjust", "M3.5 12a8.5 8.5 0 1 0 17 0a8.5 8.5 0 1 0 -17 0", solid = "M12 3.5A8.5 8.5 0 0 1 12 20.5Z")
     val Extract = lineIcon("extract", "M13 4H5V20H17V15 M10 12H20.5 M17 8.5L20.5 12L17 15.5")
     val Split = lineIcon("split", "M4.5 4H9V20H4.5 M19.5 4H15V20H19.5 M12 4V6 M12 11V13 M12 18V20")
+    val PageText = lineIcon("page text", "M4.5 4.5H19.5V19.5H4.5Z M8.5 9V8H15.5V9 M12 8V16 M10.5 16H13.5")
+    val Watermark = lineIcon("watermark", "M12 3.5C9 7.5 6 10.6 6 14a6 6 0 0 0 12 0C18 10.6 15 7.5 12 3.5Z")
+    val HeaderFooter = lineIcon("header and footer", "M5.5 3.5H18.5V20.5H5.5Z M8.5 7H15.5 M8.5 17H15.5")
+    val LinedPage = lineIcon("lined page", "M5.5 3.5H18.5V20.5H5.5Z M8.5 8H15.5 M8.5 12H15.5 M8.5 16H15.5")
+    val GridPage = lineIcon("grid page", "M5.5 3.5H18.5V20.5H5.5Z M5.5 9.2H18.5 M5.5 14.8H18.5 M9.8 3.5V20.5 M14.2 3.5V20.5")
+    val BlankPage = lineIcon("blank page", "M5.5 3.5H18.5V20.5H5.5Z")
 
     // Zoom
     val ZoomIn = lineIcon("zoom-in", "M4.5 10.5a6 6 0 1 0 12 0a6 6 0 1 0 -12 0 M15 15L20 20 M10.5 8V13 M8 10.5H13")

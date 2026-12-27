@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -43,6 +42,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -53,6 +54,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.nikhil914.pdfapp.designsystem.AppIcons
+import io.github.nikhil914.pdfapp.designsystem.AppMenu
 import io.github.nikhil914.pdfapp.designsystem.IconAction
 import io.github.nikhil914.pdfapp.designsystem.MenuEntry
 import io.github.nikhil914.pdfapp.designsystem.Space
@@ -158,7 +160,7 @@ private fun PageMenu(store: ScanStore, page: ScanPage, index: Int, count: Int) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconAction(AppIcons.More, stringResource(Res.string.page_menu, index + 1), { open = true })
-        DropdownMenu(open, { open = false }) {
+        AppMenu(open, { open = false }) {
             @Composable
             fun entry(text: String, icon: ImageVector, enabled: Boolean = true, action: () -> Unit) =
                 MenuEntry(text, icon, {
@@ -180,7 +182,7 @@ internal sealed interface Picture {
     class Ready(val image: ImageBitmap) : Picture
 }
 
-/** The page as it will be saved. While a change is worked out, the picture from before stays. */
+/** The page as its filter makes it. While a change is worked out, the picture from before stays. */
 @Composable
 internal fun rememberPicture(store: ScanStore, page: ScanPage, maxSide: Int): State<Picture> =
     produceState<Picture>(Picture.Loading, page, maxSide) {
@@ -189,7 +191,8 @@ internal fun rememberPicture(store: ScanStore, page: ScanPage, maxSide: Int): St
 
 @Composable
 internal fun PagePicture(store: ScanStore, page: ScanPage, maxSide: Int, modifier: Modifier = Modifier, description: String? = null) {
-    val picture by rememberPicture(store, page, maxSide)
+    val picture by rememberPicture(store, page.unadjusted, maxSide)
+    val adjusting = remember(page.brightness, page.contrast) { colorFilter(page.brightness, page.contrast) }
     when (val now = picture) {
         Picture.Loading -> Box(modifier.fillMaxSize())
         Picture.Missing -> Icon(
@@ -198,8 +201,29 @@ internal fun PagePicture(store: ScanStore, page: ScanPage, maxSide: Int, modifie
             modifier,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        is Picture.Ready -> Image(now.image, description, modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant))
+        is Picture.Ready -> Image(
+            now.image,
+            description,
+            modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            colorFilter = adjusting,
+        )
     }
+}
+
+/** Does while drawing what [adjusted] does to the picture that is saved. */
+private fun colorFilter(brightness: Float, contrast: Float): ColorFilter? {
+    if (brightness == 0f && contrast == 0f) return null
+    val (scale, shift) = adjustment(brightness, contrast)
+    return ColorFilter.colorMatrix(
+        ColorMatrix(
+            floatArrayOf(
+                scale, 0f, 0f, 0f, shift,
+                0f, scale, 0f, 0f, shift,
+                0f, 0f, scale, 0f, shift,
+                0f, 0f, 0f, 1f, 0f,
+            ),
+        ),
+    )
 }
 
 private fun LazyGridState.itemAt(position: Offset): LazyGridItemInfo? {

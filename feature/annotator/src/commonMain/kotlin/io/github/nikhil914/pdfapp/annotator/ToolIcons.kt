@@ -1,17 +1,12 @@
 package io.github.nikhil914.pdfapp.annotator
 
 import androidx.compose.ui.graphics.vector.ImageVector
-import io.github.nikhil914.pdfapp.designsystem.AppIcons
 import io.github.nikhil914.pdfapp.designsystem.lineIcon
 import io.github.nikhil914.pdfapp.editing.tools.Tool
 
 /** Line icons on a 24 by 24 grid. */
 internal object ToolIcons {
-    val Undo = AppIcons.Undo
-    val Redo = AppIcons.Redo
-    val Delete = AppIcons.Delete
     val Comment = lineIcon("comment", "M4 5H20V16H12L8 20V16H4Z M8 9H16 M8 12H13")
-    val Pointer = lineIcon("pointer", "M6 3L18 12L12.5 13L16 20L13.5 21L10 14L6 18Z")
 
     private val byTool = mapOf(
         Tool.Highlight to lineIcon("highlight", "M7 17L12 4L17 17 M9 12.5H15 M4 21H20", heavy = "M4 21H20"),

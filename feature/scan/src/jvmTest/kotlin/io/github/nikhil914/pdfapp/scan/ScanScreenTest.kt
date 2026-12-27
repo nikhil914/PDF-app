@@ -4,10 +4,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -17,6 +20,8 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runSkikoComposeUiTest
 import androidx.compose.ui.unit.Density
@@ -51,7 +56,18 @@ class ScanScreenTest {
 
         fun press(label: String) = test.onNodeWithContentDescription(label).performClick()
 
-        fun shows(text: String) = test.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
+        /** The choices may reach past the edge of a small screen. */
+        fun choose(filter: String) = test.onNode(hasText(filter) and hasClickAction()).performScrollTo().performClick()
+
+        /** Opens a page and waits until its picture is there. */
+        fun open(page: String) {
+            press(page)
+            until("the picture of $page") { shows("$page of") && test.onAllNodes(hasContentDescription(page)).fetchSemanticsNodes().isNotEmpty() }
+        }
+
+        fun slide(slider: String, value: Float) = test.onNodeWithContentDescription(slider).performSemanticsAction(SemanticsActions.SetProgress) { it(value) }
+
+        fun shows(text: String) = test.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
 
         fun goBack() {
             test.waitForIdle()
@@ -107,6 +123,7 @@ class ScanScreenTest {
     }
 
     private val tilted = Photos.jpeg()
+    private val letter by lazy { Photos.letter() }
     private val receipt = Photos.jpeg(Quad(Corner(0.3f, 0.05f), Corner(0.68f, 0.07f), Corner(0.7f, 0.95f), Corner(0.28f, 0.93f)))
 
     @Test
@@ -126,10 +143,8 @@ class ScanScreenTest {
     fun aPageIsCleanedUp() = screen {
         add(tilted, receipt)
         capture("scan-pages")
-        press("Page 1")
-        until("the page") { shows("Page 1 of 2") }
-        capture("scan-page")
-        tap("Grey")
+        open("Page 1")
+        choose("Grey")
         until("the filter") { state.pages[0].filter == ScanFilter.Grey }
         tap("Use on all pages")
         until("the filter everywhere") { state.pages.all { it.filter == ScanFilter.Grey } }
@@ -144,6 +159,67 @@ class ScanScreenTest {
         until("both pages") { state.pages.size == 2 }
         tap("Save PDF")
         until("the file") { host.saved.size == 1 && !state.open }
+    }
+
+    @Test
+    fun filtersAreOneTapAway() = screen(width = 360f, height = 720f, camera = true) {
+        add(letter, tilted)
+        assertEquals(ScanFilter.Auto, state.pages[0].filter)
+        capture("scan-pages-small")
+        tap("Filters")
+        until("the first page") { state.shown == state.pages[0].id && shows("Page 1 of 2") }
+        for (filter in listOf("Auto", "Colour", "Black & white", "Grey", "Faint text", "Photo", "Original")) {
+            test.onNode(hasText(filter) and hasClickAction()).performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(TouchTarget)
+        }
+        choose("Faint text")
+        until("the filter") { state.pages[0].filter == ScanFilter.FaintText }
+        test.onNode(hasText("Faint text") and hasClickAction()).assertIsSelected()
+        capture("scan-page-small")
+        tap("Adjust")
+        capture("scan-adjust-small")
+        tap("Use on all pages")
+        until("the filter everywhere") { state.pages.all { it.filter == ScanFilter.FaintText } }
+    }
+
+    @Test
+    fun brightnessIsSeenBeforeItIsKept() = screen {
+        add(letter, tilted)
+        open("Page 1")
+        capture("scan-page")
+        tap("Adjust")
+        until("the sliders") { test.onAllNodes(hasContentDescription("Contrast")).fetchSemanticsNodes().isNotEmpty() }
+        val slider = test.onNodeWithContentDescription("Brightness")
+        slider.performTouchInput {
+            down(center)
+            repeat(4) { moveBy(Offset(width * 0.08f, 0f)) }
+        }
+        test.waitForIdle()
+        assertEquals(0f, state.pages[0].brightness, "nothing is kept before the slider is let go")
+        slider.performTouchInput { up() }
+        until("the brightness") { state.pages[0].brightness > 0.1f }
+
+        slide("Contrast", 0.4f)
+        until("the contrast") { state.pages[0].contrast == 0.4f && shows("+40") }
+        slide("Brightness", -0.3f)
+        until("the brightness") { state.pages[0].brightness == -0.3f }
+        capture("scan-adjust")
+        slide("Contrast", 0.01f)
+        until("the middle") { state.pages[0].contrast == 0f }
+        test.waitForIdle()
+        val picture = test.onNodeWithContentDescription("Page 1").captureToImage().asSkiaBitmap()
+        val paper = picture.getColor(picture.width / 2, picture.height / 40) and 255
+        assertTrue(paper in 210..234, "white paper is shown as $paper")
+
+        tap("Use on all pages")
+        until("the brightness everywhere") { state.pages.all { it.brightness == -0.3f } }
+        tap("Reset")
+        until("the page as it was") { state.pages[0].brightness == 0f }
+        assertEquals(-0.3f, state.pages[1].brightness)
+        goBack()
+        assertFalse(shows("Reset"), "going back closes the sliders first")
+        assertEquals(state.pages[0].id, state.shown)
+        goBack()
+        until("all pages") { state.shown == null }
     }
 
     @Test
@@ -218,16 +294,22 @@ class ScanScreenTest {
     @Test
     fun itLooksRightInTheDarkAndOnADesktop() {
         screen(dark = true, camera = true) {
-            add(tilted, receipt)
+            add(letter, receipt)
             capture("scan-pages-dark")
-            press("Page 1")
+            open("Page 1")
             capture("scan-page-dark")
+            tap("Adjust")
+            slide("Contrast", 0.3f)
+            until("the contrast") { state.pages[0].contrast == 0.3f }
+            capture("scan-adjust-dark")
         }
         screen(width = 1200f, height = 800f) {
-            add(tilted, receipt, tilted)
+            add(letter, receipt, tilted)
             capture("scan-pages-desktop")
-            press("Page 1")
+            open("Page 1")
             capture("scan-page-desktop")
+            tap("Adjust")
+            capture("scan-adjust-desktop")
         }
     }
 }

@@ -27,12 +27,14 @@ class LibraryTest {
         library.setPage("/a.pdf", 7)
         library.setBookmarks("/a.pdf", listOf(5, 2, 5))
         library.setSettings(ReaderSettings(readingMode = ReadingMode.Sepia))
+        library.setAppearance(Appearance(ThemeChoice.Dark, reduceMotion = true))
 
         val again = reopened()
         assertEquals(listOf("/b.pdf", "/a.pdf"), again.data.value.recent.map { it.location })
         assertEquals(7, again.find("/a.pdf")?.page)
         assertEquals(listOf(2, 5), again.find("/a.pdf")?.bookmarks)
         assertEquals(ReadingMode.Sepia, again.data.value.settings.readingMode)
+        assertEquals(Appearance(ThemeChoice.Dark, reduceMotion = true), again.data.value.appearance)
         assertEquals(1, file.parentFile.listFiles()?.size)
     }
 

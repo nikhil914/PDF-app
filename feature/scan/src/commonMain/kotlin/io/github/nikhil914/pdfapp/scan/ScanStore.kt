@@ -98,12 +98,19 @@ class ScanStore(
     private val scope: CoroutineScope,
 ) {
     private val mutableState = MutableStateFlow(ScanState())
-    private val json = Json { ignoreUnknownKeys = true }
+    // Filters come and go. A page whose filter is gone gets the usual one.
+    private val json = Json {
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+    }
     private var nextId = 1L
 
     /** Full-size photos take tens of megabytes, so only one is in hand at a time. */
     private val drawing = Mutex()
     private val drawn = ByteLruCache<Drawn, ImageBitmap>(DRAWN_BYTES) { it.width.toLong() * it.height * 4 }
+
+    /** Pages that are cut out but not filtered, so that trying one filter after the other is quick. Only used while [drawing]. */
+    private val cut = ByteLruCache<Drawn, RasterImage>(CUT_BYTES) { it.rgba.size.toLong() }
     private val restored = scope.launch { restore() }
 
     val state: StateFlow<ScanState> = mutableState.asStateFlow()
@@ -153,7 +160,7 @@ class ScanStore(
                     say(ScanProblem.NoPicture)
                 } else {
                     val old = state.value.pages.find { it.id == id }
-                    change(id) { new.copy(id = id) }
+                    change(id) { new.copy(id = id).withLookOf(it) }
                     old?.let { quietly { storage.delete(it.photo) } }
                 }
             }
@@ -168,8 +175,15 @@ class ScanStore(
 
     fun setFilter(id: Long, filter: ScanFilter) = change(id) { it.copy(filter = filter) }
 
-    fun setFilterForAll(filter: ScanFilter) =
-        mutableState.update { state -> state.copy(pages = state.pages.map { it.copy(filter = filter) }) }
+    /** Both run from -1 to 1, and 0 leaves the page as its filter made it. */
+    fun setAdjustment(id: Long, brightness: Float, contrast: Float) =
+        change(id) { it.copy(brightness = brightness.coerceIn(-1f, 1f), contrast = contrast.coerceIn(-1f, 1f)) }
+
+    /** Gives every page the filter, brightness and contrast of this one. */
+    fun useOnAllPages(id: Long) = mutableState.update { state ->
+        val model = state.pages.find { it.id == id } ?: return@update state
+        state.copy(pages = state.pages.map { it.withLookOf(model) })
+    }
 
     /** Moves a page so that it ends up at [position]. */
     fun move(id: Long, position: Int) = mutableState.update { state ->
@@ -226,8 +240,11 @@ class ScanStore(
         }
     }
 
-    /** The page as it will be in the document, with neither side longer than [maxSide]. Null when its photo cannot be read. */
-    suspend fun picture(page: ScanPage, maxSide: Int): ImageBitmap? = draw(Drawn(page.copy(id = 0), maxSide))
+    /**
+     * The page as it will be in the document, but before its brightness and contrast, and with neither
+     * side longer than [maxSide]. Null when its photo cannot be read.
+     */
+    suspend fun picture(page: ScanPage, maxSide: Int): ImageBitmap? = draw(Drawn(page.unadjusted.copy(id = 0, finished = false), maxSide))
 
     /** The photo a page is cut from, all of it and in its own colours. */
     suspend fun photo(page: ScanPage, maxSide: Int): ImageBitmap? =
@@ -239,8 +256,12 @@ class ScanStore(
         drawn[wanted]?.let { return it }
         val image = quietly {
             drawing.withLock {
-                val bytes = storage.read(wanted.page.photo) ?: return@quietly null
-                withContext(Dispatchers.Default) { decodePhoto(bytes, wanted.maxSide)?.finish(wanted.page)?.toImageBitmap() }
+                val key = wanted.copy(page = wanted.page.copy(filter = ScanFilter.Original))
+                val base = cut[key] ?: run {
+                    val bytes = storage.read(wanted.page.photo) ?: return@quietly null
+                    withContext(Dispatchers.Default) { decodePhoto(bytes, wanted.maxSide)?.cut(wanted.page) } ?: return@quietly null
+                }.also { cut[key] = it }
+                withContext(Dispatchers.Default) { base.filtered(wanted.page.filter).toImageBitmap() }
             }
         }
         if (image != null) drawn[wanted] = image
@@ -278,7 +299,7 @@ class ScanStore(
         val id = nextId++
         val name = "$PHOTO$id"
         storage.write(name, shot.bytes)
-        if (shot.finished) return ScanPage(id, name, filter = ScanFilter.Original, finished = true)
+        if (shot.finished) return ScanPage(id, name, finished = true)
         return ScanPage(id, name, withContext(Dispatchers.Default) { small.findSheet() })
     }
 
@@ -298,8 +319,9 @@ class ScanStore(
         return editor.arrange(null, PagePlan.Empty.insert(0, planned), pictures)
     }
 
-    private fun RasterImage.finish(page: ScanPage) =
-        straighten(page.sheet, page.quarterTurns).filtered(page.filter)
+    private fun RasterImage.cut(page: ScanPage) = straighten(page.sheet, page.quarterTurns)
+
+    private fun RasterImage.finish(page: ScanPage) = cut(page).filtered(page.filter).adjusted(page.brightness, page.contrast)
 
     private fun change(id: Long, edit: (ScanPage) -> ScanPage) =
         mutableState.update { state -> state.copy(pages = state.pages.map { if (it.id == id) edit(it) else it }) }
@@ -323,6 +345,7 @@ class ScanStore(
     private suspend fun clear() {
         mutableState.value = ScanState(work = state.value.work)
         drawn.clear()
+        drawing.withLock { cut.clear() }
         quietly { storage.names().forEach { storage.delete(it) } }
     }
 
@@ -361,6 +384,7 @@ class ScanStore(
         /** Some 240 dots per inch on A4, which reads well and prints well. */
         const val FULL_SIDE = 2800
         const val DRAWN_BYTES = 48L shl 20
+        const val CUT_BYTES = 24L shl 20
     }
 }
 

@@ -30,6 +30,10 @@ class Toolbox(
 
     fun toggle() = mutableShown.update { !it }
 
+    internal fun change(settings: ToolSettings) {
+        mutableSettings.value = settings
+    }
+
     internal suspend fun load() {
         toolSettingsFrom(storage.read())?.let { mutableSettings.value = it }
     }

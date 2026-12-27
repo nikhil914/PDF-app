@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   installer:
-    # Windows and Mac machines are free for public repositories only.
+    # Windows machines are free for public repositories only.
     if: ${{ !github.event.repository.private }}
     strategy:
       fail-fast: false
@@ -23,8 +23,6 @@ jobs:
         include:
           - { name: windows-x64, runner: windows-2025 }
           - { name: windows-arm64, runner: windows-11-arm }
-          - { name: macos-arm64, runner: macos-15 }
-          - { name: macos-x64, runner: macos-15-intel }
           - { name: linux-x64, runner: ubuntu-latest }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
@@ -40,14 +38,23 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
       - name: Build
-        run: ./gradlew :composeApp:packageDistributionForCurrentOS
+        run: ./gradlew :composeApp:packageDistributionForCurrentOS ${{ runner.os == 'Windows' && ':composeApp:createDistributable' || '' }}
+      - name: Build the Microsoft Store package
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          STORE_NAME: ${{ vars.STORE_NAME }}
+          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          STORE_PUBLISHER_NAME: ${{ vars.STORE_PUBLISHER_NAME }}
+          STORE_APP_NAME: ${{ vars.STORE_APP_NAME }}
+        run: packaging/build-store-package.ps1
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.name }}
           path: |
             composeApp/build/compose/binaries/main/msi/*.msi
             composeApp/build/compose/binaries/main/exe/*.exe
-            composeApp/build/compose/binaries/main/dmg/*.dmg
+            composeApp/build/compose/binaries/main/msix/*.msix
             composeApp/build/compose/binaries/main/deb/*.deb
             composeApp/build/compose/binaries/main/rpm/*.rpm
           if-no-files-found: error
@@ -55,9 +62,10 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: packaging/check-windows.ps1
-      - name: Install and open a PDF (macOS)
-        if: runner.os == 'macOS'
-        run: packaging/check-macos.sh
+      - name: Install the Store package and open a PDF
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: packaging/check-store-package.ps1
       - name: Install and open a PDF (Linux)
         if: runner.os == 'Linux'
         run: packaging/check-linux.sh

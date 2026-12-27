@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -76,7 +77,7 @@ internal fun SplitDialog(store: OrganizerStore, state: OrganizerState, onDismiss
             }
         },
         confirmButton = {
-            TextButton(
+            Button(
                 {
                     store.split(parts)
                     onDismiss()
@@ -100,7 +101,7 @@ internal fun CompressDialog(store: OrganizerStore, onDismiss: () -> Unit) {
             }
         },
         confirmButton = {
-            TextButton({
+            Button({
                 store.compress(level)
                 onDismiss()
             }) { Text("Make smaller") }

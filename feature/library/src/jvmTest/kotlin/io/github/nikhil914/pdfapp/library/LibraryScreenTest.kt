@@ -51,6 +51,7 @@ class LibraryScreenTest {
             onRemovalSettled = { removed = null },
             onSettings = { settings = it },
             onIntroduced = { this.introduced = true },
+            onOpenSettings = { done += "settings" },
         )
 
         fun tap(text: String) = test.onNode(hasText(text) and hasClickAction()).performClick()
@@ -81,9 +82,12 @@ class LibraryScreenTest {
     @Test
     fun theLastFileAndEveryToolAreOneTapAway() = page {
         test.onNodeWithText("Continue reading").performClick()
-        for (label in listOf("Sign", "Combine files", "Pictures to PDF", "Organize pages", "Make smaller", "Add a password")) tap(label)
+        for (label in listOf("Scan to PDF", "Sign", "Combine files", "Pictures to PDF", "Organize pages", "Make smaller", "Add a password")) {
+            tap(label)
+        }
         tap("Open PDF")
-        assertEquals(listOf("open Lease.pdf") + HomeTool.entries.map { "tool $it" } + "pick", done)
+        press("Settings")
+        assertEquals(listOf("open Lease.pdf") + HomeTool.entries.map { "tool $it" } + "pick" + "settings", done)
     }
 
     @Test

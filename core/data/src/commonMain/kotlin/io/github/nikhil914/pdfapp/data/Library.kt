@@ -30,6 +30,12 @@ enum class FileOrder { LastOpened, Name }
 @Serializable
 data class HomeSettings(val order: FileOrder = FileOrder.LastOpened, val asList: Boolean = false)
 
+enum class ThemeChoice { System, Light, Dark }
+
+/** How the app itself looks and moves. */
+@Serializable
+data class Appearance(val theme: ThemeChoice = ThemeChoice.System, val reduceMotion: Boolean = false)
+
 @Serializable
 data class ReaderSettings(
     val readingMode: ReadingMode = ReadingMode.Light,
@@ -43,6 +49,7 @@ data class LibraryData(
     val recent: List<RecentFile> = emptyList(),
     val settings: ReaderSettings = ReaderSettings(),
     val home: HomeSettings = HomeSettings(),
+    val appearance: Appearance = Appearance(),
     /** The introduction was seen, or a file was opened without it. */
     val introduced: Boolean = false,
 )
@@ -96,6 +103,8 @@ class Library(private val storage: TextStorage) {
     suspend fun setLocked(location: String, locked: Boolean) = updateFile(location) { it.copy(locked = locked) }
 
     suspend fun setHome(home: HomeSettings) = update { it.copy(home = home) }
+
+    suspend fun setAppearance(appearance: Appearance) = update { it.copy(appearance = appearance) }
 
     suspend fun setIntroduced() = update { it.copy(introduced = true) }
 
