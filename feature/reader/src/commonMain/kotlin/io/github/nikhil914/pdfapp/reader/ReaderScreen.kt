@@ -183,30 +183,14 @@ private fun PhoneReader(
     LaunchedEffect(session, held) {
         // Nothing hides while a tool or panel is open, and nothing has moved yet when it closes.
         if (held) wanted = true
-        var last = viewport.offset.y
-        var shape = viewport.size to viewport.layout
-        var jumps = viewport.jumps
+        var last = viewport.scrolled
         var run = 0f
-        snapshotFlow { Triple(viewport.offset.y, viewport.size to viewport.layout, viewport.jumps) }.collect { (y, now, count) ->
-            if (now != shape) {
-                // Turning the phone, zooming or another layout moves the page without anybody reading on.
-                shape = now
-                last = y
-                run = 0f
-            }
-            if (count != jumps) {
-                // Whoever goes to another page wants to see where that is.
-                jumps = count
-                last = y
-                run = 0f
-                wanted = true
-                return@collect
-            }
-            val by = y - last
-            last = y
+        snapshotFlow { viewport.scrolled }.collect { scrolled ->
+            val by = scrolled - last
+            last = scrolled
             run = if (by > 0 == run > 0) run + by else by
             if (run > patience) wanted = held
-            if (run < -patience || y <= -viewport.coveredTop) wanted = true
+            if (run < -patience || viewport.offset.y <= -viewport.coveredTop) wanted = true
         }
     }
 

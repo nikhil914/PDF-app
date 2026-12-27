@@ -114,7 +114,7 @@ class Viewport(private val sizes: List<PdfPageSize>, initialPage: Int, options: 
         val page = currentPage
         this.options = options
         anchorPage = page
-        moveTo(page)
+        goTo(page)
     }
 
     fun fitTo(mode: FitMode) {
@@ -145,23 +145,20 @@ class Viewport(private val sizes: List<PdfPageSize>, initialPage: Int, options: 
         if (zoom > MIN_ZOOM) zoomTo(STEPS.lastOrNull { it < zoom * 0.99f } ?: MIN_ZOOM)
     }
 
+    /** How far the pages were scrolled down by hand. Zooming, turning the phone or going to a page does not count. */
+    var scrolled by mutableFloatStateOf(0f)
+        private set
+
     /** Scrolls by [delta] and returns how much of it was used. */
     fun scrollBy(delta: Offset): Offset {
         val before = offset
         offset = clamp(offset + delta)
-        return offset - before
+        val used = offset - before
+        scrolled += used.y
+        return used
     }
-
-    /** Counts how often a page was asked for by its number, which is not reading on. */
-    var jumps by mutableIntStateOf(0)
-        private set
 
     fun goTo(page: Int) {
-        moveTo(page)
-        jumps++
-    }
-
-    private fun moveTo(page: Int) {
         if (page !in sizes.indices) return
         anchorPage = page
         val rect = layout.placement(page)?.rect ?: return
@@ -172,7 +169,7 @@ class Viewport(private val sizes: List<PdfPageSize>, initialPage: Int, options: 
 
     /** Scrolls only if [target], relative to the page corner, is not comfortably in view. */
     fun reveal(page: Int, target: ViewRect) {
-        if (options.mode == LayoutMode.SinglePage && page != anchorPage) moveTo(page)
+        if (options.mode == LayoutMode.SinglePage && page != anchorPage) goTo(page)
         val rect = layout.placement(page)?.rect ?: return
         val left = rect.left + target.left
         val top = rect.top + target.top
@@ -195,7 +192,7 @@ class Viewport(private val sizes: List<PdfPageSize>, initialPage: Int, options: 
     private fun turn(by: Int) {
         val groups = spreads(sizes.size, options)
         val index = groups.indexOfFirst { currentPage in it }
-        groups.getOrNull(index + by)?.let { moveTo(it.first()) }
+        groups.getOrNull(index + by)?.let { goTo(it.first()) }
     }
 
     private fun fitZoom(mode: FitMode): Float {
@@ -218,7 +215,7 @@ class Viewport(private val sizes: List<PdfPageSize>, initialPage: Int, options: 
     }
 
     private fun restore(page: Int, within: Float) {
-        moveTo(page)
+        goTo(page)
         val rect = layout.placement(page)?.rect ?: return
         if (within > 0f) offset = clamp(Offset(offset.x, rect.top + within * rect.height - coveredTop))
     }
