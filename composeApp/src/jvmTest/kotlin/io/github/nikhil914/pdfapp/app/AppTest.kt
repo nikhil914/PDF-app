@@ -161,6 +161,12 @@ internal class FakeFiles(private val files: MutableMap<String, ByteArray>, priva
 
     override suspend fun pick(kind: FileKind): ByteArray? = null
 
+    var kept: Collection<String> = emptyList()
+
+    override suspend fun keepOnly(locations: Collection<String>) {
+        kept = locations
+    }
+
     override suspend fun create(folder: String, name: String, bytes: ByteArray): String {
         val location = "$folder/" + freeName(name) { "$folder/$it" in files }
         files[location] = bytes
@@ -556,6 +562,7 @@ class AppTest {
         until("the offer to undo") { store.state.value.removed != null }
         store.settleRemoval()
         until("the picture to go") { pictures.files.isEmpty() }
+        until("the copy to go") { picker.kept == listOf("Survey.pdf") }
     }
 
     @Test

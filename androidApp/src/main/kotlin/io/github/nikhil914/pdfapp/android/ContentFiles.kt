@@ -8,13 +8,30 @@ import android.provider.OpenableColumns
 import io.github.nikhil914.pdfapp.app.FileAccessException
 import io.github.nikhil914.pdfapp.app.Files
 import io.github.nikhil914.pdfapp.app.PdfFile
+import io.github.nikhil914.pdfapp.app.ReceivedFiles
 import io.github.nikhil914.pdfapp.security.ui.FileKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 
-class ContentFiles(private val resolver: ContentResolver, private val dialogs: SystemDialogs) : Files {
-    override suspend fun read(location: String): PdfFile = withContext(Dispatchers.IO) {
+class ContentFiles(
+    private val resolver: ContentResolver,
+    private val dialogs: SystemDialogs,
+    private val received: ReceivedFiles,
+) : Files {
+    /** Open to this app only while it runs. */
+    private val lent = ConcurrentHashMap.newKeySet<String>()
+
+    override suspend fun read(location: String): PdfFile = try {
+        load(location).also { if (location in lent) received.keep(location, it) }
+    } catch (failure: FileAccessException) {
+        received.find(location) ?: throw failure
+    }
+
+    override suspend fun keepOnly(locations: Collection<String>) = received.keepOnly(locations)
+
+    private suspend fun load(location: String): PdfFile = withContext(Dispatchers.IO) {
         val uri = Uri.parse(location)
         try {
             val bytes = resolver.openInputStream(uri)?.use { it.readBytes() }
@@ -33,6 +50,7 @@ class ContentFiles(private val resolver: ContentResolver, private val dialogs: S
         try {
             val stream = resolver.openOutputStream(Uri.parse(location), "wt") ?: throw IOException("no stream")
             stream.use { it.write(bytes) }
+            if (location in lent) received.keep(location, PdfFile(name(location), bytes))
         } catch (failure: SecurityException) {
             throw FileAccessException("This file can only be read. Use Save as to keep your changes in another file.", failure)
         } catch (failure: IOException) {
@@ -72,7 +90,7 @@ class ContentFiles(private val resolver: ContentResolver, private val dialogs: S
         // File managers rarely know the type of a certificate.
         val uri = dialogs.openFile(if (kind == FileKind.Picture) "image/*" else "*/*") ?: return null
         return try {
-            read(uri.toString()).bytes
+            load(uri.toString()).bytes
         } catch (_: FileAccessException) {
             // Reported by whoever asked, as a file of the wrong kind.
             ByteArray(0)
@@ -116,5 +134,6 @@ class ContentFiles(private val resolver: ContentResolver, private val dialogs: S
                 // Files shared by other apps are often open to this app only while it runs.
             }
         }
+        lent += uri.toString()
     }
 }

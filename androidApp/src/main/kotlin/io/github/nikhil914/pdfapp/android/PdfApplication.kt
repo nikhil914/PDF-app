@@ -6,6 +6,7 @@ import io.github.nikhil914.pdfapp.ai.AiConnections
 import io.github.nikhil914.pdfapp.ai.UrlConnectionHttp
 import io.github.nikhil914.pdfapp.app.AppStore
 import io.github.nikhil914.pdfapp.app.Previews
+import io.github.nikhil914.pdfapp.app.ReceivedFiles
 import io.github.nikhil914.pdfapp.app.Toolbox
 import io.github.nikhil914.pdfapp.data.FileTextStorage
 import io.github.nikhil914.pdfapp.data.Library
@@ -29,7 +30,7 @@ class PdfApplication : Application() {
     val library by lazy { Library(FileTextStorage(filesDir.resolve("library.json"))) }
 
     val dialogs = SystemDialogs()
-    val files by lazy { ContentFiles(contentResolver, dialogs) }
+    val files by lazy { ContentFiles(contentResolver, dialogs, ReceivedFiles(FileDraftStorage(filesDir.resolve("received")))) }
 
     val store by lazy {
         val memory = getSystemService(ActivityManager::class.java).memoryClass.toLong() shl 20

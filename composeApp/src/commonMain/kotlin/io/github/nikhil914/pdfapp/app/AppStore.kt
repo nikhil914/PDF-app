@@ -133,6 +133,7 @@ class AppStore(
         ai?.load()
         mutableState.update { it.copy(ready = true) }
         previews?.keepOnly(library.data.value.recent.map { it.location })
+        letGoOfFiles()
     }
     private val previewJobs = HashMap<String, Job>()
     private var removedFrom = 0
@@ -351,6 +352,13 @@ class AppStore(
         attempt(DRAFT_UNREADABLE) { drafts.discard(location) }
         previewJobs.remove(location)?.cancelAndJoin()
         previews?.remove(location)
+        letGoOfFiles()
+    }
+
+    /** Only what is on the start page, open or not saved yet is ever read again. */
+    private suspend fun letGoOfFiles() {
+        val unsaved = attempt(DRAFT_UNREADABLE) { drafts.locations() } ?: return
+        files.keepOnly(library.data.value.recent.map { it.location } + state.value.tabs.map { it.location } + unsaved)
     }
 
     fun setFavourite(location: String, favourite: Boolean) {

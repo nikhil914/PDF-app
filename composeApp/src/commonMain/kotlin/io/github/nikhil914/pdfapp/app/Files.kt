@@ -38,6 +38,9 @@ interface Files : FilePicker {
 
     /** Writes a new file into a folder from [pickFolder], under another name if [name] is taken. Returns its location. */
     suspend fun create(folder: String, name: String, bytes: ByteArray): String
+
+    /** Lets go of whatever was kept for reading files again, except for these. */
+    suspend fun keepOnly(locations: Collection<String>) = Unit
 }
 
 class FileAccessException(message: String, cause: Throwable? = null) : Exception(message, cause)
