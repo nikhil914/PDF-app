@@ -3,7 +3,7 @@ import sys
 G="Travel guide.pdf"; L="Long report.pdf"
 def session():
     o=sh("dumpsys media_session"); i=o.find("read-aloud"); s=o[i:i+2500] if i>=0 else ""
-    st=re.search(r"state=(\w+)",s); d=re.search(r"description=([^\n]*)",s)
+    st=re.search(r"state=PlaybackState \{state=(\w+)",s); d=re.search(r"description=([^\n]*)",s)
     return (st[1] if st else None),(d[1] if d else None)
 def playing(): st,_=session(); return st in("PLAYING","3") 
 def paused(): st,_=session(); return st in("PAUSED","2")
