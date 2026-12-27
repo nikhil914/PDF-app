@@ -222,6 +222,29 @@ def dont_keep():
 @test("stops")
 def killed_picking():
     fresh(); guide(); tap("Mark up"); tap("Pen"); draw(scribble(.5,.45,.5,.1)); tap("Done"); menu("Save as"); time.sleep(3); sh(f"am kill {PKG}"); time.sleep(1); say("  pid:",repr(sh(f"pidof {PKG}").strip())); tap("Save"); time.sleep(5); shot("after"); say("  ",texts()[:400])
+def paper():
+    time.sleep(3); shot("editor"); say("  ",texts()[:400])
+@test("scan")
+def scan_photos():
+    fresh(); shot("home"); tap("Scan to PDF"); time.sleep(3); shot("start"); say("  ",top(),texts()[:300])
+    if not inapp(): back(); time.sleep(2); shot("after-back"); say("  ",top(),texts()[:300])
+    if not find("Choose photos") and find("Scan to PDF"): tap("Scan to PDF"); time.sleep(3)
+    tap("Choose photos",4,must=False) or tap("Add photos"); time.sleep(3); shot("photo-picker"); pick("Letter 1.jpg","Letter 2.jpg"); time.sleep(6); shot("pages"); say("  ",texts()[:300]); tap("Page 1",exact=True); paper()
+    for f in ("Black & white","Grey","Faint text","Photo","Original","Auto"): 
+        if tap(f,2,exact=True,must=False): time.sleep(1.5); shot("filter-"+f.replace(" & "," ").replace(" ","-"))
+    tap("Adjust",2,must=False); shot("adjust"); back(); shot("adjust-back"); tap("Corners",2,must=False); time.sleep(1); shot("corners"); rotate(1); shot("corners-land"); rotate(0); back(); shot("corners-back"); say("  ",texts()[:200])
+    if not find("Save PDF"): back()
+    see("Save PDF",name="Back returns to the pages"); back(); see("Throw this scan away?"); shot("discard"); back(); gone("Throw this scan away?")
+    sh("input keyevent KEYCODE_HOME"); time.sleep(2); sh(f"am kill {PKG}"); time.sleep(1); start(); time.sleep(3); shot("after-kill"); say("  ",texts()[:300])
+    if not find("Save PDF"): tap("Scan to PDF",3,must=False); time.sleep(2); shot("scan-again")
+    tap("Save PDF"); time.sleep(3); shot("save-as"); tap("Save",3,must=False); time.sleep(5); shot("saved"); say("  ",texts()[:200])
+@test("scan")
+def scan_camera():
+    fresh(); tap("Scan to PDF"); time.sleep(4); shot("start"); say("  ",top(),texts()[:300])
+    if inapp() and find("Use the camera"): tap("Use the camera"); time.sleep(4); shot("camera"); say("  ",top(),texts()[:300])
+    for q in ("While using the app","NEXT","Next","Allow","Got it","OK"):
+        if find(q,exact=True): tap(q,1,must=False); time.sleep(1.5)
+    shot("camera2"); say("  ",top(),texts()[:300]); tap("Shutter",3,must=False) or sh("input keyevent 27"); time.sleep(4); shot("taken"); say("  ",texts()[:300]); tap("Done",3,must=False); time.sleep(4); shot("back-in-app"); say("  ",top(),texts()[:300]); back(); time.sleep(1); shot("back"); say("  ",inapp(),texts()[:200])
 @test("smoke")
 def smoke():
     fresh(False); see("Next",40); shot("intro"); tap("Skip"); shot("home"); tap("Try the sample"); time.sleep(3); see("1 of"); shot("sample"); tap("Mark up"); tap("Pen"); draw(scribble(.5,.45,.5,.1)); shot("pen"); back(); back(); tap("Sign",exact=True); time.sleep(1); shot("sign"); back(); tap("Pages",exact=True); time.sleep(2); shot("pages"); back(); tap("Contents"); time.sleep(1); shot("contents"); back(); menu("Save as"); time.sleep(3); shot("save-as"); tap("Save",must=False); time.sleep(3); shot("saved"); say("  ",texts()[:250]); back(); see("Continue reading"); shot("home2"); tap("Settings"); shot("settings"); back(); tap("Open PDF"); time.sleep(3); shot("picker"); back(); time.sleep(1); back() if not inapp() else None; menu("Ask AI") if find("More",exact=True) else None; back(); back(); say("  in app:",inapp())
