@@ -66,6 +66,7 @@ import io.github.nikhil914.pdfapp.designsystem.FileCard
 import io.github.nikhil914.pdfapp.designsystem.FileRow
 import io.github.nikhil914.pdfapp.designsystem.FileSummary
 import io.github.nikhil914.pdfapp.designsystem.IconAction
+import io.github.nikhil914.pdfapp.designsystem.OnBack
 import io.github.nikhil914.pdfapp.designsystem.MenuEntry
 import io.github.nikhil914.pdfapp.designsystem.PagePreview
 import io.github.nikhil914.pdfapp.designsystem.ReadingProgress
@@ -159,6 +160,8 @@ fun LibraryScreen(
 
     var query by rememberSaveable { mutableStateOf("") }
     var favouritesOnly by rememberSaveable { mutableStateOf(false) }
+    OnBack(favouritesOnly) { favouritesOnly = false }
+    OnBack(query.isNotEmpty()) { query = "" }
     val files = recent.orEmpty()
     val shown = remember(files, query, favouritesOnly, settings.order) { files.matching(query, favouritesOnly, settings.order) }
 
@@ -181,7 +184,9 @@ fun LibraryScreen(
                 return@LazyVerticalGrid
             }
             val last = files.maxBy { it.openedAt }
-            if (width == WidthClass.Expanded) {
+            if (query.isNotBlank()) {
+                // What was found stands at the top, or the keyboard would cover it.
+            } else if (width == WidthClass.Expanded) {
                 wide("last and tools") {
                     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Space.XLarge)) {
                         ContinueCard(last, summary(last), actions, Modifier.weight(1f).fillMaxHeight(), large = true)

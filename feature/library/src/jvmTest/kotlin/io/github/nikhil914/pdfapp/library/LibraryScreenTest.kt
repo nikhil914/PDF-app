@@ -123,6 +123,22 @@ class LibraryScreenTest {
     }
 
     @Test
+    fun backEndsTheSearchThenTheFilter() = page {
+        tap("Favourites")
+        test.onNode(hasSetTextAction()).performTextInput("rep")
+        test.waitForIdle()
+        test.onAllNodes(hasText("Continue reading")).assertCountEquals(0)
+        back.goBack()
+        test.waitForIdle()
+        test.onNodeWithText("No favourites yet").assertExists()
+        back.goBack()
+        test.waitForIdle()
+        shows("Annual", 1)
+        test.onNodeWithText("Continue reading").assertExists()
+        assertFalse(back.enabled)
+    }
+
+    @Test
     fun aRemovedFileCanComeBack() = page {
         press("More for Report")
         tap("Remove from this list")
