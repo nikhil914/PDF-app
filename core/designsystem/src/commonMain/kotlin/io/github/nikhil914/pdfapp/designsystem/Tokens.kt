@@ -46,9 +46,11 @@ enum class WidthClass {
 /** For a narrow window, or one as low as a phone on its side. There the document needs the room of the bars. */
 @Composable
 fun isPhone(width: Dp): Boolean {
-    // The whole window, because what is left above a keyboard is low on a tablet too.
-    val height = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-    return WidthClass.of(width) == WidthClass.Compact || height > 0.dp && height < LOW
+    // Both sides of the whole window: what is left above a keyboard is low on a tablet too, and
+    // while a phone is being turned [width] can still be the old one.
+    val window = LocalWindowInfo.current.containerSize
+    if (window.width == 0 || window.height == 0) return WidthClass.of(width) == WidthClass.Compact
+    return with(LocalDensity.current) { WidthClass.of(window.width.toDp()) == WidthClass.Compact || window.height.toDp() < LOW }
 }
 
 private val LOW = 480.dp

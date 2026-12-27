@@ -184,9 +184,16 @@ private fun PhoneReader(
         // Nothing hides while a tool or panel is open, and nothing has moved yet when it closes.
         if (held) wanted = true
         var last = viewport.offset.y
+        var size = viewport.size
         var jumps = viewport.jumps
         var run = 0f
-        snapshotFlow { viewport.offset.y to viewport.jumps }.collect { (y, count) ->
+        snapshotFlow { Triple(viewport.offset.y, viewport.size, viewport.jumps) }.collect { (y, area, count) ->
+            if (area != size) {
+                // Turning the phone moves the page without anybody reading on.
+                size = area
+                last = y
+                run = 0f
+            }
             if (count != jumps) {
                 // Whoever goes to another page wants to see where that is.
                 jumps = count

@@ -46,9 +46,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -161,7 +163,13 @@ fun LibraryScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var favouritesOnly by rememberSaveable { mutableStateOf(false) }
     OnBack(favouritesOnly) { favouritesOnly = false }
-    OnBack(query.isNotEmpty()) { query = "" }
+    var typing by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
+    // Already while the field is empty: whoever comes after the keyboard would be asked before it.
+    OnBack(typing || query.isNotEmpty()) {
+        query = ""
+        focus.clearFocus()
+    }
     val files = recent.orEmpty()
     val shown = remember(files, query, favouritesOnly, settings.order) { files.matching(query, favouritesOnly, settings.order) }
 
@@ -207,6 +215,7 @@ fun LibraryScreen(
                         compact,
                         actions.onSettings,
                         onQuery = { query = it },
+                        onTyping = { typing = it },
                         onFavourites = { favouritesOnly = it },
                     )
                 }
@@ -346,6 +355,7 @@ private fun FilesHeader(
     compact: Boolean,
     onSettings: (HomeSettings) -> Unit,
     onQuery: (String) -> Unit,
+    onTyping: (Boolean) -> Unit,
     onFavourites: (Boolean) -> Unit,
 ) {
     @Composable
@@ -361,10 +371,10 @@ private fun FilesHeader(
     Column(Modifier.padding(top = Space.Medium)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.XSmall)) {
             Title(stringResource(Res.string.recent_files), Modifier.weight(1f))
-            if (!compact) NameSearch(query, onQuery, Modifier.width(280.dp).padding(end = Space.Small))
+            if (!compact) NameSearch(query, onQuery, Modifier.width(280.dp).padding(end = Space.Small).onFocusChanged { onTyping(it.isFocused) })
             choices()
         }
-        if (compact) NameSearch(query, onQuery, Modifier.fillMaxWidth().padding(vertical = Space.Small))
+        if (compact) NameSearch(query, onQuery, Modifier.fillMaxWidth().padding(vertical = Space.Small).onFocusChanged { onTyping(it.isFocused) })
     }
 }
 

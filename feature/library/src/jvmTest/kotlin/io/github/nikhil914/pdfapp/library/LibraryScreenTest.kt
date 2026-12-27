@@ -124,6 +124,13 @@ class LibraryScreenTest {
 
     @Test
     fun backEndsTheSearchThenTheFilter() = page {
+        test.onNode(hasSetTextAction()).performClick()
+        test.waitForIdle()
+        // The keyboard is on its way, and must be the first to go.
+        assertTrue(back.enabled)
+        back.goBack()
+        test.waitForIdle()
+        assertFalse(back.enabled)
         tap("Favourites")
         test.onNode(hasSetTextAction()).performTextInput("rep")
         test.waitForIdle()
