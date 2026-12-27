@@ -182,7 +182,7 @@ def pictures():
     fresh(); tap("Pictures to PDF"); time.sleep(2); shot("pictures-picker"); pick("Photo 1.jpg"); time.sleep(4); shot("pictures"); say("  ",texts()[:200])
 @test("pages")
 def shrink_protect():
-    fresh(); tap("Make smaller"); time.sleep(2); pick(G); time.sleep(5); shot("shrink"); say("  ",texts()[:250]); back(); time.sleep(1); shot("shrink-back"); say("  ",texts()[:200]); back(); say("  ",texts()[:200])
+    fresh(); guide(); back(); tap("Make smaller"); time.sleep(2); say("  dialog:",[ (n.t,n.b) for n in tree() if n.t.endswith("pdf")]); pick(G); time.sleep(5); shot("shrink"); say("  ",texts()[:250]); back(); time.sleep(1); shot("shrink-back"); say("  ",texts()[:200]); back(); say("  ",texts()[:200])
     fresh(); tap("Add a password"); time.sleep(2); pick(G); time.sleep(4); shot("protect"); say("  ",texts()[:300]); see("Protect with a password"); typ("abc"); shot("protect-typed"); back(); say("  ",kb(),texts()[:160]); 
     if find("Protect with a password"): back()
     see("1 of 12")
