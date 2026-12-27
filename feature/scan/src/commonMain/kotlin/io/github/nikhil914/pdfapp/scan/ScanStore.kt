@@ -246,6 +246,12 @@ class ScanStore(
      */
     suspend fun picture(page: ScanPage, maxSide: Int): ImageBitmap? = draw(Drawn(page.unadjusted.copy(id = 0, finished = false), maxSide))
 
+    /** What there is of [picture] already, in the best size. */
+    internal fun readyPicture(page: ScanPage): ImageBitmap? {
+        val wanted = page.unadjusted.copy(id = 0, finished = false)
+        return drawn.keysWhere { it.page == wanted }.maxByOrNull { it.maxSide }?.let { drawn[it] }
+    }
+
     /** The photo a page is cut from, all of it and in its own colours. */
     suspend fun photo(page: ScanPage, maxSide: Int): ImageBitmap? =
         picture(page.copy(sheet = Quad.Whole, quarterTurns = 0, filter = ScanFilter.Original), maxSide)
