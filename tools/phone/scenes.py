@@ -264,15 +264,14 @@ def save_as():
     menu("Save as"); time.sleep(3); keep_dismissed(); tap("Save",exact=False); time.sleep(3)
 def open_picked(name):
     tap("Open PDF"); time.sleep(3); keep_dismissed()
-    if not has(name.split(".")[0],3):
-        if API<29 and find("Show roots"): tap("Show roots"); tap("Downloads",4,must=False); time.sleep(1.5)
-        for _ in range(3):
-            if has(name.split(".")[0],2): break
-            swipe(.5,.75,.5,.35)
-    tap(name.split(".")[0]); see("1 of",12)
+    if not find(name) and find("Show roots"): tap("Show roots"); tap("Downloads",4,must=False); time.sleep(1.5)
+    for _ in range(4):
+        if has(name,2): break
+        swipe(.5,.75,.5,.4)
+    tap(name); see("1 of",12)
 def scan():
     if API<29:
-        for n in ("Travel guide","Long report"): sh("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d 'file:///storage/emulated/0/Download/"+n.replace(" ","%20")+".pdf'")
+        for n in ("Travel guide","Long report","Rental form"): sh("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d 'file:///storage/emulated/0/Download/"+n.replace(" ","%20")+".pdf'")
         time.sleep(4)
 
 @test("savefix")
@@ -294,6 +293,9 @@ def really_changed():
     save("asks when the file really changed",expect=True); shot("asked"); tap("Cancel",must=False); time.sleep(1.5); ok("Cancel leaves the other version alone",md5("Rental form.pdf")==other); see("Not saved",name="and the change stays open"); shot("cancelled")
     save("asks again",expect=True); before=files(); tap("Save as",must=False); time.sleep(3); keep_dismissed(); tap("Save",exact=False,must=False); time.sleep(3); ok("Save as leaves the other version alone",md5("Rental form.pdf")==other); say("  new files:",[f for f in files().split(", ") if f not in before]); shot("saved-as"); gone("Not saved")
     back(); fresh(); open_picked("Rental form.pdf"); edit(.5); sh("cat '/sdcard/Download/Travel guide.pdf' > '/sdcard/Download/Rental form.pdf'"); time.sleep(4); save("asks when the file really changed (2)",expect=True); tap("Replace",must=False); time.sleep(2.5); gone("Not saved",name="Replace saves"); say("  ",files())
+@test("savefix")
+def lent_changed():
+    scan(); fresh(); view("Letter 1.pdf" if uri("Letter 1.pdf") else "Rental form.pdf","--grant-read-uri-permission --grant-write-uri-permission"); see("1 of",12); edit(.5); sh("cat '/sdcard/Download/Locked statement.pdf' > '/sdcard/Download/Rental form.pdf'"); time.sleep(2); m=md5("Rental form.pdf"); save("asks about a lent file that really changed",expect=True); shot("asked"); tap("Cancel",must=False); time.sleep(1); ok("the other version is untouched",md5("Rental form.pdf")==m)
 @test("savefix")
 def cancel_then_restart():
     fresh(); open_picked("Travel guide.pdf") if API<29 else guide(); edit(.4); save_as(); edit(.5); menu("Save"); time.sleep(2.5)
