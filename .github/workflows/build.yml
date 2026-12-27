@@ -16,9 +16,13 @@ on:
         description: Build the web version instead
         type: boolean
         default: false
+      android_release:
+        description: Build the Android release and the Google Play bundle instead
+        type: boolean
+        default: false
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.installers }}-${{ inputs.web }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.installers }}-${{ inputs.web }}-${{ inputs.android_release }}
   cancel-in-progress: true
 
 permissions:
@@ -33,8 +37,13 @@ jobs:
     if: ${{ inputs.web }}
     uses: ./.github/workflows/web.yml
 
+  android-release:
+    if: ${{ inputs.android_release }}
+    uses: ./.github/workflows/android-release.yml
+    secrets: inherit
+
   build:
-    if: ${{ !inputs.installers && !inputs.web }}
+    if: ${{ !inputs.installers && !inputs.web && !inputs.android_release }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

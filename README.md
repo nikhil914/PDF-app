@@ -132,7 +132,7 @@ Files with the old RC4 protection open but cannot be changed.
 Needs JDK 21 and, for Android, the Android SDK.
 
     ./gradlew :composeApp:run               # desktop
-    ./gradlew :androidApp:assembleDebug     # Android APK
+    ./gradlew :androidApp:assembleDebug     # Android APK, docs/android-release.md has the release build
     ./gradlew :composeApp:packageDistributionForCurrentOS   # installers for this computer
     ./gradlew :webApp:wasmJsBrowserDistribution             # web page, in webApp/build/dist
     ./gradlew jvmTest                       # tests
