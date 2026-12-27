@@ -83,8 +83,9 @@ def fresh(skip=True):
     sh(f"am force-stop {PKG}"); sh(f"pm clear {PKG}"); start()
     if skip: tap("Skip",20)
 def uri(name):
-    o=sh("content query --uri content://media/external/file --projection _id:_display_name")
-    m=re.search(r"_id=(\d+), _display_name="+re.escape(name),o); return f"content://media/external/file/{m[1]}" if m else None
+    # Android 8 leaves the display name of some files empty.
+    o=sh("content query --uri content://media/external/file --projection _id:_data")
+    m=re.search(r"_id=(\d+), _data=\S*/Download/"+re.escape(name)+r"\s*$",o,re.M); return f"content://media/external/file/{m[1]}" if m else None
 def view(name,flags="--grant-read-uri-permission"):
     u=uri(name); r=sh(f"am start -W -a android.intent.action.VIEW -d {u} -t application/pdf {flags} -n {ACT}"); say("  view",name,u,r.strip().replace("\n"," ")[-160:]); time.sleep(2.5)
 def kb(): return "mInputShown=true" in sh("dumpsys input_method | grep mInputShown")

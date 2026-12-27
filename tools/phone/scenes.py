@@ -264,13 +264,14 @@ def save_as():
     menu("Save as"); time.sleep(3); keep_dismissed(); tap("Save",exact=False); time.sleep(3)
 def open_picked(name):
     tap("Open PDF"); time.sleep(3); keep_dismissed()
-    if not find("Downloads",exact=True): tap("Show roots"); tap("Downloads",4,must=False); time.sleep(1.5)
+    if API<29 and not find("Downloads",exact=True): tap("Show roots"); tap("Downloads",4,must=False); time.sleep(1.5)
     for _ in range(5):
         if has(name,2): break
         swipe(.5,.75,.5,.5)
     tap(name); see("1 of",12)
 def scan():
     if API<29:
+        say("  known:",sh("content query --uri content://media/external/file --projection _id:_data | grep -i download").strip()[:900])
         for n in ("Travel guide.pdf","Long report.pdf","Rental form.pdf"):
             if not uri(n): say("  insert",sh(f"content insert --uri content://media/external/file --bind _data:s:'/storage/emulated/0/Download/{n}' --bind _display_name:s:'{n}' --bind mime_type:s:application/pdf").strip()[:200])
 
