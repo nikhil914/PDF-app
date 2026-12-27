@@ -51,5 +51,8 @@ sealed interface AnswerPart {
     data class Progress(val step: Int, val steps: Int) : AnswerPart
 }
 
-/** [message] is fit to show. */
-class AssistException(message: String, cause: Throwable? = null) : Exception(message, cause)
+/** [message] is the English text of [problem]. */
+class AssistException(val problem: AssistProblem, cause: Throwable? = null) : Exception(problem.message, cause) {
+    /** For what is only known in words. */
+    constructor(message: String, cause: Throwable? = null) : this(AssistProblem.Unexplained(message), cause)
+}

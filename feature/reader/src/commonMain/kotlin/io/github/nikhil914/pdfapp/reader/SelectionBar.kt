@@ -1,7 +1,9 @@
 package io.github.nikhil914.pdfapp.reader
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -72,7 +74,8 @@ internal fun SelectionBar(session: ReaderSession, state: ReaderState, onCopy: ()
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shadowElevation = 6.dp,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // A small phone has no room for all of them.
+        Row(Modifier.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
             tools?.invoke(this)
             IconAction(CopyIcon, stringResource(Res.string.copy), onCopy)
         }

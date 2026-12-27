@@ -7,12 +7,14 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runSkikoComposeUiTest
@@ -79,6 +81,8 @@ class SettingsScreenTest {
         test.onAllNodes(hasText("PDFium")).assertCountEquals(0)
         tap("Open source licences")
         test.onAllNodes(hasText("PDFium")).assertCountEquals(1)
+        test.waitForIdle()
+        test.onNodeWithText("Dancing Script").assertIsDisplayed()
         test.onNodeWithContentDescription("Back").performClick()
         assertTrue(closed)
     }

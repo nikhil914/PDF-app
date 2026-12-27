@@ -32,8 +32,10 @@ import io.github.nikhil914.pdfapp.ai.UrlConnectionHttp
 import io.github.nikhil914.pdfapp.data.FileTextStorage
 import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.designsystem.AppIcons
+import io.github.nikhil914.pdfapp.desktop.OnnxNativeRuntime
 import io.github.nikhil914.pdfapp.desktop.SingleInstance
 import io.github.nikhil914.pdfapp.desktop.desktopSecrets
+import io.github.nikhil914.pdfapp.desktop.desktopSpeech
 import io.github.nikhil914.pdfapp.editing.Drafts
 import io.github.nikhil914.pdfapp.editing.FileDraftStorage
 import io.github.nikhil914.pdfapp.engine.kite.KiteAnnotator
@@ -42,6 +44,7 @@ import io.github.nikhil914.pdfapp.engine.kite.KiteSecurity
 import io.github.nikhil914.pdfapp.engine.kite.Pkcs12Reader
 import io.github.nikhil914.pdfapp.engine.pdfium.PdfiumEngine
 import io.github.nikhil914.pdfapp.library.HomeTool
+import io.github.nikhil914.pdfapp.ocr.bundledOcr
 import io.github.nikhil914.pdfapp.reader.FitMode
 import io.github.nikhil914.pdfapp.reader.ReaderAction
 import io.github.nikhil914.pdfapp.reader.SidebarTab
@@ -96,6 +99,10 @@ fun main(args: Array<String>) {
         now = System::currentTimeMillis,
         today = { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date()) },
         previews = Previews(FileDraftStorage(dataFolder().resolve("previews"))),
+        speech = SpeechTools(desktopSpeech(), FileTextStorage(dataFolder().resolve("speech.json"))),
+        // One processor stays free for the window.
+        ocr = bundledOcr(OnnxNativeRuntime((Runtime.getRuntime().availableProcessors() - 1).coerceAtLeast(1))),
+        scanning = ScanTools(storage = FileDraftStorage(dataFolder().resolve("scan"))),
     )
     val printing = PrintController(engine, scope, store::fail)
 
@@ -171,7 +178,7 @@ private fun copy(text: String) {
 private fun FrameWindowScope.AppMenu(store: AppStore, state: AppState, onPrint: (DocumentTab) -> Unit) {
     val scope = rememberCoroutineScope()
     val tab = state.active
-    val session = tab?.state?.collectAsState()?.value?.session
+    val session = tab?.state?.collectAsState()?.value?.sessionAt(again = state.pair?.inUse?.again == true)
     val editor = tab?.editor?.state?.collectAsState()?.value
     val open = tab != null
     val organizer = tab?.let { store.organizers.state.collectAsState().value[it] }
@@ -179,6 +186,7 @@ private fun FrameWindowScope.AppMenu(store: AppStore, state: AppState, onPrint: 
     MenuBar {
         Menu("File", mnemonic = 'F') {
             Item("Open…", shortcut = shortcut(Key.O), onClick = store::pick)
+            Item("Scan to PDF…") { store.start(HomeTool.Scan) }
             Item("Combine files…") { store.start(HomeTool.Combine) }
             Item("Save", enabled = editor?.isModified == true || organizer != null, shortcut = shortcut(Key.S)) { tab?.let(store::save) }
             Item("Save as…", enabled = open, shortcut = shortcut(Key.S, shift = true)) { tab?.let(store::saveAs) }
@@ -202,14 +210,35 @@ private fun FrameWindowScope.AppMenu(store: AppStore, state: AppState, onPrint: 
             Item("Find…", enabled = open, shortcut = shortcut(Key.F)) {
                 session?.store?.dispatch(ReaderAction.ShowSidebar(SidebarTab.Search))
             }
+            Item("Recognize text in scans", enabled = editor?.canEdit == true && organizer == null) { tab?.recognition?.start() }
             Item("Ask AI…", enabled = open && organizer == null) { tab?.assistant?.toggle() }
         }
         Menu("View", mnemonic = 'V') {
+            store.narrator?.let { narrator ->
+                val isRead = tab != null && narrator.isReading(tab)
+                Item(if (isRead) "Stop reading aloud" else "Read aloud", enabled = open && organizer == null, shortcut = shortcut(Key.U, shift = true)) {
+                    if (tab != null && session != null) narrator.toggle(tab, session)
+                }
+            }
             Item("Zoom in", enabled = open, shortcut = shortcut(Key.Equals)) { session?.viewport?.zoomIn() }
             Item("Zoom out", enabled = open, shortcut = shortcut(Key.Minus)) { session?.viewport?.zoomOut() }
             Item("Actual size", enabled = open, shortcut = shortcut(Key.One)) { session?.viewport?.zoomTo(1f) }
             Item("Fit width", enabled = open, shortcut = shortcut(Key.Two)) { session?.viewport?.fitTo(FitMode.Width) }
             Item("Fit page", enabled = open, shortcut = shortcut(Key.Zero)) { session?.viewport?.fitTo(FitMode.Page) }
+            Separator()
+            val pair = state.pair
+            if (tab != null && pair == null) {
+                Menu("Side by side", enabled = organizer == null) {
+                    for (other in state.tabs) if (other !== tab) Item(other.name) { store.sideBySide.open(other) }
+                    Item("This document, another place") { store.sideBySide.open(tab) }
+                    Item("Open a file…") { store.sideBySide.openFile() }
+                }
+            }
+            if (pair != null) {
+                CheckboxItem("Scroll both together", pair.linked, onCheckedChange = store.sideBySide::link)
+                Item("Swap sides", onClick = store.sideBySide::swap)
+                Item("Leave side by side view") { store.sideBySide.close() }
+            }
         }
     }
 }

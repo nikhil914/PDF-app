@@ -9,7 +9,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import io.github.nikhil914.pdfapp.designsystem.resources.Res
 import io.github.nikhil914.pdfapp.designsystem.resources.art_damaged
 import io.github.nikhil914.pdfapp.designsystem.resources.art_empty
@@ -40,6 +43,14 @@ fun Illustration(artwork: Artwork, size: Dp, modifier: Modifier = Modifier) {
     Box(modifier.size(size).background(artwork.family.colors.container, CircleShape), contentAlignment = Alignment.Center) {
         Image(painterResource(artwork.picture), null, Modifier.fillMaxSize(PICTURE_SHARE))
     }
+}
+
+/** [artwork] above the title of a dialog. It is small on a phone on its side, where the words need the room. */
+@Composable
+fun DialogIllustration(artwork: Artwork) {
+    val height = LocalWindowInfo.current.containerSize.height
+    val low = height != 0 && with(LocalDensity.current) { height.toDp() } < LOW
+    Illustration(artwork, if (low) 40.dp else 96.dp)
 }
 
 private const val PICTURE_SHARE = 0.8f

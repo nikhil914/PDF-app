@@ -17,18 +17,24 @@ import io.github.nikhil914.pdfapp.ai.SecretStore
 import io.github.nikhil914.pdfapp.annotator.Annotator
 import io.github.nikhil914.pdfapp.annotator.CommentFormat
 import io.github.nikhil914.pdfapp.assist.AnswerPart
+import io.github.nikhil914.pdfapp.assist.RecognitionState
 import io.github.nikhil914.pdfapp.data.Appearance
 import io.github.nikhil914.pdfapp.data.HomeSettings
 import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.data.TextStorage
 import io.github.nikhil914.pdfapp.data.ThemeChoice
 import io.github.nikhil914.pdfapp.designsystem.BackStack
+import io.github.nikhil914.pdfapp.desktop.OnnxNativeRuntime
 import io.github.nikhil914.pdfapp.domain.AnnotationShape
 import io.github.nikhil914.pdfapp.domain.BoxKind
 import io.github.nikhil914.pdfapp.domain.InkPoint
 import io.github.nikhil914.pdfapp.domain.LayoutMode
+import io.github.nikhil914.pdfapp.domain.NewPage
 import io.github.nikhil914.pdfapp.domain.PageMap
+import io.github.nikhil914.pdfapp.domain.PageOrigin
 import io.github.nikhil914.pdfapp.domain.PagePattern
+import io.github.nikhil914.pdfapp.domain.PagePlan
+import io.github.nikhil914.pdfapp.domain.PdfPageSize
 import io.github.nikhil914.pdfapp.domain.PdfRect
 import io.github.nikhil914.pdfapp.domain.ProtectionSettings
 import io.github.nikhil914.pdfapp.domain.ReadingMode
@@ -36,6 +42,7 @@ import io.github.nikhil914.pdfapp.domain.RedactionArea
 import io.github.nikhil914.pdfapp.domain.SearchQuery
 import io.github.nikhil914.pdfapp.domain.SignatureArt
 import io.github.nikhil914.pdfapp.domain.SignatureVerdict
+import io.github.nikhil914.pdfapp.domain.SourceId
 import io.github.nikhil914.pdfapp.domain.bounds
 import io.github.nikhil914.pdfapp.editing.DraftStorage
 import io.github.nikhil914.pdfapp.editing.Drafts
@@ -48,6 +55,7 @@ import io.github.nikhil914.pdfapp.engine.kite.KiteSecurity
 import io.github.nikhil914.pdfapp.engine.kite.Pkcs12Reader
 import io.github.nikhil914.pdfapp.engine.pdfium.PdfiumEngine
 import io.github.nikhil914.pdfapp.library.HomeTool
+import io.github.nikhil914.pdfapp.ocr.bundledOcr
 import io.github.nikhil914.pdfapp.reader.FitMode
 import io.github.nikhil914.pdfapp.reader.ReaderAction
 import io.github.nikhil914.pdfapp.reader.SidebarTab
@@ -66,7 +74,11 @@ import kotlinx.coroutines.withTimeout
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
+import java.awt.Color
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
 import java.io.File
+import javax.imageio.ImageIO
 import kotlin.coroutines.coroutineContext
 import kotlin.math.abs
 import kotlin.math.sin
@@ -136,6 +148,10 @@ internal class FakeModel : AiHttp {
 
 internal class FakeFiles(private val files: MutableMap<String, ByteArray>, private val saveTargets: ArrayDeque<String>) : Files {
     var chosen = emptyList<String>()
+    var chosenPictures = emptyList<String>()
+
+    /** What files are dated. Android may change it without new content, or keep it when another app writes. */
+    var time = 0
 
     override suspend fun read(location: String) =
         PdfFile(location, files[location] ?: throw FileAccessException("$location is no longer there."))
@@ -145,7 +161,7 @@ internal class FakeFiles(private val files: MutableMap<String, ByteArray>, priva
         files[location] = bytes
     }
 
-    override suspend fun version(location: String) = files[location]?.contentHashCode()?.toString()
+    override suspend fun version(location: String) = if (location in files) time.toString() else null
 
     override suspend fun name(location: String) = location
 
@@ -153,13 +169,19 @@ internal class FakeFiles(private val files: MutableMap<String, ByteArray>, priva
 
     override suspend fun pickOther(endings: List<String>) = files.keys.find { it.substringAfterLast('.') in endings }
 
-    override suspend fun pickPictures() = emptyList<String>()
+    override suspend fun pickPictures() = chosenPictures
 
     override suspend fun pickSave(name: String) = saveTargets.removeFirstOrNull()
 
     override suspend fun pickFolder() = "folder"
 
     override suspend fun pick(kind: FileKind): ByteArray? = null
+
+    var kept: Collection<String> = emptyList()
+
+    override suspend fun keepOnly(locations: Collection<String>) {
+        kept = locations
+    }
 
     override suspend fun create(folder: String, name: String, bytes: ByteArray): String {
         val location = "$folder/" + freeName(name) { "$folder/$it" in files }
@@ -180,6 +202,7 @@ class AppTest {
         val picker = FakeFiles(files, saveTargets)
         val pictures = MemoryDrafts()
         val back = BackStack()
+        val scanned = ArrayList<DocumentTab>()
         val model = FakeModel()
         val ai = AiConnections(MemoryStorage(), MemorySecrets(), model, canRunHere = true)
         val store = AppStore(
@@ -197,6 +220,8 @@ class AppTest {
             now = { 1L },
             today = { "26 Dec 2026" },
             previews = Previews(pictures),
+            ocr = bundledOcr(OnnxNativeRuntime(threads = 2)),
+            scanning = ScanTools(onScanned = scanned::add),
         )
         val scene = ImageComposeScene(width, height, Density(density), scope.coroutineContext) {
             App(store, library, onOpenUri = opened::add, onCopy = copied::add, dark = dark, back = back)
@@ -210,9 +235,9 @@ class AppTest {
             return scene.render(time)
         }
 
-        suspend fun until(what: String, condition: () -> Boolean) {
+        suspend fun until(what: String, seconds: Int = 20, condition: () -> Boolean) {
             try {
-                withTimeout(20_000) {
+                withTimeout(seconds * 1000L) {
                     while (!condition()) {
                         frame().close()
                         delay(5)
@@ -256,7 +281,7 @@ class AppTest {
         suspend fun goBack(closes: String, condition: () -> Boolean) {
             repeat(3) { frame().close() }
             assertTrue(back.goBack(), "nothing to go back from, but expected: $closes")
-            until("back to close $closes", condition)
+            until("back to close $closes", condition = condition)
         }
 
         fun close() = scene.close()
@@ -546,6 +571,41 @@ class AppTest {
     }
 
     @Test
+    fun aPhotoOfPaperBecomesADocument() = run {
+        val photo = BufferedImage(900, 1200, BufferedImage.TYPE_INT_RGB)
+        with(photo.createGraphics()) {
+            color = Color(0x5B4636)
+            fillRect(0, 0, 900, 1200)
+            color = Color.WHITE
+            fillRect(100, 100, 700, 990)
+            dispose()
+        }
+        files["Photo.jpg"] = ByteArrayOutputStream().also { ImageIO.write(photo, "jpg", it) }.toByteArray()
+        store.start(HomeTool.Scan)
+        settle()
+        assertEquals(false, store.scans.state.value.open, "nothing was chosen")
+
+        picker.chosenPictures = listOf("Photo.jpg")
+        store.start(HomeTool.Scan)
+        until("the page") { store.scans.state.value.run { pages.size == 1 && work == null } }
+        capture("scan-start")
+        // No name was given, so the scan is still there.
+        store.scans.save()
+        until("the document") { store.scans.state.value.work != null }
+        until("the question for a name") { store.scans.state.value.work == null }
+        assertTrue(store.scans.state.value.open)
+
+        saveTargets += "Scan.pdf"
+        store.scans.save()
+        until("the document to open") { store.state.value.active?.name == "Scan.pdf" }
+        assertEquals(1, session.store.state.value.pageCount)
+        until("the scan to close") { !store.scans.state.value.open }
+        assertEquals(listOf(tab), scanned.toList())
+        goBack("the document") { store.state.value.active == null }
+        capture("scan-done")
+    }
+
+    @Test
     fun picturesOfFilesComeAndGoWithThem() = run {
         files["Survey.pdf"] = testPdf(3)
         open("Survey.pdf")
@@ -577,6 +637,7 @@ class AppTest {
         until("the offer to undo") { store.state.value.removed != null }
         store.settleRemoval()
         until("the picture to go") { pictures.files.isEmpty() }
+        until("the copy to go") { picker.kept == listOf("Survey.pdf") }
     }
 
     @Test
@@ -706,6 +767,16 @@ class AppTest {
     }
 
     @Test
+    fun whatWasOpenComesBackInTheSameOrder() = run {
+        for (name in listOf("A.pdf", "B.pdf", "C.pdf")) files[name] = testPdf(2)
+        store.reopen(listOf("A.pdf", "B.pdf", "C.pdf"), active = "A.pdf")
+        until("three tabs") { store.state.value.tabs.size == 3 && store.state.value.active?.location == "A.pdf" }
+        assertEquals(listOf("A.pdf", "B.pdf", "C.pdf"), store.state.value.tabs.map { it.location })
+        store.reopen(listOf("B.pdf"), active = null)
+        until("the start page") { store.state.value.active == null }
+    }
+
+    @Test
     fun organizesPagesThenSavesAndUndoes() = run {
         files["Survey.pdf"] = testPdf(6)
         open("Survey.pdf")
@@ -826,8 +897,76 @@ class AppTest {
         saveTargets += "Copy.pdf"
         store.state.value.question!!.answer(Answer.SaveAs)
         until("the copy") { tab.name == "Copy.pdf" }
+        assertEquals("Copy.pdf", session.store.state.value.title)
         assertContentEquals(original, files["Copy.pdf"])
         assertContentEquals(testPdf(3), files["Survey.pdf"])
+    }
+
+    @Test
+    fun onlyOtherContentIsAChangeOnDisk() = run {
+        val original = testPdf(20)
+        files["Survey.pdf"] = original
+        open("Survey.pdf")
+        val tab = store.state.value.active!!
+        dropTwoPages(20)
+        saveTargets += "Copy.pdf"
+        store.saveAs(tab)
+        until("the copy") { tab.name == "Copy.pdf" && !tab.editor.state.value.isModified }
+        assertEquals("Copy.pdf", tab.session.store.state.value.title)
+
+        repeat(2) { round ->
+            picker.time++
+            val edited = dropTwoPages(18 - 2 * round)
+            store.save(tab)
+            until("saving or a question") { !tab.editor.state.value.isModified || store.state.value.question != null }
+            assertNull(store.state.value.question)
+            assertContentEquals(edited, files["Copy.pdf"])
+        }
+        assertContentEquals(original, files["Survey.pdf"])
+
+        // New content counts though the time is the same, and stays unless it is given up on purpose.
+        val other = testPdf(3)
+        files["Copy.pdf"] = other
+        val edited = dropTwoPages(14)
+        repeat(2) {
+            store.save(tab)
+            until("the question") { store.state.value.question?.kind == Question.Kind.ChangedOnDisk }
+            store.state.value.question!!.answer(Answer.Cancel)
+            until("the question to go") { store.state.value.question == null }
+            assertTrue(tab.editor.state.value.isModified)
+            assertContentEquals(other, files["Copy.pdf"])
+        }
+        store.save(tab)
+        until("the question") { store.state.value.question?.kind == Question.Kind.ChangedOnDisk }
+        store.state.value.question!!.answer(Answer.Overwrite)
+        until("saving") { !tab.editor.state.value.isModified }
+        assertContentEquals(edited, files["Copy.pdf"])
+    }
+
+    @Test
+    fun aDraftOfAnOlderFileAsksBeforeReplacingTheNewerOne() {
+        val left = HashMap<String, ByteArray>()
+        run {
+            files["Survey.pdf"] = testPdf(20)
+            open("Survey.pdf")
+            dropTwoPages(20)
+            store.keepDrafts()
+            until("the draft") { drafts.files.size == 2 }
+            left += drafts.files
+        }
+        run(drafts = MemoryDrafts(left)) {
+            val newer = testPdf(3)
+            files["Survey.pdf"] = newer
+            store.recover()
+            until("the question") { store.state.value.question?.kind == Question.Kind.FoundOldDraft }
+            store.state.value.question!!.answer(Answer.Restore)
+            until("the document") { store.state.value.active?.editor?.state?.value?.canEdit == true }
+            assertTrue(tab.editor.state.value.isModified)
+            store.save(tab)
+            until("the question") { store.state.value.question?.kind == Question.Kind.ChangedOnDisk }
+            assertContentEquals(newer, files["Survey.pdf"])
+            store.state.value.question!!.answer(Answer.Cancel)
+        }
     }
 
     @Test
@@ -1269,6 +1408,72 @@ class AppTest {
         assertTrue("Jane" !in session.store.state.value.content.getValue(0).text.text)
         assertTrue(!tab.editor.state.value.canUndo)
         capture("redacted")
+    }
+
+    /** Two pages that hold only the picture of a page, which is tilted a little. */
+    private suspend fun scan(): ByteArray {
+        val picture = SourceId(1)
+        val pages = List(2) { NewPage(PageOrigin.Picture(picture), PdfPageSize(432f, 252f)) }
+        val file = DocumentFile(File("../core/ocr/src/jvmTest/resources/scan.jpg").readBytes())
+        return KitePageEditor().arrange(null, PagePlan.Empty.insert(0, pages), mapOf(picture to file))
+    }
+
+    private fun Harness.search(words: String) = session.store.dispatch(ReaderAction.Search(SearchQuery(words)))
+
+    @Test
+    fun scansBecomeSearchableAndCanBeRedacted() = run {
+        files["Scan.pdf"] = scan()
+        open("Scan.pdf")
+        val tab = store.state.value.active!!
+        val recognition = assertNotNull(tab.recognition)
+        until("the document to be read") { tab.editor.state.value.canEdit }
+        search("harbour")
+        until("the search to finish") { !session.store.state.value.search.running }
+        assertEquals(0, session.store.state.value.search.hits.size)
+
+        val scanned = session
+        recognition.start()
+        until("the first page to be read") { recognition.state.value is RecognitionState.Reading }
+        capture("recognition-progress")
+        until("the recognized text", seconds = 90) { recognition.state.value is RecognitionState.Finished }
+        assertEquals(RecognitionState.Finished("Text recognized on 2 pages. You can search and copy it now."), recognition.state.value)
+        until("the searchable version") { session !== scanned }
+        session.store.dispatch(ReaderAction.ShowSidebar(SidebarTab.Search))
+        search("harbour")
+        until("the search to finish") { session.store.state.value.search.let { it.hits.isNotEmpty() && !it.running } }
+        val hits = session.store.state.value.search.hits
+        assertEquals(listOf(0, 0, 1, 1), hits.map { it.page })
+        capture("recognition-search")
+        recognition.dismiss()
+
+        val searchable = session
+        tab.security.mark(hits.flatMap { hit -> hit.rects.map { RedactionArea(hit.page, it, line = true) } })
+        tab.security.redact()
+        until("the redacted version") { session !== searchable && session.store.state.value.content[0] != null }
+        val left = session.store.state.value.content.getValue(0).text.text
+        assertTrue("arbour" !in left && "lighthouse" !in left && "coast" in left, left)
+        tab.security.show(null)
+        capture("recognition-redacted")
+
+        store.save(tab)
+        until("saving") { !tab.editor.state.value.isModified }
+        val saved = PdfiumEngine().open(files.getValue("Scan.pdf"), null)
+        assertTrue("arbour" !in saved.text(1).text && "Survey 1957" in saved.text(1).text)
+        saved.close()
+    }
+
+    @Test
+    fun recognitionFitsAPhone() = run(width = 1080, height = 2200, density = 2.6f) {
+        files["Scan.pdf"] = scan()
+        open("Scan.pdf")
+        val tab = store.state.value.active!!
+        until("the document to be read") { tab.editor.state.value.canEdit }
+        assertNotNull(tab.recognition).start()
+        until("the first page to be read") { tab.recognition?.state?.value is RecognitionState.Reading }
+        capture("phone-recognition")
+        tab.recognition?.stop()
+        until("the recognition to stop", seconds = 60) { tab.recognition?.state?.value is RecognitionState.Finished }
+        capture("phone-recognition-stopped")
     }
 
     @Test

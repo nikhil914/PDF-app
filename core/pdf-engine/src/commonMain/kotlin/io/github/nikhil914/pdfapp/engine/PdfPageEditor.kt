@@ -5,6 +5,7 @@ import io.github.nikhil914.pdfapp.domain.PageMark
 import io.github.nikhil914.pdfapp.domain.PagePlan
 import io.github.nikhil914.pdfapp.domain.PdfPageSize
 import io.github.nikhil914.pdfapp.domain.SourceId
+import io.github.nikhil914.pdfapp.domain.ViewRect
 
 /**
  * Changes pages and returns whole new files. An encrypted document stays encrypted with its own
@@ -28,11 +29,24 @@ interface PdfPageEditor {
 
     suspend fun removeMarks(document: DocumentFile, ids: Set<String>): ByteArray
 
+    /**
+     * Adds text that can be found, selected and copied but is not seen, such as what was read from a
+     * scan. The keys of [pages] are page numbers. Without any, this only checks that the document may
+     * be changed.
+     */
+    suspend fun addHiddenText(document: DocumentFile, pages: Map<Int, List<HiddenLine>>): ByteArray
+
     suspend fun compress(document: DocumentFile, level: Compression): ByteArray
 
     /** The upright size of an image file in pixels, or null when it is not an image this app reads. */
     suspend fun imageSize(bytes: ByteArray): PdfPageSize?
 }
+
+/** Words in the order they are read. */
+class HiddenLine(val words: List<HiddenWord>)
+
+/** [box] is in points from the top left corner of the page as shown. */
+class HiddenWord(val text: String, val box: ViewRect, val rightToLeft: Boolean = false)
 
 data class EditInfo(
     val pageSizes: List<PdfPageSize>,

@@ -7,10 +7,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -23,6 +25,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,6 +67,27 @@ fun ToolTile(icon: ImageVector, label: String, family: ToolFamily, onClick: () -
     }
 }
 
+/** A tool that takes a whole row, with a line that says what it does. */
+@Composable
+fun WideToolTile(icon: ImageVector, label: String, text: String, family: ToolFamily, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier
+            .clip(MaterialTheme.shapes.large)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(Space.Medium),
+        horizontalArrangement = Arrangement.spacedBy(Space.Medium),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ToolBadge(icon, family)
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.titleMedium)
+            Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
 /** A tool with its name below the icon, for bars and trays. A chosen one shows the colour of [family]. */
 @Composable
 fun ToolButton(
@@ -90,7 +114,17 @@ fun ToolButton(
     ) {
         val content = if (selected) colors.content else MaterialTheme.colorScheme.onSurface
         Icon(icon, null, Modifier.size(24.dp), tint = content)
-        Text(label, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+        val style = MaterialTheme.typography.labelMedium
+        Text(
+            label,
+            color = content,
+            autoSize = TextAutoSize.StepBased(minFontSize = with(LocalDensity.current) { SMALLEST.toSp() }, maxFontSize = style.fontSize),
+            // A single word shrinks before it is cut.
+            maxLines = if (' ' in label) 2 else 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            style = style,
+        )
     }
 }
 
@@ -110,3 +144,6 @@ fun IconAction(
 }
 
 private const val DISABLED = 0.38f
+
+/** The size of a label when large letters leave it no room. */
+private val SMALLEST = 11.dp

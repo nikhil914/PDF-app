@@ -14,22 +14,49 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Everything belonging to one open tab. It outlives the screen, so switching tabs keeps its place. */
-class ReaderSession(
+class ReaderSession private constructor(
     private val document: PdfDocumentHandle,
-    parent: CoroutineScope,
+    private val users: Users,
+    private val parent: CoroutineScope,
     name: String,
-    initialPage: Int = 0,
-    layout: LayoutOptions = LayoutOptions(),
-    readingMode: ReadingMode = ReadingMode.Light,
-    bookmarks: List<Int> = emptyList(),
-    cacheBytes: Long = 256L shl 20,
+    initialPage: Int,
+    layout: LayoutOptions,
+    readingMode: ReadingMode,
+    bookmarks: List<Int>,
+    private val cacheBytes: Long,
 ) {
+    constructor(
+        document: PdfDocumentHandle,
+        parent: CoroutineScope,
+        name: String,
+        initialPage: Int = 0,
+        layout: LayoutOptions = LayoutOptions(),
+        readingMode: ReadingMode = ReadingMode.Light,
+        bookmarks: List<Int> = emptyList(),
+        cacheBytes: Long = 256L shl 20,
+    ) : this(document, Users(), parent, name, initialPage, layout, readingMode, bookmarks, cacheBytes)
+
+    /** How many sessions read the same document. */
+    private class Users(var count: Int = 0)
+
     private val job = SupervisorJob(parent.coroutineContext[Job])
     private val scope = CoroutineScope(parent.coroutineContext + job)
 
     val store = ReaderStore(document, scope, name, initialPage, layout, readingMode, bookmarks)
     val viewport = Viewport(document.pageSizes, store.state.value.currentPage, layout)
     val images = PageImages(document, scope, cacheBytes)
+
+    init {
+        users.count++
+    }
+
+    /** Another place in the same document, which opens at [page] and looks like [model]. */
+    fun secondView(model: ReaderSession = this, page: Int = model.viewport.currentPage): ReaderSession {
+        val state = model.store.state.value
+        val bookmarks = store.state.value.bookmarks
+        return ReaderSession(document, users, parent, state.title, page, state.layout, state.readingMode, bookmarks, cacheBytes)
+            .also { it.viewport.continueFrom(model.viewport, page) }
+    }
 
     /**
      * Takes over the place, zoom, panel and search of [previous], a version of the same document,
@@ -77,10 +104,10 @@ class ReaderSession(
         images.refresh(changed)
     }
 
-    /** Stops all work on the document before freeing it. */
+    /** Stops all work on the document. The last session to close frees it. */
     suspend fun close() {
         job.cancelAndJoin()
-        document.close()
+        if (--users.count == 0) document.close()
     }
 
     private companion object {

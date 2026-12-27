@@ -16,9 +16,13 @@ import androidx.core.content.FileProvider
 import io.github.nikhil914.pdfapp.app.DocumentTab
 import io.github.nikhil914.pdfapp.app.currentFile
 import io.github.nikhil914.pdfapp.app.pageCount
+import io.github.nikhil914.pdfapp.app.resources.Res
+import io.github.nikhil914.pdfapp.app.resources.file_not_shared
+import io.github.nikhil914.pdfapp.app.resources.print_password
 import io.github.nikhil914.pdfapp.engine.PdfEditException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.compose.resources.getString
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -32,7 +36,7 @@ internal suspend fun share(activity: Activity, tab: DocumentTab): String? {
     } catch (failure: PdfEditException) {
         return failure.message
     } catch (_: IOException) {
-        return "The file could not be shared. The device may be out of space."
+        return getString(Res.string.file_not_shared)
     }
     val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.files", file)
     val send = Intent(Intent.ACTION_SEND)
@@ -66,7 +70,7 @@ internal suspend fun print(activity: Activity, tab: DocumentTab): String? {
         return failure.message
     }
     // The print service reads the file itself and has no way to take a password.
-    if (file.password != null) return "Android cannot print password-protected files."
+    if (file.password != null) return getString(Res.string.print_password)
     activity.getSystemService(PrintManager::class.java)
         .print(tab.name, FilePrintAdapter(tab.name, file.bytes, tab.pageCount), null)
     return null

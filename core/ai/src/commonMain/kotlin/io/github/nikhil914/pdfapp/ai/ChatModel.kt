@@ -1,6 +1,7 @@
 package io.github.nikhil914.pdfapp.ai
 
 import io.github.nikhil914.pdfapp.assist.AssistException
+import io.github.nikhil914.pdfapp.assist.AssistProblem
 import io.github.nikhil914.pdfapp.assist.Exchange
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
@@ -84,11 +85,11 @@ private class ClaudeChat(private val choice: AiChoice, key: String, private val 
             }
         }
         when (ending) {
-            "max_tokens" -> throw AssistException(CUT_OFF)
-            "model_context_window_exceeded" -> throw AssistException(TOO_LONG)
-            "refusal" -> throw AssistException("${choice.service.label} declined to answer this.")
+            "max_tokens" -> throw AssistException(AssistProblem.CutOff)
+            "model_context_window_exceeded" -> throw AssistException(AssistProblem.TooMuchText)
+            "refusal" -> throw AssistException(AssistProblem.Declined(choice.service.label))
         }
-        if (!complete) throw AssistException(BROKEN_OFF)
+        if (!complete) throw AssistException(AssistProblem.BrokenOff)
     }.explained(choice)
 
     override suspend fun models(): List<AiModel> = explained(choice) {
@@ -134,11 +135,11 @@ private class OpenAiChat(private val choice: AiChoice, key: String, private val 
             first.text("finish_reason")?.let { ending = it }
         }
         when (ending) {
-            "length" -> throw AssistException(CUT_OFF)
-            "content_filter" -> throw AssistException("${choice.destination} declined to answer this.")
+            "length" -> throw AssistException(AssistProblem.CutOff)
+            "content_filter" -> throw AssistException(AssistProblem.Declined(choice.destination))
         }
         // Some servers leave out the closing mark but say why they finished.
-        if (!complete && ending == null) throw AssistException(BROKEN_OFF)
+        if (!complete && ending == null) throw AssistException(AssistProblem.BrokenOff)
     }.explained(choice)
 
     override suspend fun models(): List<AiModel> = explained(choice) {
@@ -174,10 +175,6 @@ private fun JsonObject.text(name: String) = (get(name) as? JsonPrimitive)?.conte
 private fun List<JsonObject?>.entries(): List<JsonObject> =
     flatMap { (it?.get("data") as? JsonArray).orEmpty() }.filterIsInstance<JsonObject>()
 
-private const val CUT_OFF = "The answer reached the longest length this model may write, so its end is missing."
-private const val BROKEN_OFF = "The connection ended before the answer was complete."
-private const val TOO_LONG = "This is more text than the model can take in at once. Choose fewer pages or another model."
-
 private fun Flow<String>.explained(choice: AiChoice): Flow<String> =
     catch { throw if (it is HttpFailure) problem(choice, it) else it }
 
@@ -191,26 +188,24 @@ private fun problem(choice: AiChoice, failure: HttpFailure): AssistException {
     val place = choice.destination
     // Some services repeat part of a refused key, so their words are left out there.
     val said = if (failure.status == 401) null else said(runCatching { json.parseToJsonElement(failure.body) }.getOrNull())
-    val message = when (failure.status) {
-        null -> if (choice.staysHere) {
-            "No server answers at ${choice.address}. Start Ollama, LM Studio or another one first."
-        } else {
-            "$place cannot be reached. Check the internet connection."
-        }
-        401 -> "$place did not accept the key."
-        402 -> "$place reports a problem with payment."
-        403 -> "$place does not allow this with your key."
-        404 -> if (choice.model.isEmpty()) "Nothing was found at ${choice.address}." else "$place does not offer the model ${choice.model}."
-        413 -> TOO_LONG
-        429 -> "$place has reached a limit of your account. Wait a moment, or check your credit there."
-        500, 502, 503, 504, 529 -> "$place is overloaded or has a fault. Try again later."
-        else -> "$place refused the request (${failure.status})."
+    val problem = when (val status = failure.status) {
+        null -> if (choice.staysHere) AssistProblem.NoServer(choice.address) else AssistProblem.Unreachable(place)
+        401 -> AssistProblem.KeyRefused(place)
+        402 -> AssistProblem.PaymentNeeded(place)
+        403 -> AssistProblem.NotAllowed(place)
+        404 -> if (choice.model.isEmpty()) AssistProblem.NothingFound(choice.address) else AssistProblem.ModelNotOffered(place, choice.model)
+        413 -> AssistProblem.TooMuchText
+        429 -> AssistProblem.LimitReached(place)
+        500, 502, 503, 504, 529 -> AssistProblem.Overloaded(place)
+        else -> AssistProblem.Refused(place, status)
     }
-    return AssistException(if (said == null) message else "$message It says: $said", failure)
+    return AssistException(problem.quoting(said), failure)
 }
 
 private fun streamProblem(choice: AiChoice, event: JsonObject): AssistException =
-    AssistException("${choice.destination} stopped with a fault." + said(event)?.let { " It says: $it" }.orEmpty())
+    AssistException(AssistProblem.StoppedWithFault(choice.destination).quoting(said(event)))
+
+private fun AssistProblem.quoting(words: String?) = if (words == null) this else AssistProblem.Quoting(this, words)
 
 /** The service's own explanation, wherever it puts it. */
 private fun said(body: JsonElement?): String? {

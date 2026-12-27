@@ -225,11 +225,31 @@ class ReaderTapsTest {
     }
 
     @Test
+    fun zoomAndLayoutLeaveTheirSheetOpen() = phone {
+        session.viewport.goTo(8)
+        tap("Display")
+        for (choice in listOf("Zoom in", "Two pages", "Scroll")) {
+            tap(choice)
+            test.waitForIdle()
+            assertTrue(shows("Sepia"), "$choice closed the sheet")
+        }
+    }
+
+    @Test
     fun choosingAChapterClosesTheContents() = phone {
         tap("Contents")
         capture("reader-phone-contents")
         tap("Chapter 5")
         until("page 5") { session.viewport.currentPage == 4 && reader.sidebar == null }
+        test.waitForIdle()
+        assertTrue(shows("Find") && shows("Contents"), "the bars left with the contents")
+        tap("More")
+        tap("Go to page…")
+        test.onNode(hasSetTextAction()).performTextInput("9")
+        tap("Go")
+        until("page 9") { session.viewport.currentPage == 8 }
+        test.waitForIdle()
+        assertTrue(shows("Find") && shows("Contents"), "the bars left on the way to another page")
     }
 
     @Test
@@ -356,6 +376,15 @@ class ReaderTapsTest {
         tap("Mark up")
         capture("mark-tablet")
         for (name in listOf("Highlight", "Pen", "Eraser", "Text", "Note", "All tools", "Undo", "Redo", "Done")) assertTrue(shows(name), "$name is missing")
+    }
+
+    @Test
+    fun aPhoneOnItsSideLeavesThePageItsRoom() = device(Size(2220f, 1080f), 2.625f) {
+        capture("reader-phone-side")
+        assertTrue(!shows("Start page"), "the tabs take room from the page")
+        page().performTouchInput { swipe(Offset(width / 2f, height * 0.7f), Offset(width / 2f, height * 0.3f), 300) }
+        until("the bars to leave") { !shows("Find") && !shows("Contents") }
+        capture("reader-phone-side-reading")
     }
 
     @Test

@@ -28,13 +28,25 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.unit.dp
 import io.github.nikhil914.pdfapp.annotator.resources.Res
+import io.github.nikhil914.pdfapp.annotator.resources.add
 import io.github.nikhil914.pdfapp.annotator.resources.black
 import io.github.nikhil914.pdfapp.annotator.resources.blue
+import io.github.nikhil914.pdfapp.annotator.resources.cancel
+import io.github.nikhil914.pdfapp.annotator.resources.comment
+import io.github.nikhil914.pdfapp.annotator.resources.delete
+import io.github.nikhil914.pdfapp.annotator.resources.delete_what
+import io.github.nikhil914.pdfapp.annotator.resources.done
 import io.github.nikhil914.pdfapp.annotator.resources.green
+import io.github.nikhil914.pdfapp.annotator.resources.new_stamp
 import io.github.nikhil914.pdfapp.annotator.resources.red
+import io.github.nikhil914.pdfapp.annotator.resources.reply
+import io.github.nikhil914.pdfapp.annotator.resources.save
+import io.github.nikhil914.pdfapp.annotator.resources.stamp_signed
+import io.github.nikhil914.pdfapp.annotator.resources.stamp_words
+import io.github.nikhil914.pdfapp.annotator.resources.tool_text
+import io.github.nikhil914.pdfapp.annotator.resources.unknown_author
 import io.github.nikhil914.pdfapp.domain.AnnotationShape
 import io.github.nikhil914.pdfapp.domain.PdfAnnotation
-import io.github.nikhil914.pdfapp.editing.exchange.label
 import io.github.nikhil914.pdfapp.editing.tools.StampChoice
 import io.github.nikhil914.pdfapp.editing.tools.TextRequest
 import org.jetbrains.compose.resources.stringResource
@@ -56,12 +68,12 @@ private fun TextDialog(request: TextRequest, onSubmit: (String) -> Unit, onCance
     LaunchedEffect(Unit) { focus.requestFocus() }
     AlertDialog(
         onDismissRequest = onCancel,
-        title = { Text(request.annotation.shape.label) },
+        title = { Text(request.annotation.shape.name()) },
         text = {
-            OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus), label = { Text("Text") }, minLines = 3, maxLines = 10)
+            OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus), label = { Text(stringResource(Res.string.tool_text)) }, minLines = 3, maxLines = 10)
         },
-        confirmButton = { TextButton({ onSubmit(text) }, enabled = !request.isNew || text.isNotBlank()) { Text(if (request.isNew) "Add" else "Save") } },
-        dismissButton = { TextButton(onCancel) { Text("Cancel") } },
+        confirmButton = { TextButton({ onSubmit(text) }, enabled = !request.isNew || text.isNotBlank()) { Text(stringResource(if (request.isNew) Res.string.add else Res.string.save)) } },
+        dismissButton = { TextButton(onCancel) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 
@@ -83,13 +95,13 @@ private fun CommentDialog(annotator: Annotator, item: PdfAnnotation) {
         onDismissRequest = ::keep,
         title = {
             Column {
-                Text(item.shape.label)
+                Text(item.shape.name())
                 Text(byline(annotator, item.author, item.createdAt), style = MaterialTheme.typography.bodySmall)
             }
         },
         text = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
-                if (onPage) Text(item.contents) else OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text("Comment") }, minLines = 2)
+                if (onPage) Text(item.contents) else OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(Res.string.comment)) }, minLines = 2)
                 for (answer in item.replies) {
                     HorizontalDivider()
                     Row(verticalAlignment = Alignment.Top) {
@@ -97,19 +109,20 @@ private fun CommentDialog(annotator: Annotator, item: PdfAnnotation) {
                             Text(byline(annotator, answer.author, answer.createdAt), style = MaterialTheme.typography.labelMedium)
                             Text(answer.text, style = MaterialTheme.typography.bodyMedium)
                         }
-                        TextButton({ tools.deleteReply(item.id, answer.id) }) { Text("Delete") }
+                        TextButton({ tools.deleteReply(item.id, answer.id) }) { Text(stringResource(Res.string.delete)) }
                     }
                 }
-                OutlinedTextField(reply, { reply = it }, Modifier.fillMaxWidth(), label = { Text("Reply") })
+                OutlinedTextField(reply, { reply = it }, Modifier.fillMaxWidth(), label = { Text(stringResource(Res.string.reply)) })
             }
         },
-        confirmButton = { TextButton(::keep) { Text("Done") } },
-        dismissButton = { TextButton({ tools.delete(item.id) }) { Text("Delete ${item.shape.label.lowercase()}") } },
+        confirmButton = { TextButton(::keep) { Text(stringResource(Res.string.done)) } },
+        dismissButton = { TextButton({ tools.delete(item.id) }) { Text(stringResource(Res.string.delete_what, item.shape.name().lowercase())) } },
     )
 }
 
+@Composable
 internal fun byline(annotator: Annotator, author: String, time: Long): String =
-    listOf(author, if (time == 0L) "" else annotator.formatDate(time)).filter { it.isNotBlank() }.joinToString(", ").ifEmpty { "Unknown author" }
+    listOf(author, if (time == 0L) "" else annotator.formatDate(time)).filter { it.isNotBlank() }.joinToString(", ").ifEmpty { stringResource(Res.string.unknown_author) }
 
 @Composable
 internal fun NewStampDialog(onDismiss: () -> Unit, onAdd: (StampChoice) -> Unit) {
@@ -118,23 +131,23 @@ internal fun NewStampDialog(onDismiss: () -> Unit, onAdd: (StampChoice) -> Unit)
     var signed by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("New stamp") },
+        title = { Text(stringResource(Res.string.new_stamp)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(title, { title = it.take(40) }, Modifier.fillMaxWidth(), label = { Text("Words on the stamp") }, singleLine = true)
+                OutlinedTextField(title, { title = it.take(40) }, Modifier.fillMaxWidth(), label = { Text(stringResource(Res.string.stamp_words)) }, singleLine = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (choice in PALETTE.filter { it.first in STAMP_COLORS }) FilterChip(color == choice, { color = choice }, { Text(stringResource(choice.first)) })
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(signed, { signed = it })
-                    Text("Add my name and the date")
+                    Text(stringResource(Res.string.stamp_signed))
                 }
             }
         },
         confirmButton = {
-            TextButton({ onAdd(StampChoice(title.trim(), color.second, signed)) }, enabled = title.isNotBlank()) { Text("Add") }
+            TextButton({ onAdd(StampChoice(title.trim(), color.second, signed)) }, enabled = title.isNotBlank()) { Text(stringResource(Res.string.add)) }
         },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 

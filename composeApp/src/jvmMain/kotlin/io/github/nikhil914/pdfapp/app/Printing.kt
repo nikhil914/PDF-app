@@ -6,6 +6,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import io.github.nikhil914.pdfapp.app.resources.Res
+import io.github.nikhil914.pdfapp.app.resources.print_cancel
+import io.github.nikhil914.pdfapp.app.resources.print_not_prepared
+import io.github.nikhil914.pdfapp.app.resources.print_page
+import io.github.nikhil914.pdfapp.app.resources.print_title
 import io.github.nikhil914.pdfapp.designsystem.PdfAppTheme
 import io.github.nikhil914.pdfapp.desktop.DocumentPrinter
 import io.github.nikhil914.pdfapp.desktop.PrintFailedException
@@ -18,6 +23,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.getString
+import org.jetbrains.compose.resources.stringResource
 import java.awt.Window
 
 /** One print job at a time. [scope] must run on the UI thread. */
@@ -49,7 +56,7 @@ internal class PrintController(
             } catch (failure: PdfEditException) {
                 onFailure(failure.message.orEmpty())
             } catch (_: PdfOpenException) {
-                onFailure("${tab.name} could not be prepared for printing.")
+                onFailure(getString(Res.string.print_not_prepared, tab.name))
             } catch (failure: PrintFailedException) {
                 onFailure(failure.message.orEmpty())
             } finally {
@@ -70,9 +77,9 @@ internal fun PrintProgress(printing: PrintController) {
         PdfAppTheme {
             AlertDialog(
                 onDismissRequest = {},
-                title = { Text("Printing") },
-                text = { Text("Sending page ${it + 1} to the printer.") },
-                confirmButton = { TextButton(printing::cancel) { Text("Cancel") } },
+                title = { Text(stringResource(Res.string.print_title)) },
+                text = { Text(stringResource(Res.string.print_page, it + 1)) },
+                confirmButton = { TextButton(printing::cancel) { Text(stringResource(Res.string.print_cancel)) } },
             )
         }
     }

@@ -11,6 +11,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import io.github.nikhil914.pdfapp.designsystem.OnBack
 import io.github.nikhil914.pdfapp.security.SecurityStore
+import io.github.nikhil914.pdfapp.security.resources.Res
+import io.github.nikhil914.pdfapp.security.resources.redact_keep
+import io.github.nikhil914.pdfapp.security.resources.redact_stop
+import io.github.nikhil914.pdfapp.security.resources.redact_stop_text
+import io.github.nikhil914.pdfapp.security.resources.redact_stop_title
+import org.jetbrains.compose.resources.stringResource
 
 /** Going back gives up placing a signature or marking areas, asking first when marks would be lost. */
 @Composable
@@ -29,14 +35,14 @@ fun SecurityBack(store: SecurityStore) {
     if (!leaving) return
     AlertDialog(
         onDismissRequest = { leaving = false },
-        title = { Text("Stop redacting?") },
-        text = { Text("Nothing has been removed yet. The areas you marked are forgotten.") },
+        title = { Text(stringResource(Res.string.redact_stop_title)) },
+        text = { Text(stringResource(Res.string.redact_stop_text)) },
         confirmButton = {
             TextButton({
                 leaving = false
                 store.stopRedacting()
-            }) { Text("Stop") }
+            }) { Text(stringResource(Res.string.redact_stop)) }
         },
-        dismissButton = { TextButton({ leaving = false }) { Text("Keep marking") } },
+        dismissButton = { TextButton({ leaving = false }) { Text(stringResource(Res.string.redact_keep)) } },
     )
 }

@@ -21,7 +21,7 @@ The reader, the mark-up tools and signing have an audit of their own with the ph
 | G3 | Everywhere | Filled Material icons beside thin line icons of our own | One line icon set, `AppIcons` | 1 |
 | G4 | Everywhere | Dialogs and menus are a pinkish grey that looks disabled | Raised surfaces are white by day and a lighter grey by night | 1 |
 | G5 | Everywhere | One accent for everything, so tools are hard to tell apart | A quiet colour for each family: mark up, sign, organize, protect. Always with a label | 1 |
-| G6 | Everywhere | Texts are written in the code and cannot be translated | Compose resources. Done for the start page, settings and shared parts; the other screens follow | 1 to 7 |
+| G6 | Everywhere | Texts are written in the code and cannot be translated | Compose resources. Done for every screen; the questions the app asks when closing, saving and opening, and the menu bar on computers follow | 1 to 7 |
 | H1 | Home | A plain text list: no previews, search, sort or favourites | Cards or a list with first pages, search, two orders and favourites | 2 |
 | H2 | Home | Only "Open PDF" and "Combine files" show. Signing, pictures to PDF, making smaller and protecting are found only inside a document | Six tools. Each asks for a file and opens straight into the tool | 2 |
 | H3 | Home | The empty page is one line of text | An introduction of three panels, a sample to practise on, and an empty state with two buttons | 2 |
@@ -101,3 +101,14 @@ The app icon is drawn once in `art/app-icon.svg` and exported for each platform.
 ## Previews of files
 
 The start page shows the top of the first page. These pictures are small JPEG files in the app's own folder, one for each recent file, and at most 16 MB of them are held in memory. A file that needs a password never has one: it is deleted as soon as a password is set. It is also deleted when the file leaves the list, and drawn again after saving, so that nothing redacted stays visible.
+
+## Side by side
+
+Two documents, or two places in one, share one set of bars, which act on the side in use. Two sets would take a third of a window and leave the question which one a tool belongs to.
+
+- The side in use has an edge in the accent colour and a bold name. Pressing anywhere in a side makes it the one in use, and what the press lands on works at once: a pen draws its line, a field takes the text. F6 goes to the other side.
+- The open panel, the chosen tool and the questions to the AI go along to the other side, so nothing around the pages moves.
+- Scrolling together keeps both as far apart as they are when it is switched on, counted in pages. It works between different page sizes, zooms and layouts. To line two versions up, switch it off, move one, and switch it on again.
+- Left and right from 600 dp on. Below that top and bottom, with one bar between them that is the divider and has the name of the lower document. The bars of a phone go away while reading on, as with one document.
+- Back leaves the view before it leaves the document. Showing another tab keeps the view for later.
+- A second place in the same document reads the same open file, so it takes no more memory than its pictures. Both sides together keep to the memory for pictures that one document has.

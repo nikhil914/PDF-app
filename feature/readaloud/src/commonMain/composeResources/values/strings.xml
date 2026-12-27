@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="read_aloud">Read aloud</string>
+    <string name="read_from_here">Read aloud from here</string>
+    <string name="read_selection">Read the selection aloud</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="previous_sentence">Previous sentence</string>
+    <string name="next_sentence">Next sentence</string>
+    <string name="stop_reading">Stop reading</string>
+    <string name="voice_and_speed">Voice and speed</string>
+
+    <string name="preparing">Getting ready…</string>
+    <string name="page_of">Page %1$d of %2$d</string>
+    <string name="selection_on_page">Selection on page %1$d</string>
+    <string name="back_to_page">Back to page %1$d</string>
+    <string name="skipped_page">Page %1$d is a picture without text, so it was passed over</string>
+    <string name="skipped_pages">Pages %1$d to %2$d are pictures without text, so they were passed over</string>
+
+    <string name="no_voice">This device has no voice that can read aloud.</string>
+    <string name="online_voices_only">The only voices here work over the internet. PDF App does not use them, so that your document stays on this device.</string>
+    <string name="no_voice_for_language">This device has no voice for the language of this text. Add one, or choose another voice.</string>
+    <string name="no_text">There is no text to read from here on. Pages that are pictures, such as scans, need text recognition first.</string>
+    <string name="sound_taken">Something else is using the sound, such as a call. Press play when it is over.</string>
+    <string name="choose_voice">Choose a voice</string>
+    <string name="add_voices">Add voices</string>
+
+    <string name="speed">Speed</string>
+    <string name="speed_times">%1$s×</string>
+    <string name="slower">Slower</string>
+    <string name="faster">Faster</string>
+    <string name="voice">Voice</string>
+    <string name="other_languages">Voices for other languages</string>
+    <string name="online_left_out">Voices that work over the internet are left out, so that your document stays on this device.</string>
+</resources>

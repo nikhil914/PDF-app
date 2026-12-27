@@ -17,7 +17,16 @@ class SystemDialogs {
         fun openFolder()
 
         fun openFile(type: String)
+
+        /** Opens Google's scanner, or calls [refuse] when this device has none. */
+        fun scanPages(limit: Int?)
+
+        /** Opens the camera app, or calls [refuse] when there is none. */
+        fun takePhoto()
     }
+
+    /** The device cannot do what was asked. */
+    class Refused : Exception()
 
     var host: Host? = null
     private var waiting: CompletableDeferred<List<Uri>>? = null
@@ -33,6 +42,16 @@ class SystemDialogs {
     suspend fun openFolder(): Uri? = ask { openFolder() }.firstOrNull()
 
     suspend fun openFile(type: String): Uri? = ask { openFile(type) }.firstOrNull()
+
+    /** @throws Refused on devices without Google's scanner */
+    suspend fun scanPages(limit: Int?): List<Uri> = ask { scanPages(limit) }
+
+    /** @throws Refused on devices without a camera app */
+    suspend fun takePhoto(): Uri? = ask { takePhoto() }.firstOrNull()
+
+    fun refuse() {
+        waiting?.completeExceptionally(Refused())
+    }
 
     /** False when nobody is waiting, because the app was restarted while the dialog was open. */
     fun deliver(uris: List<Uri>): Boolean = waiting?.complete(uris) ?: false

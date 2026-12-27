@@ -13,8 +13,9 @@ import io.github.nikhil914.pdfapp.engine.RenderPriority
 import io.github.nikhil914.pdfapp.reader.ReaderSession
 import kotlinx.coroutines.CoroutineScope
 
-internal fun assistantFor(tab: DocumentTab, connections: AiConnections, scope: CoroutineScope) =
-    AssistantStore(connections, TabText(tab), { tab.session.store.state.value.currentPage }, scope)
+/** @param shown the place in [tab] that is on screen */
+internal fun assistantFor(tab: DocumentTab, connections: AiConnections, scope: CoroutineScope, shown: () -> ReaderSession) =
+    AssistantStore(connections, TabText(tab), { shown().store.state.value.currentPage }, scope)
 
 /** The text of a tab's document as it is on screen, kept so that each question does not read it again. */
 private class TabText(private val tab: DocumentTab) : AssistantDocument {

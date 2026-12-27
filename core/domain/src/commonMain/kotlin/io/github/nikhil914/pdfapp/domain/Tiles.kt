@@ -36,8 +36,15 @@ fun tilesFor(page: Int, pageWidth: Int, pageHeight: Int, visible: ViewRect): Lis
 }
 
 /** Keeps the most recently used values within [maxBytes]. Not thread-safe. */
-class ByteLruCache<K : Any, V : Any>(private val maxBytes: Long, private val sizeOf: (V) -> Long) {
+class ByteLruCache<K : Any, V : Any>(maxBytes: Long, private val sizeOf: (V) -> Long) {
     private val entries = LinkedHashMap<K, V>()
+
+    /** Lowering it lets go of the oldest values at once. */
+    var maxBytes: Long = maxBytes
+        set(value) {
+            field = value
+            trim()
+        }
 
     var bytes: Long = 0L
         private set
@@ -58,6 +65,10 @@ class ByteLruCache<K : Any, V : Any>(private val maxBytes: Long, private val siz
         if (size > maxBytes) return
         entries[key] = value
         bytes += size
+        trim()
+    }
+
+    private fun trim() {
         while (bytes > maxBytes) {
             val eldest = entries.keys.first()
             entries.remove(eldest)?.let { bytes -= sizeOf(it) }

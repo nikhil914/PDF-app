@@ -31,16 +31,20 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            api(project(":core:assist"))
             api(project(":core:data"))
             api(project(":core:designsystem"))
             api(project(":core:editing"))
             api(project(":core:pdf-engine"))
+            api(project(":core:speech"))
             api(project(":feature:assistant"))
             api(project(":feature:security"))
             implementation(project(":feature:annotator"))
             implementation(project(":feature:library"))
             api(project(":feature:organizer"))
+            implementation(project(":feature:readaloud"))
             implementation(project(":feature:reader"))
+            api(project(":feature:scan"))
             implementation(libs.compose.resources)
             implementation(libs.coroutines.core)
         }
@@ -57,10 +61,6 @@ kotlin {
     }
 }
 
-compose.resources {
-    packageOfResClass = "io.github.nikhil914.pdfapp.app.resources"
-}
-
 tasks.withType<Test>().configureEach {
     testLogging { exceptionFormat = TestExceptionFormat.FULL }
     // AndroidTextsTest reads them.
@@ -70,6 +70,8 @@ tasks.withType<Test>().configureEach {
 
 compose.resources {
     packageOfResClass = "io.github.nikhil914.pdfapp.app.resources"
+    // The app modules show some of these texts too.
+    publicResClass = true
 }
 
 compose.desktop {

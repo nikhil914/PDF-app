@@ -5,6 +5,7 @@ import io.github.nikhil914.pdfapp.ai.AiConnections
 import io.github.nikhil914.pdfapp.ai.asWritten
 import io.github.nikhil914.pdfapp.assist.AnswerPart
 import io.github.nikhil914.pdfapp.assist.AssistException
+import io.github.nikhil914.pdfapp.assist.AssistProblem
 import io.github.nikhil914.pdfapp.assist.AssistantDocument
 import io.github.nikhil914.pdfapp.assist.Exchange
 import kotlinx.coroutines.CoroutineScope
@@ -26,7 +27,7 @@ data class Turn(
     val pagesRead: List<Int> = emptyList(),
     val progress: AnswerPart.Progress? = null,
     val running: Boolean = true,
-    val problem: String? = null,
+    val problem: AssistProblem? = null,
 )
 
 data class AssistantState(
@@ -92,7 +93,7 @@ class AssistantStore(
     fun stop() {
         job?.cancel()
         if (state.value.consent != null) return decline()
-        state.value.turns.lastOrNull()?.takeIf { it.running }?.let { end(it.id, "Stopped.") }
+        state.value.turns.lastOrNull()?.takeIf { it.running }?.let { end(it.id, AssistProblem.Stopped) }
     }
 
     fun clear() {
@@ -111,7 +112,7 @@ class AssistantStore(
         if (last?.running == true) {
             job?.cancel()
             mutableState.update { it.copy(consent = null) }
-            end(last.id, "The pages changed while this was being answered. Ask again.")
+            end(last.id, AssistProblem.PagesChanged)
         }
         mutableState.update { state ->
             state.copy(
@@ -150,7 +151,7 @@ class AssistantStore(
                 answer.collect { part -> change(turn.id) { it.with(part) } }
                 end(turn.id, null)
             } catch (failure: AssistException) {
-                end(turn.id, failure.message)
+                end(turn.id, failure.problem)
             }
         }
     }
@@ -166,7 +167,7 @@ class AssistantStore(
         }
     }
 
-    private fun end(id: Int, problem: String?) = change(id) { it.copy(running = false, progress = null, problem = problem) }
+    private fun end(id: Int, problem: AssistProblem?) = change(id) { it.copy(running = false, progress = null, problem = problem) }
 
     private fun change(id: Int, change: (Turn) -> Turn) = mutableState.update { state ->
         state.copy(turns = state.turns.map { if (it.id == id) change(it) else it })

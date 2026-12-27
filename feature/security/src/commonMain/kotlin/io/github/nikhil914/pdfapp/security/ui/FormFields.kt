@@ -6,8 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
@@ -41,7 +42,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
@@ -76,8 +76,16 @@ import io.github.nikhil914.pdfapp.domain.ViewRect
 import io.github.nikhil914.pdfapp.security.SecurityState
 import io.github.nikhil914.pdfapp.security.SecurityStore
 import io.github.nikhil914.pdfapp.security.explanation
+import io.github.nikhil914.pdfapp.security.resources.Res
+import io.github.nikhil914.pdfapp.security.resources.cancel
+import io.github.nikhil914.pdfapp.security.resources.choose_date
+import io.github.nikhil914.pdfapp.security.resources.no_choice
+import io.github.nikhil914.pdfapp.security.resources.ok
+import io.github.nikhil914.pdfapp.security.resources.selected
+import io.github.nikhil914.pdfapp.security.resources.show_choices
 import kotlin.math.min
 import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.stringResource
 
 /** The fillable fields of one page, laid over the drawn page. */
 @Composable
@@ -195,7 +203,7 @@ private fun Note(text: String) {
 @Composable
 private fun DateButton(current: CalendarDate?, onDate: (CalendarDate) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Icon(Icons.Default.DateRange, "Choose a date", Modifier.size(20.dp).clickable { open = true }, tint = FIELD_EDGE)
+    Icon(Icons.Default.DateRange, stringResource(Res.string.choose_date), Modifier.size(20.dp).clickable { open = true }, tint = FIELD_EDGE)
     if (!open) return
     val picker = rememberDatePickerState(initialSelectedDateMillis = current?.let { it.toEpochDay() * DAY })
     DatePickerDialog(
@@ -204,9 +212,9 @@ private fun DateButton(current: CalendarDate?, onDate: (CalendarDate) -> Unit) {
             TextButton({
                 open = false
                 picker.selectedDateMillis?.let { onDate(CalendarDate.ofEpochDay(it.floorDiv(DAY))) }
-            }) { Text("OK") }
+            }) { Text(stringResource(Res.string.ok)) }
         },
-        dismissButton = { TextButton({ open = false }) { Text("Cancel") } },
+        dismissButton = { TextButton({ open = false }) { Text(stringResource(Res.string.cancel)) } },
     ) { DatePicker(picker) }
 }
 
@@ -214,7 +222,7 @@ private fun DateButton(current: CalendarDate?, onDate: (CalendarDate) -> Unit) {
 private fun OptionsButton(options: List<FieldOption>, onOption: (FieldOption) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
-        Icon(Icons.Default.ArrowDropDown, "Show the choices", Modifier.size(20.dp).clickable { open = true }, tint = FIELD_EDGE)
+        Icon(Icons.Default.ArrowDropDown, stringResource(Res.string.show_choices), Modifier.size(20.dp).clickable { open = true }, tint = FIELD_EDGE)
         DropdownMenu(open, { open = false }) {
             for (option in options) {
                 DropdownMenuItem(
@@ -249,7 +257,7 @@ private fun ChoiceBox(store: SecurityStore, state: SecurityState, field: FormFie
         DropdownMenu(open, { open = false }) {
             if (!field.required && !field.multiSelect) {
                 DropdownMenuItem(
-                    text = { Text("None") },
+                    text = { Text(stringResource(Res.string.no_choice)) },
                     onClick = {
                         open = false
                         store.setField(field, emptyList())
@@ -260,7 +268,7 @@ private fun ChoiceBox(store: SecurityStore, state: SecurityState, field: FormFie
                 val chosen = option.value in values
                 DropdownMenuItem(
                     text = { Text(option.label) },
-                    trailingIcon = { if (chosen) Icon(Icons.Default.Check, "Selected") },
+                    trailingIcon = { if (chosen) Icon(Icons.Default.Check, stringResource(Res.string.selected)) },
                     onClick = {
                         if (field.multiSelect) {
                             store.setField(field, if (chosen) values - option.value else values + option.value)

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="add">Add</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="reply">Reply</string>
+    <!-- "Delete highlight": %1$s is the kind of mark, in small letters. -->
+    <string name="delete_what">Delete %1$s</string>
+    <string name="unknown_author">Unknown author</string>
+    <plurals name="replies">
+        <item quantity="one">%1$d reply</item>
+        <item quantity="other">%1$d replies</item>
+    </plurals>
+
+    <string name="filter_comments">Filter comments</string>
+    <string name="your_name">Your name on new comments</string>
+    <string name="no_comments">No comments yet. Pick a tool above the page to add one.</string>
+    <string name="nothing_matches">Nothing matches.</string>
+    <string name="comments_on_page">Page %1$d</string>
+
+    <string name="import_export">Import and export</string>
+    <string name="import_comments">Import comments…</string>
+    <string name="imported">Comments imported.</string>
+    <string name="nothing_new">There was nothing new to import.</string>
+    <plurals name="left_out">
+        <item quantity="one">%1$d of a kind this app cannot place was left out.</item>
+        <item quantity="other">%1$d of a kind this app cannot place were left out.</item>
+    </plurals>
+    <string name="export_as">Export as %1$s</string>
+    <string name="format_xfdf">XFDF, for other PDF programs</string>
+    <string name="format_json">JSON, for this app</string>
+    <string name="format_markdown">Markdown summary</string>
+
+    <string name="stamp_words">Words on the stamp</string>
+    <string name="stamp_signed">Add my name and the date</string>
+
+    <string name="mark_highlight">Highlight</string>
+    <string name="mark_underline">Underline</string>
+    <string name="mark_squiggly">Squiggly underline</string>
+    <string name="mark_strikethrough">Strikethrough</string>
+    <string name="mark_highlighter">Highlighter</string>
+    <string name="mark_drawing">Drawing</string>
+    <string name="mark_arrow">Arrow</string>
+    <string name="mark_line">Line</string>
+    <string name="mark_rectangle">Rectangle</string>
+    <string name="mark_ellipse">Ellipse</string>
+    <string name="mark_cloud">Cloud</string>
+    <string name="mark_text_box">Text box</string>
+    <string name="mark_callout">Callout</string>
+    <string name="mark_note">Note</string>
+    <string name="mark_stamp">Stamp</string>
+    <string name="mark_attached_file">Attached file</string>
+    <string name="mark_connected_lines">Connected lines</string>
+</resources>

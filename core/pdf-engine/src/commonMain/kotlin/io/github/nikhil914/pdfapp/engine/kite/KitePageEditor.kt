@@ -8,6 +8,7 @@ import io.github.nikhil914.pdfapp.domain.PdfPageSize
 import io.github.nikhil914.pdfapp.domain.SourceId
 import io.github.nikhil914.pdfapp.engine.Compression
 import io.github.nikhil914.pdfapp.engine.EditInfo
+import io.github.nikhil914.pdfapp.engine.HiddenLine
 import io.github.nikhil914.pdfapp.engine.PageEditException
 import io.github.nikhil914.pdfapp.engine.PageEditException.Reason
 import io.github.nikhil914.pdfapp.engine.PdfPageEditor
@@ -61,6 +62,12 @@ class KitePageEditor : PdfPageEditor {
 
     override suspend fun removeMarks(document: DocumentFile, ids: Set<String>): ByteArray = edit {
         PageMarker(document.openForModifying()).remove(ids)
+    }
+
+    override suspend fun addHiddenText(document: DocumentFile, pages: Map<Int, List<HiddenLine>>): ByteArray = edit {
+        val file = document.openForModifying()
+        file.editor()
+        if (pages.isEmpty()) document.bytes else PageMarker(file).addHiddenText(pages)
     }
 
     override suspend fun compress(document: DocumentFile, level: Compression): ByteArray = edit {

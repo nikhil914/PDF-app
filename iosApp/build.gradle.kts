@@ -16,6 +16,7 @@ kotlin {
         iosMain.dependencies {
             implementation(project(":core:designsystem"))
             implementation(project(":composeApp"))
+            implementation(libs.compose.resources)
             implementation(libs.coroutines.core)
         }
     }
