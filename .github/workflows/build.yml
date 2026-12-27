@@ -35,6 +35,7 @@ jobs:
           export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH
           export ANDROID_AVD_HOME=$HOME/avd; mkdir -p "$ANDROID_AVD_HOME"
           IMG="system-images;android-$API;$IMAGE;x86_64"
+          sdkmanager --list 2>/dev/null | grep -oE 'system-images;android-3[67][^ ]*x86_64' | sort -u | tr '\n' ' '
           sdkmanager --install emulator platform-tools "$IMG" < /dev/null | tr '\r' '\n' | tail -1
           echo no | avdmanager create avd -n phone -k "$IMG" -d pixel_7 || echo no | avdmanager create avd -n phone -k "$IMG" -d pixel_6
           echo "hw.keyboard=no" >> $ANDROID_AVD_HOME/phone.avd/config.ini
