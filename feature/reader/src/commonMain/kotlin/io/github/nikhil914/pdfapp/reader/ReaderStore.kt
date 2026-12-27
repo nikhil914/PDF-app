@@ -77,6 +77,9 @@ class ReaderStore(
         }
     }
 
+    /** The document is a file with another name now. */
+    fun rename(name: String) = mutableState.update { it.copy(title = name) }
+
     /** The selected text, reading pages that have not been shown yet. */
     suspend fun selectedText(): String {
         val selection = state.value.selection ?: return ""

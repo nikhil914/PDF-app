@@ -137,6 +137,9 @@ internal class FakeModel : AiHttp {
 internal class FakeFiles(private val files: MutableMap<String, ByteArray>, private val saveTargets: ArrayDeque<String>) : Files {
     var chosen = emptyList<String>()
 
+    /** What files are dated. Android may change it without new content, or keep it when another app writes. */
+    var time = 0
+
     override suspend fun read(location: String) =
         PdfFile(location, files[location] ?: throw FileAccessException("$location is no longer there."))
 
@@ -145,7 +148,7 @@ internal class FakeFiles(private val files: MutableMap<String, ByteArray>, priva
         files[location] = bytes
     }
 
-    override suspend fun version(location: String) = files[location]?.contentHashCode()?.toString()
+    override suspend fun version(location: String) = if (location in files) time.toString() else null
 
     override suspend fun name(location: String) = location
 
@@ -807,6 +810,73 @@ class AppTest {
         until("the copy") { tab.name == "Copy.pdf" }
         assertContentEquals(original, files["Copy.pdf"])
         assertContentEquals(testPdf(3), files["Survey.pdf"])
+    }
+
+    @Test
+    fun onlyOtherContentIsAChangeOnDisk() = run {
+        val original = testPdf(20)
+        files["Survey.pdf"] = original
+        open("Survey.pdf")
+        val tab = store.state.value.active!!
+        dropTwoPages(20)
+        saveTargets += "Copy.pdf"
+        store.saveAs(tab)
+        until("the copy") { tab.name == "Copy.pdf" && !tab.editor.state.value.isModified }
+        assertEquals("Copy.pdf", tab.session.store.state.value.title)
+
+        repeat(2) { round ->
+            picker.time++
+            val edited = dropTwoPages(18 - 2 * round)
+            store.save(tab)
+            until("saving or a question") { !tab.editor.state.value.isModified || store.state.value.question != null }
+            assertNull(store.state.value.question)
+            assertContentEquals(edited, files["Copy.pdf"])
+        }
+        assertContentEquals(original, files["Survey.pdf"])
+
+        // New content counts though the time is the same, and stays unless it is given up on purpose.
+        val other = testPdf(3)
+        files["Copy.pdf"] = other
+        val edited = dropTwoPages(14)
+        repeat(2) {
+            store.save(tab)
+            until("the question") { store.state.value.question?.kind == Question.Kind.ChangedOnDisk }
+            store.state.value.question!!.answer(Answer.Cancel)
+            until("the question to go") { store.state.value.question == null }
+            assertTrue(tab.editor.state.value.isModified)
+            assertContentEquals(other, files["Copy.pdf"])
+        }
+        store.save(tab)
+        until("the question") { store.state.value.question?.kind == Question.Kind.ChangedOnDisk }
+        store.state.value.question!!.answer(Answer.Overwrite)
+        until("saving") { !tab.editor.state.value.isModified }
+        assertContentEquals(edited, files["Copy.pdf"])
+    }
+
+    @Test
+    fun aDraftOfAnOlderFileAsksBeforeReplacingTheNewerOne() {
+        val left = HashMap<String, ByteArray>()
+        run {
+            files["Survey.pdf"] = testPdf(20)
+            open("Survey.pdf")
+            dropTwoPages(20)
+            store.keepDrafts()
+            until("the draft") { drafts.files.size == 2 }
+            left += drafts.files
+        }
+        run(drafts = MemoryDrafts(left)) {
+            val newer = testPdf(3)
+            files["Survey.pdf"] = newer
+            store.recover()
+            until("the question") { store.state.value.question?.kind == Question.Kind.FoundOldDraft }
+            store.state.value.question!!.answer(Answer.Restore)
+            until("the document") { store.state.value.active?.editor?.state?.value?.canEdit == true }
+            assertTrue(tab.editor.state.value.isModified)
+            store.save(tab)
+            until("the question") { store.state.value.question?.kind == Question.Kind.ChangedOnDisk }
+            assertContentEquals(newer, files["Survey.pdf"])
+            store.state.value.question!!.answer(Answer.Cancel)
+        }
     }
 
     @Test
