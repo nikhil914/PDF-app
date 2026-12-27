@@ -30,6 +30,7 @@ An offline PDF reader and editor for desktop, Android and the web, built with Ko
 - A start page with the last file to go on with, recent files with previews, search and favourites, and tools that ask for a file and open straight into the task. All of it stays on the device
 - Settings for light, dark or the colours of the device, page colours, your name on comments, stylus, less motion and stored previews
 - A sample document to practise on
+- Text recognition for scans on desktop and Android, without the internet: it adds invisible text over the picture, so that search, selection, copying, redaction and AI questions work
 - Printing on desktop and Android, and sharing on Android
 - Reading aloud from the page on screen, from a word or only what is selected, with the words marked and the pages turned along. It goes on behind other tabs and, on Android, with the screen off
 - Summaries and answers about the open document from an AI model of your choice, with links to the pages they rest on
@@ -42,7 +43,7 @@ This is the only part of the app that uses the internet, and it is off until you
 - Keys are encrypted by Windows, or kept in the macOS keychain, the Linux password store (needs `secret-tool`) or the Android keystore. Without such a place the key is forgotten when the app closes.
 - Conversations are not stored.
 - Long documents are summed up in parts, which takes several requests. For a question, the app picks the pages that share words with it and says how many it read, so an answer can miss something that is worded differently.
-- Pages without text, such as scans, cannot be read yet.
+- Pages without text, such as scans, have to go through text recognition first.
 
 ## Reading aloud
 
@@ -79,6 +80,14 @@ Limits of the web and iOS versions:
 - Text boxes and stamps can be Latin, Greek or Cyrillic. Other letters are saved as question marks.
 - A browser does all work on one thread, so the page stands still during long edits.
 - For text the app's own font cannot show, such as a file name in Arabic, the web page loads a font from Google.
+
+Limits of text recognition:
+
+- It reads English and 46 other languages in Latin letters, Chinese and Japanese. Hindi, Arabic, Cyrillic, Greek and Korean are not read, and handwriting is unreliable.
+- Pages that lie on their side have to be turned first.
+- A page takes some seconds, and longer on a phone. You can go on reading and editing meanwhile.
+- It is not in the web and iOS versions.
+- Adding text to a signed file ends the validity of its signatures; the app asks first.
 
 Limits of the annotation tools:
 
@@ -120,9 +129,10 @@ For iOS, open `iosApp/xcode/PDFApp.xcodeproj` in Xcode 16 or newer.
 | `core/domain` | Geometry, layout, search, selection and undo models |
 | `core/pdf-engine` | The engine interfaces, PDFium for drawing and KitePDF for changing files |
 | `core/editing` | Edits to an open document: undo, unsaved changes and drafts |
-| `core/assist` | Interfaces for text recognition and AI helpers |
+| `core/assist` | Interfaces for text recognition and AI helpers, and the job that makes a document searchable |
+| `core/ocr` | Text recognition: finding lines, reading them, reading order |
 | `core/ai` | The AI helper: services, keys, choosing pages, page links |
-| `core/desktop` | Printing, voices and the single window on desktop |
+| `core/desktop` | Printing, voices, the single window and ONNX Runtime on desktop |
 | `core/speech` | Reading aloud: the order of the text, sentences, languages and playing them |
 | `core/data` | Recent files and settings |
 | `core/designsystem` | Theme, font, icons and shared components |
@@ -132,6 +142,8 @@ For iOS, open `iosApp/xcode/PDFApp.xcodeproj` in Xcode 16 or newer.
 | `webApp`, `iosApp` | The web page and the iOS app |
 
 PDF drawing uses [PDFium](https://pdfium.googlesource.com/pdfium/) through [Nucleus](https://github.com/NucleusFramework/Nucleus). Damaged files are rebuilt with [KitePDF](https://github.com/yuroyami/KitePDF).
+
+Text is recognized with the small [PP-OCRv6](https://github.com/PaddlePaddle/PaddleOCR) models, taken from the [RapidOCR](https://github.com/RapidAI/RapidOCR) package under the Apache License 2.0, and [ONNX Runtime](https://github.com/microsoft/onnxruntime) under the MIT License.
 
 The app is set in [Manrope](https://github.com/googlefonts/manrope) under the SIL Open Font License; see `core/designsystem/manrope-license.txt`.
 

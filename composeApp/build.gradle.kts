@@ -31,6 +31,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            api(project(":core:assist"))
             api(project(":core:data"))
             api(project(":core:designsystem"))
             api(project(":core:editing"))

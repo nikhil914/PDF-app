@@ -13,12 +13,14 @@ import io.github.nikhil914.pdfapp.domain.PagePattern
 import io.github.nikhil914.pdfapp.domain.PagePlan
 import io.github.nikhil914.pdfapp.domain.PdfPageSize
 import io.github.nikhil914.pdfapp.domain.PdfRect
+import io.github.nikhil914.pdfapp.domain.RedactionArea
 import io.github.nikhil914.pdfapp.domain.SearchQuery
 import io.github.nikhil914.pdfapp.domain.SourceId
 import io.github.nikhil914.pdfapp.domain.TextSearcher
 import io.github.nikhil914.pdfapp.domain.ViewRect
 import io.github.nikhil914.pdfapp.engine.PageEditException.Reason
 import io.github.nikhil914.pdfapp.engine.kite.KitePageEditor
+import io.github.nikhil914.pdfapp.engine.kite.KiteSecurity
 import io.github.nikhil914.pdfapp.engine.pdfium.PdfiumEngine
 import io.github.yuroyami.kitepdf.PdfDocument
 import io.github.yuroyami.kitepdf.PdfPermissions
@@ -298,6 +300,7 @@ class KitePageEditorTest {
         assertFalse(info.mayArrange || info.mayModify)
         val turned = PagePlan.of(info.pageSizes).let { it.rotate(it.ids(0), 1) }
         assertEquals(Reason.NotAllowed, assertFailsWith<PageEditException> { editor.arrange(DocumentFile(restricted), turned) }.reason)
+        assertEquals(Reason.NotAllowed, assertFailsWith<PageEditException> { editor.addHiddenText(DocumentFile(restricted), emptyMap()) }.reason)
         assertNotNull(editor.arrange(DocumentFile(restricted, "owner"), turned))
         Unit
     }
@@ -384,4 +387,42 @@ class KitePageEditorTest {
 
     private fun assertEquals(expected: Int, actual: Int, tolerance: Int) =
         assertTrue(abs(expected - actual) <= tolerance, "expected $expected, got $actual")
+
+    private fun hidden(vararg words: String) =
+        HiddenLine(words.mapIndexed { index, word -> HiddenWord(word, ViewRect(20f + 70 * index, 40f, 80f + 70 * index, 54f)) })
+
+    @Test
+    fun hiddenTextIsFoundWhereItWasReadButNotSeen() = runBlocking {
+        for (turn in listOf(0, 90, 180, 270)) {
+            val turned = editor.arrange(sample, plan.rotate(plan.ids(0), turn / 90))
+            val before = read(turned) { it.render(0, 400, 400).rgba to it.text(0).text }
+            val result = editor.addHiddenText(DocumentFile(turned), mapOf(0 to listOf(hidden("Küste", "漢字", "𠮷野", "l'été"))))
+            read(result) { document ->
+                assertContentEquals(before.first, document.render(0, 400, 400).rgba, "turned by $turn")
+                val text = document.text(0)
+                assertTrue(before.second.trim() in text.text, "the page lost text")
+                for ((index, word) in listOf("Küste", "漢字", "𠮷野", "l'été").withIndex()) {
+                    val hit = TextSearcher.compile(SearchQuery(word))!!.search(0, text).single()
+                    val box = CoordinateMapper(document.geometry(0), 1f).toView(hit.rects.reduce(PdfRect::union))
+                    assertEquals(20f + 70 * index, box.left, 1.5f, "$word turned by $turn: $box")
+                    assertEquals(80f + 70 * index, box.right, 1.5f, "$word turned by $turn: $box")
+                    assertEquals(40f, box.top, 1.5f, "$word turned by $turn: $box")
+                    assertEquals(54f, box.bottom, 1.5f, "$word turned by $turn: $box")
+                }
+                assertTrue("Küste 漢字 𠮷野 l'été" in text.text, text.text)
+            }
+        }
+    }
+
+    @Test
+    fun hiddenTextGoesWithRedaction() = runBlocking {
+        val scan = editor.addHiddenText(DocumentFile(simple("Typed")), mapOf(0 to listOf(hidden("Agent", "Miller", "resigned"))))
+        val area = RedactionArea(0, PdfRect(88f, 144f, 152f, 162f))
+        val result = KiteSecurity().redact(DocumentFile(scan), listOf(area))
+        read(result.bytes) { document ->
+            val text = document.text(0).text
+            assertFalse("Miller" in text, text)
+            assertTrue("Agent" in text && "resigned" in text && "Typed" in text, text)
+        }
+    }
 }

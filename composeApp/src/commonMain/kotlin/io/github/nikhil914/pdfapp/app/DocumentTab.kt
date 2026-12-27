@@ -1,6 +1,7 @@
 package io.github.nikhil914.pdfapp.app
 
 import io.github.nikhil914.pdfapp.assistant.AssistantStore
+import io.github.nikhil914.pdfapp.assist.TextRecognition
 import io.github.nikhil914.pdfapp.editing.DocumentEditor
 import io.github.nikhil914.pdfapp.editing.DraftOrigin
 import io.github.nikhil914.pdfapp.editing.tools.AnnotationTools
@@ -28,6 +29,8 @@ class DocumentTab internal constructor(
     val editor: DocumentEditor,
     val tools: AnnotationTools,
     val security: SecurityStore,
+    /** Null where the app cannot read scans. */
+    val recognition: TextRecognition?,
     assistant: (DocumentTab) -> AssistantStore?,
     internal var version: String?,
     /** The version of the file that is on disk, if it is a known one. Bookmarks are remembered only for that one. */

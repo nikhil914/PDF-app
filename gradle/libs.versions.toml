@@ -13,6 +13,9 @@ kitepdf = "0.15.0"
 kotlin = "2.5.0"
 kotlinx-browser = "0.6.1"
 nucleus-pdfium = "3.1.0-dev-202612111349"
+onnxruntime = "1.32.0"
+onnxruntime-macIntel = "1.23.2"
+rapidocr = "3.10.1"
 serialization = "1.13.0"
 
 [libraries]
@@ -32,6 +35,8 @@ jna-platform = { module = "net.java.dev.jna:jna-platform", version.ref = "jna" }
 kotlinx-browser = { module = "org.jetbrains.kotlinx:kotlinx-browser", version.ref = "kotlinx-browser" }
 kitepdf-pdf = { module = "io.github.yuroyami:kitepdf-pdf", version.ref = "kitepdf" }
 nucleus-pdfium = { module = "dev.nucleusframework:nucleus.pdfium", version.ref = "nucleus-pdfium" }
+onnxruntime-android = { module = "com.microsoft.onnxruntime:onnxruntime-android", version.ref = "onnxruntime" }
+onnxruntime-java = { module = "com.microsoft.onnxruntime:onnxruntime", version.ref = "onnxruntime" }
 serialization-core = { module = "org.jetbrains.kotlinx:kotlinx-serialization-core", version.ref = "serialization" }
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
 

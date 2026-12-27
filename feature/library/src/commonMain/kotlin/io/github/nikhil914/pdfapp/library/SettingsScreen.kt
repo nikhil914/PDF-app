@@ -352,6 +352,8 @@ private val LICENCES = listOf(
     "Kotlin, kotlinx.coroutines, kotlinx.serialization" to "Apache License 2.0",
     "Compose Multiplatform, AndroidX" to "Apache License 2.0",
     "Skia" to "BSD 3-Clause",
+    "ONNX Runtime" to "MIT License",
+    "PP-OCRv6 models by PaddlePaddle, RapidOCR" to "Apache License 2.0",
     "Java Native Access" to "Apache License 2.0",
     "Manrope" to "SIL Open Font License 1.1",
     "Dancing Script" to "SIL Open Font License 1.1",

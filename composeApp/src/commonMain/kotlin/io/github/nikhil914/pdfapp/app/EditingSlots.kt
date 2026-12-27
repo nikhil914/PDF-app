@@ -37,6 +37,7 @@ import io.github.nikhil914.pdfapp.app.resources.not_saved
 import io.github.nikhil914.pdfapp.app.resources.pages
 import io.github.nikhil914.pdfapp.app.resources.protect_menu
 import io.github.nikhil914.pdfapp.app.resources.read_aloud
+import io.github.nikhil914.pdfapp.app.resources.recognize_text
 import io.github.nikhil914.pdfapp.app.resources.redo
 import io.github.nikhil914.pdfapp.app.resources.redo_what
 import io.github.nikhil914.pdfapp.app.resources.save
@@ -169,6 +170,7 @@ internal fun editingSlots(
             else -> null
         },
         toolRow = {
+            tab.recognition?.let { RecognitionStrip(it) }
             SecurityRow(tab, session)
             BoxWithConstraints { SecurityDialogs(tab.security, store.files, isPhone(maxWidth)) }
         },
@@ -275,6 +277,9 @@ private fun FileMenu(tab: DocumentTab, session: ReaderSession, store: AppStore, 
         MenuEntry(stringResource(Res.string.side_by_side_menu), AppIcons.SideBySide, { pairing = true })
     } else {
         entry(stringResource(Res.string.leave_side_by_side), AppIcons.SideBySide) { store.sideBySide.close() }
+    }
+    if (tab.recognition != null) {
+        entry(stringResource(Res.string.recognize_text), AppIcons.RecognizeText, editor.canEdit) { it.recognition?.start() }
     }
     for (action in actions) entry(action.label, action.icon, action = action.run)
     entry(stringResource(Res.string.save), AppIcons.Save, editor.isModified, store::save)

@@ -18,6 +18,8 @@ import io.github.nikhil914.pdfapp.engine.kite.KitePageEditor
 import io.github.nikhil914.pdfapp.engine.kite.KiteSecurity
 import io.github.nikhil914.pdfapp.engine.kite.Pkcs12Reader
 import io.github.nikhil914.pdfapp.engine.pdfium.PdfiumEngine
+import io.github.nikhil914.pdfapp.ocr.OnnxJavaRuntime
+import io.github.nikhil914.pdfapp.ocr.bundledOcr
 import io.github.nikhil914.pdfapp.security.SecurityTools
 import io.github.nikhil914.pdfapp.security.SignatureBook
 import kotlinx.coroutines.CoroutineScope
@@ -67,6 +69,8 @@ class PdfApplication : Application() {
             today = { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date()) },
             previews = Previews(FileDraftStorage(cacheDir.resolve("previews"))),
             speech = SpeechTools(DeviceSpeech(this), FileTextStorage(filesDir.resolve("speech.json"))),
+            // The slower cores of a phone would hold up the fast ones.
+            ocr = bundledOcr(OnnxJavaRuntime((Runtime.getRuntime().availableProcessors() / 2).coerceIn(1, 4))),
         ).also { store ->
             store.recover()
             readAloud = store.narrator?.let { ReadAloud(this, it, scope) }

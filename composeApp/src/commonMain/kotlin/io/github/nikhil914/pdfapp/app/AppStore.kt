@@ -2,6 +2,9 @@ package io.github.nikhil914.pdfapp.app
 
 import io.github.nikhil914.pdfapp.ai.AiConnections
 import io.github.nikhil914.pdfapp.app.resources.Res
+import io.github.nikhil914.pdfapp.assist.OcrProvider
+import io.github.nikhil914.pdfapp.assist.RecognitionTools
+import io.github.nikhil914.pdfapp.assist.TextRecognition
 import io.github.nikhil914.pdfapp.data.Appearance
 import io.github.nikhil914.pdfapp.data.HomeSettings
 import io.github.nikhil914.pdfapp.data.Library
@@ -134,7 +137,11 @@ class AppStore(
     val previews: Previews? = null,
     /** Null where nothing can be read aloud. */
     speech: SpeechTools? = null,
+    /** Null where the app cannot read scans. */
+    ocr: OcrProvider? = null,
 ) {
+    private val recognition = ocr?.let { RecognitionTools(it, engine, editor) }
+
     /** The page organizers that are open, over a document or for a new file. */
     val organizers = Organizers(engine, editor, files, this, scope, today)
     val narrator: Narrator? = speech?.let { Narrator(it.engine, it.storage, scope) }
@@ -617,6 +624,7 @@ class AppStore(
             editor = editor,
             tools = toolbox.tools(editor),
             security = security.storeFor(editor, CoroutineScope(scope.coroutineContext + toolsJob)),
+            recognition = recognition?.let { TextRecognition(editor, it, CoroutineScope(scope.coroutineContext + toolsJob)) },
             assistant = { tab ->
                 ai?.let { assistantFor(tab, it, CoroutineScope(scope.coroutineContext + toolsJob)) { state.value.sessionOf(tab) } }
             },
