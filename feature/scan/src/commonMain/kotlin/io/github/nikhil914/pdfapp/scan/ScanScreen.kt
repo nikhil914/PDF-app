@@ -7,17 +7,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -38,7 +34,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -48,6 +43,7 @@ import io.github.nikhil914.pdfapp.designsystem.EmptyState
 import io.github.nikhil914.pdfapp.designsystem.IconAction
 import io.github.nikhil914.pdfapp.designsystem.OnBack
 import io.github.nikhil914.pdfapp.designsystem.Space
+import io.github.nikhil914.pdfapp.designsystem.ToolButton
 import io.github.nikhil914.pdfapp.designsystem.ToolFamily
 import io.github.nikhil914.pdfapp.scan.resources.Res
 import io.github.nikhil914.pdfapp.scan.resources.add_camera
@@ -61,6 +57,7 @@ import io.github.nikhil914.pdfapp.scan.resources.discard_one
 import io.github.nikhil914.pdfapp.scan.resources.discard_title
 import io.github.nikhil914.pdfapp.scan.resources.empty_text
 import io.github.nikhil914.pdfapp.scan.resources.empty_title
+import io.github.nikhil914.pdfapp.scan.resources.filters
 import io.github.nikhil914.pdfapp.scan.resources.keep
 import io.github.nikhil914.pdfapp.scan.resources.making
 import io.github.nikhil914.pdfapp.scan.resources.ok
@@ -181,25 +178,21 @@ private fun ColumnScope.NoPages(store: ScanStore) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColumnScope.ScannedPages(store: ScanStore, state: ScanState) {
     ScanGrid(store, state.pages, Modifier.weight(1f).fillMaxWidth())
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-        FlowRow(
-            Modifier.fillMaxWidth().padding(Space.Large, Space.Small),
-            horizontalArrangement = Arrangement.spacedBy(Space.Medium, Alignment.CenterHorizontally),
+        Row(
+            Modifier.fillMaxWidth().padding(Space.XSmall),
+            horizontalArrangement = Arrangement.spacedBy(Space.Small, Alignment.CenterHorizontally),
         ) {
-            if (store.hasCamera) AddButton(AppIcons.Scan, stringResource(Res.string.add_camera), store::addFromCamera)
-            AddButton(AppIcons.Pictures, stringResource(Res.string.add_photos), store::addPhotos)
+            val button = Modifier.weight(1f, fill = false).widthIn(min = 104.dp)
+            if (store.hasCamera) ToolButton(AppIcons.Scan, stringResource(Res.string.add_camera), store::addFromCamera, button)
+            ToolButton(AppIcons.Pictures, stringResource(Res.string.add_photos), store::addPhotos, button)
+            // The filters stand below the page they are for.
+            ToolButton(AppIcons.Filters, stringResource(Res.string.filters), { store.show(state.pages.first().id) }, button)
         }
     }
-}
-
-@Composable
-private fun AddButton(icon: ImageVector, label: String, onClick: () -> Unit) = OutlinedButton(onClick) {
-    Icon(icon, null, Modifier.padding(end = Space.Small).size(20.dp))
-    Text(label)
 }
 
 @Composable
