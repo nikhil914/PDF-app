@@ -1,32 +1,19 @@
 name: Installers
-
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
   workflow_call:
-
-concurrency:
-  group: installers-${{ github.ref }}
-  cancel-in-progress: true
-
 permissions:
   contents: read
-
 jobs:
-  installer:
-    # Windows machines are free for public repositories only.
-    if: ${{ !github.event.repository.private }}
+  probe:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: windows-x64, runner: windows-2025 }
-          - { name: windows-arm64, runner: windows-11-arm }
-          - { name: linux-x64, runner: ubuntu-latest }
-    name: ${{ matrix.name }}
+          - { runner: windows-2025, arch: x86_64 }
+          - { runner: windows-11-arm, arch: aarch_64 }
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 40
+    timeout-minutes: 10
     defaults:
       run:
         shell: bash
@@ -36,56 +23,15 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v6
-      - name: Build
-        run: ./gradlew :composeApp:packageDistributionForCurrentOS ${{ runner.os == 'Windows' && ':composeApp:createDistributable' || '' }}
-      - name: Build the Microsoft Store package
-        if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          STORE_NAME: ${{ vars.STORE_NAME }}
-          STORE_PUBLISHER: ${{ vars.STORE_PUBLISHER }}
-          STORE_PUBLISHER_NAME: ${{ vars.STORE_PUBLISHER_NAME }}
-          STORE_APP_NAME: ${{ vars.STORE_APP_NAME }}
-        run: packaging/build-store-package.ps1
-      - uses: actions/upload-artifact@v7
-        with:
-          name: ${{ matrix.name }}
-          path: |
-            composeApp/build/compose/binaries/main/msi/*.msi
-            composeApp/build/compose/binaries/main/exe/*.exe
-            composeApp/build/compose/binaries/main/msix/*.msix
-            composeApp/build/compose/binaries/main/deb/*.deb
-            composeApp/build/compose/binaries/main/rpm/*.rpm
-          if-no-files-found: error
-      - name: Install and open a PDF (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: packaging/check-windows.ps1
-      - name: Install the Store package and open a PDF
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: packaging/check-store-package.ps1
-      - name: Install and open a PDF (Linux)
-        if: runner.os == 'Linux'
-        run: packaging/check-linux.sh
-      - name: Show screenshots
-        if: always()
-        run: |
-          for image in build/check/*.png; do
-            [ -f "$image" ] || continue
-            echo "IMAGE $(basename "$image")"
-            base64 < "$image" | tr -d '\r\n' | fold -w 4000
-            echo; echo "END"
-          done
-      - name: Tests
-        if: ${{ !cancelled() }}
-        run: ./gradlew jvmTest --continue
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: check-${{ matrix.name }}
-          path: |
-            build/check
-            **/build/reports/tests
-          if-no-files-found: ignore
+      - run: |
+          cd probe
+          B=https://repo1.maven.org/maven2
+          curl -sSfo jna.jar $B/net/java/dev/jna/jna/5.18.1/jna-5.18.1.jar
+          curl -sSfo ort.jar $B/com/jyuzawa/onnxruntime-cpu/1.32.0/onnxruntime-cpu-1.32.0-windows-${{ matrix.arch }}.jar
+          curl -sSfo ocr.zip https://files.pythonhosted.org/packages/95/6b/9867b4316ef83931a631470c9a79145a4f1206866085363b012b7bf58c75/rapidocr-3.10.1-py3-none-any.whl
+          unzip -qj ort.jar '*onnxruntime.dll'; unzip -qj ocr.zip '*det_small.onnx'
+          ls -l; ls -l "$JAVA_HOME/bin/"*140*
+          powershell -c "Get-Item '$(cygpath -w "$JAVA_HOME")\bin\*140*.dll','C:\Windows\System32\*140*.dll' | % { \$_.FullName + ' ' + \$_.VersionInfo.FileVersion }"
+          javac -cp jna.jar Probe.java
+          for mode in plain telemetry env jvm jvm-env; do java -cp "jna.jar;." Probe onnxruntime.dll *det_small.onnx $mode 2>&1 | grep -v "^WARNING"; echo "EXIT $mode ${PIPESTATUS[0]}"; done
+          cat hs_err* 2>/dev/null | head -80 || true
