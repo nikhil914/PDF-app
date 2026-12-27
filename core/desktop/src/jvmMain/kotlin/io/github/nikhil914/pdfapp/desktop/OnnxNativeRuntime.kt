@@ -166,14 +166,14 @@ private class OnnxApi(library: NativeLibrary) {
     }
 
     fun check(call: Call, vararg arguments: Any?) {
-        System.err.println("call $call"); System.err.flush()
+        if (System.getProperty("skip").orEmpty().split(",").contains(call.name)) return
         val status = function(call).invokePointer(arguments) ?: return
         val message = function(Call.GetErrorMessage).invokePointer(arrayOf(status)).getString(0, "UTF-8")
         release(Call.ReleaseStatus, status)
         error(message)
     }
 
-    fun release(call: Call, pointer: Pointer) { System.err.println("release $call"); System.err.flush(); function(call).invokeVoid(arrayOf(pointer)) }
+    fun release(call: Call, pointer: Pointer) { if (System.getProperty("skip").orEmpty().split(",").contains(call.name)) return; function(call).invokeVoid(arrayOf(pointer)) }
 
     private fun function(call: Call): Function =
         Function.getFunction(table.getPointer(call.index.toLong() * Native.POINTER_SIZE), Function.C_CONVENTION, "UTF-8")

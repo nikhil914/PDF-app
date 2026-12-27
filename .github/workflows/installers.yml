@@ -17,18 +17,14 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - run: |
-          cd probe
-          B=https://repo1.maven.org/maven2
-          curl -sSfo jna.jar $B/net/java/dev/jna/jna/5.18.1/jna-5.18.1.jar
-          curl -sSfo ort.jar $B/com/jyuzawa/onnxruntime-cpu/1.32.0/onnxruntime-cpu-1.32.0-windows-x86_64.jar
-          curl -sSfo ocr.zip https://files.pythonhosted.org/packages/95/6b/9867b4316ef83931a631470c9a79145a4f1206866085363b012b7bf58c75/rapidocr-3.10.1-py3-none-any.whl
-          jar xf ort.jar; jar xf ocr.zip; find . -name onnxruntime.dll -exec cp {} . ';'; find . -name '*det_small.onnx' -exec cp {} . ';'
-          javac -cp jna.jar Probe.java
-          for mode in plain name; do java -cp "jna.jar;." Probe onnxruntime.dll *det_small.onnx $mode 2>&1 | tail -8; echo "EXIT $mode ${PIPESTATUS[0]}"; done
       - uses: gradle/actions/setup-gradle@v6
       - run: |
           ./gradlew -q :core:desktop:printClasspath > cp.txt; CP=$(grep CLASSPATH cp.txt | cut -d' ' -f2- | tr -d '\r')
           cd core/desktop
-          for m in bad read "bad read"; do java -cp "$CP" io.github.nikhil914.pdfapp.desktop.MainKt $m 2>&1 | uniq -c | cut -c1-160 | (head -60; echo ...; tail -12); echo "EXIT $m ${PIPESTATUS[0]}"; done
-          ls hs_err* 2>/dev/null && grep -aE "^#|^C |^j |^J |^V " hs_err* | head -60 || true
+          M=io.github.nikhil914.pdfapp.desktop.MainKt
+          for skip in none none AllocatorFree DisableTelemetryEvents DisableCpuMemArena DisableMemPattern SetIntraOpNumThreads ReleaseMemoryInfo ReleaseSession SessionGetModelMetadata; do
+            [ $skip = SessionGetModelMetadata ] && continue
+            java -Dskip=$skip -cp "$CP" $M read > out.txt 2>&1 && c=0 || c=$?; echo "EXIT $skip $c $(tail -1 out.txt)"
+          done
+          "/c/Program Files (x86)/Windows Kits/10/Debuggers/x64/cdb.exe" -o -y 'srv*D:\symbols*https://msdl.microsoft.com/download/symbols' -c "sxd av;sxd *;g;.lastevent;.exr -1;.ecxr;kn 60;lm;q" "$(cygpath -w "$JAVA_HOME")\bin\java.exe" -cp "$CP" $M read > dbg.txt 2>&1 || true
+          grep -vE "^ModLoad|^CLASSPATH" dbg.txt | tail -230 | cut -c1-200 | sed 's/^/DBG /'
