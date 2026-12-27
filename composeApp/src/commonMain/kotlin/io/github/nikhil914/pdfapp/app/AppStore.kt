@@ -2,6 +2,9 @@ package io.github.nikhil914.pdfapp.app
 
 import io.github.nikhil914.pdfapp.ai.AiConnections
 import io.github.nikhil914.pdfapp.app.resources.Res
+import io.github.nikhil914.pdfapp.assist.OcrProvider
+import io.github.nikhil914.pdfapp.assist.RecognitionTools
+import io.github.nikhil914.pdfapp.assist.TextRecognition
 import io.github.nikhil914.pdfapp.data.Appearance
 import io.github.nikhil914.pdfapp.data.HomeSettings
 import io.github.nikhil914.pdfapp.data.Library
@@ -121,7 +124,11 @@ class AppStore(
     today: () -> String,
     /** Null where files cannot be opened again, which leaves the start page without them. */
     val previews: Previews? = null,
+    /** Null where the app cannot read scans. */
+    ocr: OcrProvider? = null,
 ) {
+    private val recognition = ocr?.let { RecognitionTools(it, engine, editor) }
+
     /** The page organizers that are open, over a document or for a new file. */
     val organizers = Organizers(engine, editor, files, this, scope, today)
     private val mutableState = MutableStateFlow(AppState())
@@ -574,6 +581,7 @@ class AppStore(
             editor = editor,
             tools = toolbox.tools(editor),
             security = security.storeFor(editor, CoroutineScope(scope.coroutineContext + toolsJob)),
+            recognition = recognition?.let { TextRecognition(editor, it, CoroutineScope(scope.coroutineContext + toolsJob)) },
             assistant = { tab -> ai?.let { assistantFor(tab, it, CoroutineScope(scope.coroutineContext + toolsJob)) } },
             // An edited copy of an older file must not replace the newer one without a question.
             version = if (changed && draft.originChanged) OTHER_VERSION else if (location == SAMPLE) null else files.version(location),

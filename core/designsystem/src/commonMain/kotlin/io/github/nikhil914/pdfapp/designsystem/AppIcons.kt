@@ -73,6 +73,7 @@ object AppIcons {
     val Redact = lineIcon("redact", "M4 6H20 M4 18H13", solid = "M4 9.5H20V14.5H4Z")
     val Display = lineIcon("display", "M3.5 18L8 6L12.5 18 M5 14H11 M14.5 14.8a2.9 3.1 0 1 0 5.8 0a2.9 3.1 0 1 0 -5.8 0 M20.3 11.5V18")
     val Ask = lineIcon("ask", "M11 4L12.8 9.2L18 11L12.8 12.8L11 18L9.2 12.8L4 11L9.2 9.2Z M18.5 15.5V20.5 M16 18H21")
+    val RecognizeText = lineIcon("recognize text", "M4 8V4H8 M16 4H20V8 M20 16V20H16 M8 20H4V16 M8.5 9.5V8.5H15.5V9.5 M12 8.5V15.5 M10.5 15.5H13.5")
     val Settings = lineIcon("settings", "M4 7H12 M17 7H20 M4 17H7 M12 17H20 M12 7a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0 M7 17a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0")
 
     // Pages

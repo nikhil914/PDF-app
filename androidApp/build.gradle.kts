@@ -17,17 +17,24 @@ android {
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = 1
         versionName = "0.1.0"
+        // Only old emulators still need 32-bit x86, and text recognition would add 43 MB for them.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
     }
+
+    // Keeps the APK small; the libraries for text recognition are large.
+    packaging { jniLibs { useLegacyPackaging = true } }
 }
 
 dependencies {
     implementation(project(":composeApp"))
+    implementation(project(":core:ocr"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.compose.foundation)
     implementation(libs.coroutines.android)
+    implementation(libs.onnxruntime.android)
 }

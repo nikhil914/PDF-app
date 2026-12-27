@@ -35,6 +35,7 @@ import io.github.nikhil914.pdfapp.app.resources.mark_up
 import io.github.nikhil914.pdfapp.app.resources.not_saved
 import io.github.nikhil914.pdfapp.app.resources.pages
 import io.github.nikhil914.pdfapp.app.resources.protect_menu
+import io.github.nikhil914.pdfapp.app.resources.recognize_text
 import io.github.nikhil914.pdfapp.app.resources.redo
 import io.github.nikhil914.pdfapp.app.resources.redo_what
 import io.github.nikhil914.pdfapp.app.resources.save
@@ -138,6 +139,7 @@ internal fun editingSlots(
             else -> null
         },
         toolRow = {
+            tab.recognition?.let { RecognitionStrip(it) }
             SecurityRow(tab)
             BoxWithConstraints { SecurityDialogs(tab.security, store.files, WidthClass.of(maxWidth) == WidthClass.Compact) }
         },
@@ -229,6 +231,9 @@ private fun FileMenu(tab: DocumentTab, store: AppStore, actions: List<TabAction>
         enabled = enabled,
     )
     if (tab.assistant != null) entry(stringResource(Res.string.ask_ai_menu), AppIcons.Ask) { it.assistant?.toggle() }
+    if (tab.recognition != null) {
+        entry(stringResource(Res.string.recognize_text), AppIcons.RecognizeText, editor.canEdit) { it.recognition?.start() }
+    }
     for (action in actions) entry(action.label, action.icon, action = action.run)
     entry(stringResource(Res.string.save), AppIcons.Save, editor.isModified, store::save)
     entry(stringResource(Res.string.save_as), AppIcons.Document, action = store::saveAs)

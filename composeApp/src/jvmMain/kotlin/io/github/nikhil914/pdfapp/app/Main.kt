@@ -32,6 +32,7 @@ import io.github.nikhil914.pdfapp.ai.UrlConnectionHttp
 import io.github.nikhil914.pdfapp.data.FileTextStorage
 import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.designsystem.AppIcons
+import io.github.nikhil914.pdfapp.desktop.OnnxNativeRuntime
 import io.github.nikhil914.pdfapp.desktop.SingleInstance
 import io.github.nikhil914.pdfapp.desktop.desktopSecrets
 import io.github.nikhil914.pdfapp.editing.Drafts
@@ -42,6 +43,7 @@ import io.github.nikhil914.pdfapp.engine.kite.KiteSecurity
 import io.github.nikhil914.pdfapp.engine.kite.Pkcs12Reader
 import io.github.nikhil914.pdfapp.engine.pdfium.PdfiumEngine
 import io.github.nikhil914.pdfapp.library.HomeTool
+import io.github.nikhil914.pdfapp.ocr.bundledOcr
 import io.github.nikhil914.pdfapp.reader.FitMode
 import io.github.nikhil914.pdfapp.reader.ReaderAction
 import io.github.nikhil914.pdfapp.reader.SidebarTab
@@ -96,6 +98,8 @@ fun main(args: Array<String>) {
         now = System::currentTimeMillis,
         today = { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date()) },
         previews = Previews(FileDraftStorage(dataFolder().resolve("previews"))),
+        // One processor stays free for the window.
+        ocr = bundledOcr(OnnxNativeRuntime((Runtime.getRuntime().availableProcessors() - 1).coerceAtLeast(1))),
     )
     val printing = PrintController(engine, scope, store::fail)
 
@@ -202,6 +206,7 @@ private fun FrameWindowScope.AppMenu(store: AppStore, state: AppState, onPrint: 
             Item("Find…", enabled = open, shortcut = shortcut(Key.F)) {
                 session?.store?.dispatch(ReaderAction.ShowSidebar(SidebarTab.Search))
             }
+            Item("Recognize text in scans", enabled = editor?.canEdit == true && organizer == null) { tab?.recognition?.start() }
             Item("Ask AI…", enabled = open && organizer == null) { tab?.assistant?.toggle() }
         }
         Menu("View", mnemonic = 'V') {

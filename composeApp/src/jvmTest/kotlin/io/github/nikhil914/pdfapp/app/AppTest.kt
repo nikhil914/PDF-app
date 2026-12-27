@@ -17,18 +17,24 @@ import io.github.nikhil914.pdfapp.ai.SecretStore
 import io.github.nikhil914.pdfapp.annotator.Annotator
 import io.github.nikhil914.pdfapp.annotator.CommentFormat
 import io.github.nikhil914.pdfapp.assist.AnswerPart
+import io.github.nikhil914.pdfapp.assist.RecognitionState
 import io.github.nikhil914.pdfapp.data.Appearance
 import io.github.nikhil914.pdfapp.data.HomeSettings
 import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.data.TextStorage
 import io.github.nikhil914.pdfapp.data.ThemeChoice
 import io.github.nikhil914.pdfapp.designsystem.BackStack
+import io.github.nikhil914.pdfapp.desktop.OnnxNativeRuntime
 import io.github.nikhil914.pdfapp.domain.AnnotationShape
 import io.github.nikhil914.pdfapp.domain.BoxKind
 import io.github.nikhil914.pdfapp.domain.InkPoint
 import io.github.nikhil914.pdfapp.domain.LayoutMode
+import io.github.nikhil914.pdfapp.domain.NewPage
 import io.github.nikhil914.pdfapp.domain.PageMap
+import io.github.nikhil914.pdfapp.domain.PageOrigin
 import io.github.nikhil914.pdfapp.domain.PagePattern
+import io.github.nikhil914.pdfapp.domain.PagePlan
+import io.github.nikhil914.pdfapp.domain.PdfPageSize
 import io.github.nikhil914.pdfapp.domain.PdfRect
 import io.github.nikhil914.pdfapp.domain.ProtectionSettings
 import io.github.nikhil914.pdfapp.domain.ReadingMode
@@ -36,6 +42,7 @@ import io.github.nikhil914.pdfapp.domain.RedactionArea
 import io.github.nikhil914.pdfapp.domain.SearchQuery
 import io.github.nikhil914.pdfapp.domain.SignatureArt
 import io.github.nikhil914.pdfapp.domain.SignatureVerdict
+import io.github.nikhil914.pdfapp.domain.SourceId
 import io.github.nikhil914.pdfapp.domain.bounds
 import io.github.nikhil914.pdfapp.editing.DraftStorage
 import io.github.nikhil914.pdfapp.editing.Drafts
@@ -48,6 +55,7 @@ import io.github.nikhil914.pdfapp.engine.kite.KiteSecurity
 import io.github.nikhil914.pdfapp.engine.kite.Pkcs12Reader
 import io.github.nikhil914.pdfapp.engine.pdfium.PdfiumEngine
 import io.github.nikhil914.pdfapp.library.HomeTool
+import io.github.nikhil914.pdfapp.ocr.bundledOcr
 import io.github.nikhil914.pdfapp.reader.FitMode
 import io.github.nikhil914.pdfapp.reader.ReaderAction
 import io.github.nikhil914.pdfapp.reader.SidebarTab
@@ -197,6 +205,7 @@ class AppTest {
             now = { 1L },
             today = { "26 Dec 2026" },
             previews = Previews(pictures),
+            ocr = bundledOcr(OnnxNativeRuntime(threads = 2)),
         )
         val scene = ImageComposeScene(width, height, Density(density), scope.coroutineContext) {
             App(store, library, onOpenUri = opened::add, onCopy = copied::add, dark = dark, back = back)
@@ -210,9 +219,9 @@ class AppTest {
             return scene.render(time)
         }
 
-        suspend fun until(what: String, condition: () -> Boolean) {
+        suspend fun until(what: String, seconds: Int = 20, condition: () -> Boolean) {
             try {
-                withTimeout(20_000) {
+                withTimeout(seconds * 1000L) {
                     while (!condition()) {
                         frame().close()
                         delay(5)
@@ -1248,6 +1257,72 @@ class AppTest {
         assertTrue("Jane" !in session.store.state.value.content.getValue(0).text.text)
         assertTrue(!tab.editor.state.value.canUndo)
         capture("redacted")
+    }
+
+    /** Two pages that hold only the picture of a page, which is tilted a little. */
+    private suspend fun scan(): ByteArray {
+        val picture = SourceId(1)
+        val pages = List(2) { NewPage(PageOrigin.Picture(picture), PdfPageSize(432f, 252f)) }
+        val file = DocumentFile(File("../core/ocr/src/jvmTest/resources/scan.jpg").readBytes())
+        return KitePageEditor().arrange(null, PagePlan.Empty.insert(0, pages), mapOf(picture to file))
+    }
+
+    private fun Harness.search(words: String) = session.store.dispatch(ReaderAction.Search(SearchQuery(words)))
+
+    @Test
+    fun scansBecomeSearchableAndCanBeRedacted() = run {
+        files["Scan.pdf"] = scan()
+        open("Scan.pdf")
+        val tab = store.state.value.active!!
+        val recognition = assertNotNull(tab.recognition)
+        until("the document to be read") { tab.editor.state.value.canEdit }
+        search("harbour")
+        until("the search to finish") { !session.store.state.value.search.running }
+        assertEquals(0, session.store.state.value.search.hits.size)
+
+        val scanned = session
+        recognition.start()
+        until("the first page to be read") { recognition.state.value is RecognitionState.Reading }
+        capture("recognition-progress")
+        until("the recognized text", seconds = 90) { recognition.state.value is RecognitionState.Finished }
+        assertEquals(RecognitionState.Finished("Text recognized on 2 pages. You can search and copy it now."), recognition.state.value)
+        until("the searchable version") { session !== scanned }
+        session.store.dispatch(ReaderAction.ShowSidebar(SidebarTab.Search))
+        search("harbour")
+        until("the search to finish") { session.store.state.value.search.let { it.hits.isNotEmpty() && !it.running } }
+        val hits = session.store.state.value.search.hits
+        assertEquals(listOf(0, 0, 1, 1), hits.map { it.page })
+        capture("recognition-search")
+        recognition.dismiss()
+
+        val searchable = session
+        tab.security.mark(hits.flatMap { hit -> hit.rects.map { RedactionArea(hit.page, it, line = true) } })
+        tab.security.redact()
+        until("the redacted version") { session !== searchable && session.store.state.value.content[0] != null }
+        val left = session.store.state.value.content.getValue(0).text.text
+        assertTrue("arbour" !in left && "lighthouse" !in left && "coast" in left, left)
+        tab.security.show(null)
+        capture("recognition-redacted")
+
+        store.save(tab)
+        until("saving") { !tab.editor.state.value.isModified }
+        val saved = PdfiumEngine().open(files.getValue("Scan.pdf"), null)
+        assertTrue("arbour" !in saved.text(1).text && "Survey 1957" in saved.text(1).text)
+        saved.close()
+    }
+
+    @Test
+    fun recognitionFitsAPhone() = run(width = 1080, height = 2200, density = 2.6f) {
+        files["Scan.pdf"] = scan()
+        open("Scan.pdf")
+        val tab = store.state.value.active!!
+        until("the document to be read") { tab.editor.state.value.canEdit }
+        assertNotNull(tab.recognition).start()
+        until("the first page to be read") { tab.recognition?.state?.value is RecognitionState.Reading }
+        capture("phone-recognition")
+        tab.recognition?.stop()
+        until("the recognition to stop", seconds = 60) { tab.recognition?.state?.value is RecognitionState.Finished }
+        capture("phone-recognition-stopped")
     }
 
     @Test

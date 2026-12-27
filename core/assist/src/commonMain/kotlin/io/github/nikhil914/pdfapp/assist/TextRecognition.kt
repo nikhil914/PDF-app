@@ -177,7 +177,7 @@ class TextRecognition(private val editor: DocumentEditor, private val tools: Rec
     }
 
     private fun report(written: Int, read: Int, total: Int, changed: Int = 0): String = buildList {
-        add(if (written == 0) "No text was found." else "Text recognized on ${pages(written)}. You can search and copy it now.")
+        add(if (written == 0) "No new text was found." else "Text recognized on ${pages(written)}. You can search and copy it now.")
         val empty = read - written - changed
         if (written > 0 && empty > 0) add("No text was found on ${pages(empty)}.")
         if (changed > 0) add("${pages(changed)} changed meanwhile and ${if (changed == 1) "was" else "were"} left out.")
