@@ -1,7 +1,20 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
+
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use(::load)
+}
+
+/** From the environment on GitHub, from local.properties elsewhere. See docs/android-release.md. */
+fun signingValue(name: String): String? =
+    (providers.environmentVariable(name).orNull ?: localProperties.getProperty(name))?.takeIf { it.isNotBlank() }
+
+val uploadKey = signingValue("RELEASE_KEYSTORE_FILE")
 
 android {
     namespace = "io.github.nikhil914.pdfapp"
@@ -19,6 +32,27 @@ android {
         versionName = "0.1.0"
         // Only old emulators still need 32-bit x86, and text recognition would add 43 MB for them.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
+    }
+
+    signingConfigs {
+        if (uploadKey != null) {
+            create("release") {
+                storeFile = rootProject.file(uploadKey)
+                storePassword = signingValue("RELEASE_KEYSTORE_PASSWORD")
+                keyAlias = signingValue("RELEASE_KEY_ALIAS")
+                keyPassword = signingValue("RELEASE_KEY_PASSWORD") ?: storePassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Without the upload key the files stay unsigned.
+            signingConfig = signingConfigs.findByName("release")
+        }
     }
 
     compileOptions {
