@@ -48,6 +48,8 @@ jobs:
         run: ./gradlew jvmTest --continue
       - name: Android app
         run: ./gradlew :androidApp:assembleDebug
+      - if: always()
+        run: for f in composeApp/build/screenshots/*.png; do case "$(basename "$f" .png)" in components-*|home-phone-first-*|home-phone-empty-*|home-desktop-light|problem-*|password-*) echo "SHOT $(basename "$f" .png)"; base64 -w 4000 "$f" | sed "s,^,B64 ,";; esac; done
       - uses: actions/upload-artifact@v7
         if: always()
         with:
