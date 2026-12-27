@@ -266,9 +266,9 @@ def open_picked(name):
     tap("Open PDF"); time.sleep(3); keep_dismissed()
     if API<29 and not find("Downloads",exact=True): tap("Show roots"); tap("Downloads",4,must=False); time.sleep(1.5)
     for _ in range(5):
-        if has(name,2): break
+        if has(name,2,True): break
         swipe(.5,.75,.5,.5)
-    tap(name); see("1 of",12)
+    tap(name,exact=True); see("1 of",12)
 def scan():
     if API<29:
         say("  known:",sh("content query --uri content://media/external/file --projection _id:_data | grep -i download").strip()[:900])
