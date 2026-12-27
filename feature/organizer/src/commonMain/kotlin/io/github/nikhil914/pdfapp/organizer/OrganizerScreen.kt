@@ -53,13 +53,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.nikhil914.pdfapp.designsystem.AppIcons
 import io.github.nikhil914.pdfapp.designsystem.AppMenu
+import io.github.nikhil914.pdfapp.designsystem.Artwork
 import io.github.nikhil914.pdfapp.designsystem.Banner
 import io.github.nikhil914.pdfapp.designsystem.EmptyState
 import io.github.nikhil914.pdfapp.designsystem.IconAction
+import io.github.nikhil914.pdfapp.designsystem.Illustration
 import io.github.nikhil914.pdfapp.designsystem.MenuEntry
 import io.github.nikhil914.pdfapp.designsystem.OnBack
 import io.github.nikhil914.pdfapp.designsystem.Tone
-import io.github.nikhil914.pdfapp.designsystem.ToolBadge
 import io.github.nikhil914.pdfapp.designsystem.ToolButton
 import io.github.nikhil914.pdfapp.designsystem.ToolFamily
 import io.github.nikhil914.pdfapp.designsystem.colors
@@ -376,7 +377,7 @@ private fun EmptyPlan(store: OrganizerStore, modifier: Modifier) {
 @Composable
 private fun ResultDialog(message: String, success: String?, onDismiss: () -> Unit) = AlertDialog(
     onDismissRequest = onDismiss,
-    icon = success?.let { { ToolBadge(AppIcons.Done, ToolFamily.Organize, size = 56.dp) } },
+    icon = success?.let { { Illustration(Artwork.Success, 112.dp) } },
     title = success?.let { { Text(it) } },
     text = { Text(message) },
     confirmButton = { Button(onDismiss) { Text("OK") } },

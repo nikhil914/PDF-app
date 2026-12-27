@@ -57,8 +57,10 @@ import io.github.nikhil914.pdfapp.data.LibraryData
 import io.github.nikhil914.pdfapp.data.RecentFile
 import io.github.nikhil914.pdfapp.data.ThemeChoice
 import io.github.nikhil914.pdfapp.designsystem.AppIcons
+import io.github.nikhil914.pdfapp.designsystem.Artwork
 import io.github.nikhil914.pdfapp.designsystem.BackStack
 import io.github.nikhil914.pdfapp.designsystem.IconAction
+import io.github.nikhil914.pdfapp.designsystem.Illustration
 import io.github.nikhil914.pdfapp.designsystem.LocalBackStack
 import io.github.nikhil914.pdfapp.designsystem.OnBack
 import io.github.nikhil914.pdfapp.designsystem.PdfAppTheme
@@ -261,7 +263,11 @@ private fun ProblemDialog(problem: Problem, onDismiss: () -> Unit) {
     val close = @Composable { TextButton(onDismiss) { Text(if (action == null) "OK" else "Close") } }
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = title?.let { { Icon(AppIcons.Warning, null, tint = MaterialTheme.colorScheme.error) } },
+        icon = when {
+            problem.damaged -> ({ Illustration(Artwork.Damaged, 112.dp) })
+            title != null -> ({ Icon(AppIcons.Warning, null, tint = MaterialTheme.colorScheme.error) })
+            else -> null
+        },
         title = title?.let { { Text(it) } },
         text = { Text(problem.text) },
         confirmButton = {
@@ -285,7 +291,7 @@ private fun PasswordDialog(request: PasswordRequest, onSubmit: (String) -> Unit,
     LaunchedEffect(Unit) { focus.requestFocus() }
     AlertDialog(
         onDismissRequest = onCancel,
-        icon = { Icon(AppIcons.Lock, null) },
+        icon = { Illustration(Artwork.Locked, 72.dp) },
         title = { Text("Password needed") },
         text = {
             Box {

@@ -33,6 +33,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.github.nikhil914.pdfapp.designsystem.Artwork
+import io.github.nikhil914.pdfapp.designsystem.Illustration
 import io.github.nikhil914.pdfapp.designsystem.Motion
 import io.github.nikhil914.pdfapp.designsystem.Space
 import io.github.nikhil914.pdfapp.library.resources.Res
@@ -51,10 +53,10 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-private enum class Panel(val scene: Scene, val title: StringResource, val text: StringResource) {
-    Read(Scene.Reading, Res.string.intro_read_title, Res.string.intro_read_text),
-    MarkUp(Scene.MarkingUp, Res.string.intro_mark_title, Res.string.intro_mark_text),
-    Private(Scene.Private, Res.string.intro_private_title, Res.string.intro_private_text),
+private enum class Panel(val artwork: Artwork, val title: StringResource, val text: StringResource) {
+    Read(Artwork.Reading, Res.string.intro_read_title, Res.string.intro_read_text),
+    MarkUp(Artwork.Marking, Res.string.intro_mark_title, Res.string.intro_mark_text),
+    Private(Artwork.Private, Res.string.intro_private_title, Res.string.intro_private_text),
 }
 
 /** Three panels for the first start. The last one leads straight into a document. */
@@ -73,7 +75,7 @@ internal fun Introduction(onDone: () -> Unit, onPick: () -> Unit, onSample: () -
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                Illustration(panel.scene, Modifier.size(240.dp))
+                Illustration(panel.artwork, 240.dp)
                 Text(
                     stringResource(panel.title),
                     Modifier.padding(top = Space.XLarge).semantics { heading() },

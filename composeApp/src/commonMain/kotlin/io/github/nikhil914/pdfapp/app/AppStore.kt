@@ -80,6 +80,7 @@ class Problem(
     val title: String? = null,
     /** What the button for [onAction] says; null when there is nothing to do but read it. */
     val action: String? = null,
+    val damaged: Boolean = false,
     val onAction: () -> Unit = {},
 )
 
@@ -184,7 +185,7 @@ class AppStore(
                 if (kept == false && library.find(location) != null) {
                     report(Problem(text, CANNOT_OPEN, "Remove from the list") { forget(location) })
                 } else {
-                    report(Problem(text, CANNOT_OPEN, CHOOSE_ANOTHER, ::pick))
+                    report(Problem(text, CANNOT_OPEN, CHOOSE_ANOTHER, onAction = ::pick))
                 }
             } finally {
                 mutableState.update { it.copy(opening = false) }
@@ -546,9 +547,9 @@ class AppStore(
                     val request = PasswordRequest(location, file.name, wrong = password != null)
                     mutableState.update { it.copy(password = request) }
                 }
-                Reason.Damaged -> report(Problem("${file.name} is damaged or is not a PDF.", CANNOT_OPEN, CHOOSE_ANOTHER, ::pick))
+                Reason.Damaged -> report(Problem("${file.name} is damaged or is not a PDF.", CANNOT_OPEN, CHOOSE_ANOTHER, damaged = true, onAction = ::pick))
                 Reason.Unsupported ->
-                    report(Problem("${file.name} uses a kind of protection this app cannot open.", CANNOT_OPEN, CHOOSE_ANOTHER, ::pick))
+                    report(Problem("${file.name} uses a kind of protection this app cannot open.", CANNOT_OPEN, CHOOSE_ANOTHER, onAction = ::pick))
             }
             return
         }
