@@ -36,6 +36,30 @@ internal fun RasterImage.filtered(filter: ScanFilter): RasterImage {
     }
 }
 
+/** The same picture with neither side longer than [maxSide]. Each new pixel is the mean of those it covers. */
+internal fun RasterImage.shrunk(maxSide: Int): RasterImage {
+    val longest = max(width, height)
+    if (longest <= maxSide) return this
+    val columns = max(1, width * maxSide / longest)
+    val rows = max(1, height * maxSide / longest)
+    val out = ByteArray(columns * rows * 4)
+    for (row in 0 until rows) {
+        val top = row * height / rows
+        val bottom = max(top + 1, (row + 1) * height / rows)
+        for (column in 0 until columns) {
+            val left = column * width / columns
+            val right = max(left + 1, (column + 1) * width / columns)
+            val at = (row * columns + column) * 4
+            for (part in 0..3) {
+                var sum = 0
+                for (y in top until bottom) for (x in left until right) sum += rgba[(y * width + x) * 4 + part].toInt() and 255
+                out[at + part] = (sum / ((bottom - top) * (right - left))).toByte()
+            }
+        }
+    }
+    return RasterImage(columns, rows, out)
+}
+
 /**
  * Makes everything lighter or darker by [brightness], and light and dark parts more or less different
  * by [contrast]. Both run from -1 to 1, and 0 changes nothing.
