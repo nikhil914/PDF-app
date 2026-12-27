@@ -22,7 +22,7 @@ def begin(f=G):
 def voices():
     say("  engine:",sh("settings get secure tts_default_synth").strip(),"|",sh("pm list packages | grep -i tts").strip()," sdk ",sh("getprop ro.build.version.release").strip())
     begin(); time.sleep(4); shot("started"); say("  ",texts()[:400]); say("  session",session(),svc()); say(tts())
-    wait("speaks",playing); see("Pause"); say("  audio:",sh("dumpsys audio | grep -iE 'AudioPlaybackConfiguration.*(SPEECH|MEDIA)|muted' | tail -14; sdkmanager --list 2>/dev/null | head -1"))
+    wait("speaks",playing); see("Pause"); say("  audio:",sh("dumpsys audio | grep -iE 'AudioPlaybackConfiguration.*(SPEECH|MEDIA)|muted' | tail -14"))
     time.sleep(6); shot("later"); tap("Voice and speed"); time.sleep(1.5); shot("voices"); say("  ",texts()[:700]); back(); see("Pause")
     tap("Next sentence"); tap("Next sentence"); shot("skipped"); tap("Pause"); wait("pauses",paused); tap("Play"); wait("plays",playing)
     tap("Stop reading"); time.sleep(1); ok("no session left",session()[0] is None); ok("no service left",svc()=="no service"); shot("stopped")
@@ -49,7 +49,7 @@ def offline():
 def swiped_away():
     begin(L); wait("speaks",playing); back(); see("Back to page"); shot("home"); sh("input keyevent KEYCODE_APP_SWITCH"); time.sleep(2); shot("recents"); swipe(.5,.5,.5,.05,150); time.sleep(2)
     if session()[0]: swipe(.5,.5,.5,.05,150)
-     time.sleep(3); ok("stops when swiped away",session()[0] is None); say("  ",svc()); shot("gone")
+    time.sleep(3); ok("stops when swiped away",session()[0] is None); say("  ",svc()); shot("gone")
 @test("aloud")
 def scans():
     fresh(); view("Locked statement.pdf"); typ("open123"); sh("input keyevent 66"); see("1 of",12); tap("More",exact=True); tap("Read aloud"); wait("reads a locked file",playing); shot("locked"); tap("Stop reading")
