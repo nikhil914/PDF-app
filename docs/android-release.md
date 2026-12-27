@@ -62,4 +62,4 @@ Then `./gradlew :androidApp:assembleRelease :androidApp:bundleRelease`. The file
 
 ## Smaller code
 
-Release builds leave out code that nothing uses. What native libraries call by name has to be listed in `androidApp/proguard-rules.pro`, or the app closes when it gets there. After adding such a library, try the release build on a phone, because debug builds and the tests do not show this.
+Release builds leave out code that nothing seems to use. Classes that are found by name, by native code or by Google's scanner for example, have to be listed in `androidApp/proguard-rules.pro`, or the app closes when it gets there. Debug builds and the tests do not show this, so after adding a library try its part of the release build on a phone.
