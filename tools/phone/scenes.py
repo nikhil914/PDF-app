@@ -305,7 +305,7 @@ def size_and_memory():
     say(sh(f"dumpsys package {PKG} | grep -E 'codePath|versionName|primaryCpuAbi'")); say(sh(f"du -sh $(dirname $(pm path {PKG} | head -1 | cut -d: -f2))")); fresh(); guide(); m=re.search(r"TOTAL PSS:\s+(\d+)",sh(f"dumpsys meminfo {PKG}")); say("  memory with a document",m and int(m[1])//1024,"MB")
 @test("release")
 def certificate():
-    fresh(); guide(); tap("Sign",exact=True); swipe(.5,.8,.5,.4); tap("Sign with a certificate"); time.sleep(1.5); shot("cert"); say("  ",texts()[:500]); tap("Choose",4,must=False); time.sleep(2); shot("cert-picker"); pick("Sam.p12"); time.sleep(2); shot("cert-chosen"); say("  ",texts()[:500])
+    fresh(); guide(); tap("Sign",exact=True); swipe(.5,.8,.5,.4); tap("Sign with a certificate"); time.sleep(1.5); shot("cert"); say("  ",texts()[:500]); tap("Choose a file"); time.sleep(2); shot("cert-picker"); pick("Sam.p12"); time.sleep(2); shot("cert-chosen"); say("  ",texts()[:500])
     tap("Password of the file"); typ("test123"); time.sleep(3); shot("cert-typed"); say("  ",texts()[:700]); 
     if kb(): back()
     say("  ",texts()[:700]); n=[m for m in tree() if m.t in("Sign","Sign and save","Sign document","Next","Open","Continue") and m.on]
@@ -321,9 +321,9 @@ def password():
     menu("Save as"); time.sleep(3); tap("Save"); time.sleep(4); shot("saved"); say("  ",texts()[:300]); sh(f"am force-stop {PKG}"); start(); tap("Continue reading"); time.sleep(3); see("Password needed"); typ("abc123"); sh("input keyevent 66"); see("1 of 12",12); shot("opened-again")
 @test("release")
 def ai_key():
-    fresh(); guide(); menu("Ask AI"); time.sleep(1); tap("Set up"); time.sleep(1); tap("OpenAI",3,must=False); tap("Your key"); typ("not-a-real-key"); 
+    fresh(); guide(); menu("Ask AI"); time.sleep(1); tap("Set up"); time.sleep(1); tap("OpenAI",3,must=False); tap("Your key"); typ("not-a-real-key"); tap("Model",exact=True); typ("some-model")
     if kb(): back()
-    shot("key"); say("  ",texts()[:500]); swipe(.5,.7,.5,.3); tap("Save",exact=True,must=False); time.sleep(2); shot("key-saved"); say("  ",texts()[:500]); sh(f"am force-stop {PKG}"); start(); tap("Continue reading"); see("1 of 12",10); menu("Ask AI"); time.sleep(1.5); shot("ask-again"); say("  ",texts()[:500]); tap("AI settings",3,must=False); tap("Set up",2,must=False); time.sleep(1); shot("settings-again"); say("  ",texts()[:500])
+    shot("key"); say("  ",texts()[:500]); swipe(.5,.7,.5,.3); tap("Save",exact=True,must=False); time.sleep(2); shot("key-saved"); say("  ",texts()[:500]); sh(f"am force-stop {PKG}"); start(); tap("Continue reading"); see("1 of 12",10); menu("Ask AI"); time.sleep(1.5); shot("ask-again"); say("  ",texts()[:500]); tap("AI settings",3,must=False); time.sleep(1); shot("settings-again"); say("  ",texts()[:500])
 @test("release")
 def print_and_text():
     fresh(); guide(); menu("Print"); time.sleep(8); shot("print"); say("  ",top(),texts()[:300]); back(); time.sleep(1); tap("Contents"); tap("Comments",exact=True,must=False); time.sleep(1); shot("comments"); say("  ",texts()[:300])
