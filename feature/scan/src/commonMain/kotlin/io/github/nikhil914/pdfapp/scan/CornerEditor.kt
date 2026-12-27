@@ -27,6 +27,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,10 +75,16 @@ import kotlin.math.roundToInt
 
 private val LABELS = listOf(Res.string.corner_top_left, Res.string.corner_top_right, Res.string.corner_bottom_right, Res.string.corner_bottom_left)
 
+/** Keeps the corners where they were dragged when a phone is turned. */
+private val QuadSaver = listSaver<Quad, Float>(
+    save = { quad -> quad.corners.flatMap { listOf(it.x, it.y) } },
+    restore = { values -> values.chunked(2) { (x, y) -> Corner(x, y) }.let { Quad(it[0], it[1], it[2], it[3]) } },
+)
+
 /** The photo as it was taken, with four corners to drag onto those of the paper. */
 @Composable
 internal fun CornerEditor(store: ScanStore, page: ScanPage, onCancel: () -> Unit, onDone: (Quad) -> Unit) {
-    var sheet by remember { mutableStateOf(page.sheet) }
+    var sheet by rememberSaveable(stateSaver = QuadSaver) { mutableStateOf(page.sheet) }
     val picture by produceState<Picture>(Picture.Loading, page.photo) {
         value = store.photo(page, PHOTO_SIDE)?.let(Picture::Ready) ?: Picture.Missing
     }
