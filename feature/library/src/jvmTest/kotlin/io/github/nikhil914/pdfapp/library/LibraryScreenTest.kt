@@ -1,5 +1,6 @@
 package io.github.nikhil914.pdfapp.library
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -7,6 +8,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SkikoComposeUiTest
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -19,10 +21,13 @@ import androidx.compose.ui.unit.Density
 import io.github.nikhil914.pdfapp.data.FileOrder
 import io.github.nikhil914.pdfapp.data.HomeSettings
 import io.github.nikhil914.pdfapp.data.RecentFile
+import io.github.nikhil914.pdfapp.designsystem.BackStack
+import io.github.nikhil914.pdfapp.designsystem.LocalBackStack
 import io.github.nikhil914.pdfapp.designsystem.PdfAppTheme
 import io.github.nikhil914.pdfapp.designsystem.TouchTarget
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
@@ -62,6 +67,8 @@ class LibraryScreenTest {
         fun shows(name: String, times: Int) = test.onAllNodes(hasText(name)).assertCountEquals(times)
     }
 
+    private val back = BackStack()
+
     private fun page(
         files: List<RecentFile>? = FILES,
         introduced: Boolean = true,
@@ -72,8 +79,10 @@ class LibraryScreenTest {
     ) = runSkikoComposeUiTest(Size(width, height), Density(1f)) {
         val page = Page(this, files, introduced)
         setContent {
-            PdfAppTheme(dark = false) {
-                LibraryScreen(page.files, page.settings, page.introduced, page.removed, page.actions, { null }, 0, welcome = welcome)
+            CompositionLocalProvider(LocalBackStack provides back) {
+                PdfAppTheme(dark = false) {
+                    LibraryScreen(page.files, page.settings, page.introduced, page.removed, page.actions, { null }, 0, welcome = welcome)
+                }
             }
         }
         page.block()
@@ -143,6 +152,29 @@ class LibraryScreenTest {
     fun theIntroductionCanBeSkipped() = page(files = emptyList(), introduced = false, height = 800f) {
         tap("Skip")
         assertTrue(introduced)
+    }
+
+    @Test
+    fun backGoesToTheStepBefore() = page(files = emptyList(), introduced = false, height = 800f) {
+        assertFalse(back.enabled)
+        tap("Next")
+        test.waitForIdle()
+        test.onNodeWithText("Mark it up, sign it").assertIsDisplayed()
+        assertTrue(back.goBack())
+        test.waitForIdle()
+        test.onNodeWithText("Pick up where you stopped").assertIsDisplayed()
+        assertFalse(back.enabled)
+    }
+
+    @Test
+    fun theIntroductionFitsSmallAndLowScreens() {
+        for ((width, height) in listOf(360f to 592f, 860f to 363f)) {
+            page(files = emptyList(), introduced = false, width = width, height = height) {
+                test.onNodeWithText("Pick up where you stopped").assertIsDisplayed()
+                val words = test.onNodeWithText("Every PDF opens", substring = true).fetchSemanticsNode()
+                assertEquals(words.size.height.toFloat(), words.boundsInRoot.height, "Cut off at $width by $height")
+            }
+        }
     }
 
     @Test

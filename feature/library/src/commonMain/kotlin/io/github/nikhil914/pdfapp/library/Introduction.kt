@@ -3,6 +3,7 @@ package io.github.nikhil914.pdfapp.library
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -34,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.nikhil914.pdfapp.designsystem.Motion
+import io.github.nikhil914.pdfapp.designsystem.OnBack
 import io.github.nikhil914.pdfapp.designsystem.Space
 import io.github.nikhil914.pdfapp.library.resources.Res
 import io.github.nikhil914.pdfapp.library.resources.intro_mark_text
@@ -64,36 +66,18 @@ internal fun Introduction(onDone: () -> Unit, onPick: () -> Unit, onSample: () -
     val pager = rememberPagerState { Panel.entries.size }
     val scope = rememberCoroutineScope()
     val slide = Motion.standard<Float>()
+    val show = { page: Int -> scope.launch { pager.animateScrollToPage(page, animationSpec = slide) } }
+    OnBack(pager.targetPage > 0) { show(pager.targetPage - 1) }
     Column(modifier.fillMaxSize().padding(Space.Large), horizontalAlignment = Alignment.CenterHorizontally) {
         TextButton(onDone, Modifier.align(Alignment.End)) { Text(stringResource(Res.string.skip)) }
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { index ->
-            val panel = Panel.entries[index]
-            Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Space.Large),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Illustration(panel.scene, Modifier.size(240.dp))
-                Text(
-                    stringResource(panel.title),
-                    Modifier.padding(top = Space.XLarge).semantics { heading() },
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.headlineMedium,
-                )
-                Text(
-                    stringResource(panel.text),
-                    Modifier.padding(top = Space.Small).widthIn(max = 420.dp),
-                    textAlign = TextAlign.Center,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            PanelContent(Panel.entries[index])
         }
         Dots(pager.currentPage)
         // As tall for one button as for two, so that nothing jumps on the last panel.
         Box(Modifier.heightIn(min = 104.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
             if (pager.currentPage < Panel.entries.lastIndex) {
-                Button({ scope.launch { pager.animateScrollToPage(pager.currentPage + 1, animationSpec = slide) } }) {
+                Button({ show(pager.currentPage + 1) }) {
                     Text(stringResource(Res.string.next), Modifier.padding(horizontal = Space.XLarge))
                 }
             } else {
@@ -111,6 +95,52 @@ internal fun Introduction(onDone: () -> Unit, onPick: () -> Unit, onSample: () -
         }
     }
 }
+
+/** The picture above the words, or beside them on a screen too low for both. */
+@Composable
+private fun PanelContent(panel: Panel) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    val low = maxHeight < LOW
+    val picture = (if (low) maxHeight - Space.Small * 2 else maxHeight - WORDS).coerceIn(96.dp, 240.dp)
+    val scrolling = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+    if (low && maxWidth > maxHeight) {
+        Row(
+            scrolling.padding(Space.Small),
+            horizontalArrangement = Arrangement.spacedBy(Space.XLarge, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Illustration(panel.scene, Modifier.size(picture))
+            Column(Modifier.widthIn(max = 420.dp).weight(1f, fill = false)) { Words(panel, TextAlign.Start) }
+        }
+    } else {
+        Column(scrolling.padding(Space.Large), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Illustration(panel.scene, Modifier.padding(bottom = Space.Large).size(picture))
+            Words(panel, TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun Words(panel: Panel, align: TextAlign) {
+    Text(
+        stringResource(panel.title),
+        Modifier.padding(top = Space.Small).semantics { heading() },
+        textAlign = align,
+        style = MaterialTheme.typography.headlineMedium,
+    )
+    Text(
+        stringResource(panel.text),
+        Modifier.padding(top = Space.Small).widthIn(max = 420.dp),
+        textAlign = align,
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** Below this the picture and the words do not fit above each other. */
+private val LOW = 300.dp
+
+/** What the words and the space around them need on a narrow phone. */
+private val WORDS = 230.dp
 
 @Composable
 private fun Dots(current: Int) {
