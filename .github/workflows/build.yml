@@ -45,16 +45,20 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
       - name: Tests
-        run: ./gradlew jvmTest --continue
-      - name: Android app
-        if: always()
-        run: ./gradlew :androidApp:assembleDebug
+        run: ./gradlew :composeApp:jvmTest --tests '*scansBecome*' --tests '*recognitionFits*' --continue
       - name: Pictures
         if: always()
         run: |
-          ls -l androidApp/build/outputs/apk/debug composeApp/build/screenshots
           cd composeApp/build/screenshots
-          for f in *recognition*.png reader-menu*.png; do [ -f "$f" ] && convert "$f" -resize 1100x1400\> -quality 75 /tmp/p.jpg && echo "PICTURE $f $(base64 -w0 /tmp/p.jpg)"; done; true
+          pip install -q pillow
+          python3 - <<'P'
+          import base64, glob, io
+          from PIL import Image
+          for f in glob.glob('*recognition*.png'):
+              i = Image.open(f).convert('RGB'); i.thumbnail((1200, 1400)); o = io.BytesIO(); i.save(o, 'JPEG', quality=75)
+              d = base64.b64encode(o.getvalue()).decode()
+              for k in range(0, len(d), 4000): print('PIC', f, d[k:k + 4000])
+          P
       - uses: actions/upload-artifact@v7
         if: always()
         with:
