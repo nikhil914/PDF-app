@@ -4,6 +4,7 @@ import io.github.nikhil914.pdfapp.engine.RasterImage
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class ReadabilityTest {
     /** How well print can be read, all from 0 to 1. */
@@ -61,16 +62,37 @@ class ReadabilityTest {
     }
 
     @Test
-    fun table() {
-        HardPage.entries.parallelStream().map { page ->
-            buildString {
-                appendLine("    == $page")
-                for (filter in ScanFilter.entries.reversed()) {
-                    val clean = page.scanned.filtered(filter)
-                    appendLine("    == %-14s %s".format(filter, read(clean, page.print)))
-                    if (filter != ScanFilter.Photo) Photos.save("hard-${page.name.lowercase()}-${filter.name.lowercase()}", clean)
-                }
+    fun hardPagesCanBeRead() {
+        val faults = ArrayList<String>()
+        for (page in HardPage.entries) {
+            val scanned = page.scanned()
+            val print = page.print(scanned.width, scanned.height)
+            val before = read(scanned, print).contrast
+            val shown = arrayListOf(scanned)
+            for (filter in listOf(ScanFilter.Auto, ScanFilter.BlackAndWhite, ScanFilter.Grey, ScanFilter.FaintText)) {
+                val clean = scanned.filtered(filter)
+                if (filter == ScanFilter.Auto || filter == ScanFilter.BlackAndWhite) shown += clean
+                val after = read(clean, print)
+                println("%-14s %-14s %s, was %.2f".format(page, filter, after, before))
+                val good = after.contrast > 0.8f && after.contrast > before * 1.5f && after.kept > 0.99f && after.dirt < 0.01f && after.filled < 0.1f
+                if (!good) faults += "$page in $filter: $after"
             }
-        }.toList().forEach(::print)
+            Photos.save("read-${page.name.lowercase()}", strip(shown))
+        }
+        assertEquals(emptyList(), faults)
+    }
+
+    /** The same lines from each of [images], one below the other and pixel for pixel. */
+    private fun strip(images: List<RasterImage>): RasterImage {
+        val width = 1100
+        val part = 300
+        val out = ByteArray(width * part * images.size * 4)
+        images.forEachIndexed { index, image ->
+            for (row in 0 until part) {
+                val from = ((image.height * 4 / 10 + row) * image.width + image.width / 14) * 4
+                image.rgba.copyInto(out, (index * part + row) * width * 4, from, from + width * 4)
+            }
+        }
+        return RasterImage(width, part * images.size, out)
     }
 }

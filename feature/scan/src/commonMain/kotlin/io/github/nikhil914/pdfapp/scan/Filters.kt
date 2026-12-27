@@ -27,10 +27,10 @@ internal fun RasterImage.filtered(filter: ScanFilter): RasterImage {
     if (filter == ScanFilter.Original) return this
     val paper = Paper.of(this)
     return when (filter) {
-        ScanFilter.Auto -> if (paper.share < MOSTLY_PAPER) asPhoto(paper) else clarify(paper, Clarity(gain = 3.2f, lift = 0.75f))
+        ScanFilter.Auto -> if (paper.share < MOSTLY_PAPER) asPhoto(paper) else clarify(paper, Clarity(gain = 4f, lift = 0.75f))
         ScanFilter.Colour -> clarify(paper, Clarity(gain = 2f, lift = 0.85f, colour = 1.3f, keepsTint = true))
-        ScanFilter.BlackAndWhite -> clarify(paper, Clarity(gain = 9f, lift = 1f, twoTone = true))
-        ScanFilter.Grey -> clarify(paper, Clarity(gain = 3.2f, lift = 0.75f, colour = 0f))
+        ScanFilter.BlackAndWhite -> clarify(paper, Clarity(gain = 9f, lift = 1f, faintest = 0.12f, twoTone = true))
+        ScanFilter.Grey -> clarify(paper, Clarity(gain = 4f, lift = 0.75f, colour = 0f))
         ScanFilter.FaintText -> clarify(paper, Clarity(gain = 7f, lift = 0.65f, faintest = 0.045f, thicken = 0.35f))
         else -> asPhoto(paper)
     }
