@@ -22,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.core.content.IntentCompat
 import androidx.lifecycle.lifecycleScope
-import com.google.mlkit.vision.documentscanner.GmsDocumentScannerOptions
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanning
 import com.google.mlkit.vision.documentscanner.GmsDocumentScanningResult
 import io.github.nikhil914.pdfapp.app.App
@@ -137,14 +136,8 @@ class MainActivity : ComponentActivity(), SystemDialogs.Host {
     override fun openFile(type: String) = file.launch(arrayOf(type))
 
     override fun scanPages(limit: Int?) {
-        val options = GmsDocumentScannerOptions.Builder()
-            // It finds, cuts out and turns pages. Filters are left to the app, where they can still be changed.
-            .setScannerMode(GmsDocumentScannerOptions.SCANNER_MODE_BASE)
-            .setResultFormats(GmsDocumentScannerOptions.RESULT_FORMAT_JPEG)
-            .setGalleryImportAllowed(true)
-        limit?.let(options::setPageLimit)
         // Fails without Google Play services and on phones with very little memory.
-        GmsDocumentScanning.getClient(options.build()).getStartScanIntent(this)
+        GmsDocumentScanning.getClient(scannerOptions(limit)).getStartScanIntent(this)
             .addOnSuccessListener(this) { scanner.launch(IntentSenderRequest.Builder(it).build()) }
             .addOnFailureListener(this) { app.dialogs.refuse() }
     }
