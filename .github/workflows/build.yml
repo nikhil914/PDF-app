@@ -48,6 +48,12 @@ jobs:
         run: ./gradlew jvmTest --continue
       - name: Android app
         run: ./gradlew :androidApp:assembleDebug
+      - name: Pictures
+        if: always()
+        run: |
+          ls -l androidApp/build/outputs/apk/debug composeApp/build/screenshots
+          cd composeApp/build/screenshots
+          for f in *recognition*.png reader-menu*.png; do [ -f "$f" ] && convert "$f" -resize 1100x1400\> -quality 75 /tmp/p.jpg && echo "PICTURE $f $(base64 -w0 /tmp/p.jpg)"; done; true
       - uses: actions/upload-artifact@v7
         if: always()
         with:
