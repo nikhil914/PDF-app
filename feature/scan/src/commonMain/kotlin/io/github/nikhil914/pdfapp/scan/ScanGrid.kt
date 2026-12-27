@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -182,10 +183,11 @@ internal sealed interface Picture {
     class Ready(val image: ImageBitmap) : Picture
 }
 
-/** The page as its filter makes it. While a change is worked out, the picture from before stays. */
+/** The page as its filter makes it. While a change is worked out, the picture from before stays, and a smaller one stands in at first. */
 @Composable
 internal fun rememberPicture(store: ScanStore, page: ScanPage, maxSide: Int): State<Picture> =
     produceState<Picture>(Picture.Loading, page, maxSide) {
+        if (value !is Picture.Ready) store.readyPicture(page)?.let { value = Picture.Ready(it) }
         value = store.picture(page, maxSide)?.let(Picture::Ready) ?: Picture.Missing
     }
 
@@ -204,7 +206,7 @@ internal fun PagePicture(store: ScanStore, page: ScanPage, maxSide: Int, modifie
         is Picture.Ready -> Image(
             now.image,
             description,
-            modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier.aspectRatio(now.image.width.toFloat() / now.image.height).border(1.dp, MaterialTheme.colorScheme.outlineVariant),
             colorFilter = adjusting,
         )
     }

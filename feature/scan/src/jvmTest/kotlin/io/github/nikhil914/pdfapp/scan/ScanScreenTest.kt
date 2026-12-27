@@ -85,6 +85,9 @@ class ScanScreenTest {
 
         /** Pictures are worked out in the background, so the screen has to stay as it is for a while. */
         fun capture(name: String) {
+            state.pages.find { it.id == state.shown }?.let { page ->
+                until("the large picture") { store.readyPicture(page)?.let { maxOf(it.width, it.height) > 600 } == true }
+            }
             var last: ByteArray? = null
             repeat(40) {
                 test.waitForIdle()
@@ -184,6 +187,7 @@ class ScanScreenTest {
     @Test
     fun brightnessIsSeenBeforeItIsKept() = screen {
         add(letter, tilted)
+        until("a picture that stands in for the large one") { store.readyPicture(state.pages[0]) != null }
         open("Page 1")
         capture("scan-page")
         tap("Adjust")
