@@ -1,3 +1,5 @@
+import org.gradle.api.tasks.testing.logging.TestExceptionFormat
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -10,6 +12,10 @@ plugins {
 kotlin {
     jvmToolchain(21)
     jvm()
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs { browser() }
+    iosArm64()
+    iosSimulatorArm64()
     android {
         namespace = "io.github.nikhil914.pdfapp.library"
         compileSdk {
@@ -19,12 +25,27 @@ kotlin {
         }
         minSdk = libs.versions.android.minSdk.get().toInt()
         compilerOptions { jvmTarget = JvmTarget.JVM_21 }
+        androidResources { enable = true }
     }
 
     sourceSets {
         commonMain.dependencies {
             implementation(project(":core:data"))
             implementation(project(":core:designsystem"))
+            implementation(libs.compose.resources)
+        }
+        jvmTest.dependencies {
+            implementation(compose.desktop.currentOs)
+            implementation(kotlin("test"))
+            implementation(libs.compose.ui.test)
         }
     }
+}
+
+tasks.withType<Test>().configureEach {
+    testLogging { exceptionFormat = TestExceptionFormat.FULL }
+}
+
+compose.resources {
+    packageOfResClass = "io.github.nikhil914.pdfapp.library.resources"
 }

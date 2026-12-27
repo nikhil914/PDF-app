@@ -9,16 +9,27 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerKeyboardModifiers
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.Density
+import io.github.nikhil914.pdfapp.ai.AiChoice
+import io.github.nikhil914.pdfapp.ai.AiConnections
+import io.github.nikhil914.pdfapp.ai.AiHttp
+import io.github.nikhil914.pdfapp.ai.AiService
+import io.github.nikhil914.pdfapp.ai.SecretStore
 import io.github.nikhil914.pdfapp.annotator.Annotator
 import io.github.nikhil914.pdfapp.annotator.CommentFormat
+import io.github.nikhil914.pdfapp.assist.AnswerPart
+import io.github.nikhil914.pdfapp.data.Appearance
+import io.github.nikhil914.pdfapp.data.HomeSettings
 import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.data.TextStorage
+import io.github.nikhil914.pdfapp.data.ThemeChoice
+import io.github.nikhil914.pdfapp.designsystem.BackStack
 import io.github.nikhil914.pdfapp.domain.AnnotationShape
 import io.github.nikhil914.pdfapp.domain.BoxKind
 import io.github.nikhil914.pdfapp.domain.InkPoint
 import io.github.nikhil914.pdfapp.domain.LayoutMode
 import io.github.nikhil914.pdfapp.domain.PageMap
 import io.github.nikhil914.pdfapp.domain.PagePattern
+import io.github.nikhil914.pdfapp.domain.PdfRect
 import io.github.nikhil914.pdfapp.domain.ProtectionSettings
 import io.github.nikhil914.pdfapp.domain.ReadingMode
 import io.github.nikhil914.pdfapp.domain.RedactionArea
@@ -36,6 +47,7 @@ import io.github.nikhil914.pdfapp.engine.kite.KitePageEditor
 import io.github.nikhil914.pdfapp.engine.kite.KiteSecurity
 import io.github.nikhil914.pdfapp.engine.kite.Pkcs12Reader
 import io.github.nikhil914.pdfapp.engine.pdfium.PdfiumEngine
+import io.github.nikhil914.pdfapp.library.HomeTool
 import io.github.nikhil914.pdfapp.reader.FitMode
 import io.github.nikhil914.pdfapp.reader.ReaderAction
 import io.github.nikhil914.pdfapp.reader.SidebarTab
@@ -48,6 +60,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.jetbrains.skia.Bitmap
@@ -64,7 +77,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private class MemoryStorage(var text: String? = null) : TextStorage {
+internal class MemoryStorage(var text: String? = null) : TextStorage {
     override suspend fun read() = text
 
     override suspend fun write(text: String) {
@@ -72,7 +85,7 @@ private class MemoryStorage(var text: String? = null) : TextStorage {
     }
 }
 
-private class MemoryDrafts(val files: MutableMap<String, ByteArray> = HashMap()) : DraftStorage {
+internal class MemoryDrafts(val files: MutableMap<String, ByteArray> = HashMap()) : DraftStorage {
     override suspend fun names() = files.keys.toList()
 
     override suspend fun read(name: String) = files[name]
@@ -86,7 +99,44 @@ private class MemoryDrafts(val files: MutableMap<String, ByteArray> = HashMap())
     }
 }
 
-private class FakeFiles(private val files: MutableMap<String, ByteArray>, private val saveTargets: ArrayDeque<String>) : Files {
+internal class MemorySecrets : SecretStore {
+    private val kept = HashMap<String, String>()
+
+    override suspend fun read(name: String) = kept[name]
+
+    override suspend fun write(name: String, secret: String) {
+        kept[name] = secret
+    }
+
+    override suspend fun delete(name: String) {
+        kept -= name
+    }
+}
+
+/** Gives [answer] to every question. */
+internal class FakeModel : AiHttp {
+    var answer = ""
+    val questions = ArrayList<String>()
+
+    override suspend fun get(url: String, headers: Map<String, String>) = "{}"
+
+    override fun post(url: String, headers: Map<String, String>, body: String) = flow {
+        questions += body
+        val text = answer.replace("\n", "\\n")
+        for (event in listOf(
+            """{"type":"content_block_delta","delta":{"type":"text_delta","text":"$text"}}""",
+            """{"type":"message_delta","delta":{"stop_reason":"end_turn"}}""",
+            """{"type":"message_stop"}""",
+        )) {
+            emit("data: $event")
+            emit("")
+        }
+    }
+}
+
+internal class FakeFiles(private val files: MutableMap<String, ByteArray>, private val saveTargets: ArrayDeque<String>) : Files {
+    var chosen = emptyList<String>()
+
     override suspend fun read(location: String) =
         PdfFile(location, files[location] ?: throw FileAccessException("$location is no longer there."))
 
@@ -99,7 +149,7 @@ private class FakeFiles(private val files: MutableMap<String, ByteArray>, privat
 
     override suspend fun name(location: String) = location
 
-    override suspend fun pickDocuments() = emptyList<String>()
+    override suspend fun pickDocuments() = chosen
 
     override suspend fun pickOther(endings: List<String>) = files.keys.find { it.substringAfterLast('.') in endings }
 
@@ -121,29 +171,35 @@ private class FakeFiles(private val files: MutableMap<String, ByteArray>, privat
 /** Drives the real app and the real engine, drawing off screen. */
 @OptIn(ExperimentalComposeUiApi::class)
 class AppTest {
-    private class Harness(scope: CoroutineScope, storage: TextStorage, val drafts: MemoryDrafts, width: Int, height: Int, density: Float) {
+    private class Harness(scope: CoroutineScope, storage: TextStorage, val drafts: MemoryDrafts, width: Int, height: Int, density: Float, dark: Boolean) {
         val library = Library(storage)
         val files = HashMap<String, ByteArray>()
         val saveTargets = ArrayDeque<String>()
         val copied = ArrayList<String>()
         val opened = ArrayList<String>()
+        val picker = FakeFiles(files, saveTargets)
+        val pictures = MemoryDrafts()
+        val back = BackStack()
+        val model = FakeModel()
+        val ai = AiConnections(MemoryStorage(), MemorySecrets(), model, canRunHere = true)
         val store = AppStore(
             engine = PdfiumEngine(),
             library = library,
             annotator = KiteAnnotator(),
             security = SecurityTools(KiteSecurity(), Pkcs12Reader, SignatureBook(MemoryStorage())),
-
+            ai = ai,
             editor = KitePageEditor(),
-            files = FakeFiles(files, saveTargets),
+            files = picker,
             drafts = Drafts(drafts),
             toolbox = Toolbox(MemoryStorage(), "Ada", { NOON }, { "26 Dec 2026, 12:00" }),
             scope = scope,
             cacheBytes = CACHE,
             now = { 1L },
             today = { "26 Dec 2026" },
+            previews = Previews(pictures),
         )
         val scene = ImageComposeScene(width, height, Density(density), scope.coroutineContext) {
-            App(store, library, onOpenUri = opened::add, onCopy = copied::add)
+            App(store, library, onOpenUri = opened::add, onCopy = copied::add, dark = dark, back = back)
         }
         private var time = 0L
 
@@ -196,6 +252,13 @@ class AppTest {
             settle()
         }
 
+        /** Goes back once, as the system's back button does. */
+        suspend fun goBack(closes: String, condition: () -> Boolean) {
+            repeat(3) { frame().close() }
+            assertTrue(back.goBack(), "nothing to go back from, but expected: $closes")
+            until("back to close $closes", condition)
+        }
+
         fun close() = scene.close()
     }
 
@@ -205,10 +268,11 @@ class AppTest {
         height: Int = 860,
         density: Float = 1f,
         drafts: MemoryDrafts = MemoryDrafts(),
+        dark: Boolean = false,
         block: suspend Harness.() -> Unit,
     ): Unit = runBlocking(Dispatchers.Main) { // As in the app: Compose hands state changes over on this thread.
         val job = Job(coroutineContext[Job])
-        val harness = Harness(CoroutineScope(coroutineContext + job), storage, drafts, width, height, density)
+        val harness = Harness(CoroutineScope(coroutineContext + job), storage, drafts, width, height, density, dark)
         try {
             harness.block()
             harness.store.state.value.tabs.forEach { it.editor.markSaved() }
@@ -284,6 +348,239 @@ class AppTest {
         capture("reader-selection")
     }
 
+    /** Lets movement come to an end before a picture is taken. */
+    private suspend fun Harness.rest() = repeat(60) {
+        frame().close()
+        delay(5)
+    }
+
+    /** Three files that were read before, the last of them locked. */
+    private suspend fun Harness.readSomeFiles() {
+        store.finishIntroduction()
+        files["Field guide to northern lighthouses.pdf"] = testPdf(20)
+        files["Harbour rules.pdf"] = javaClass.getResourceAsStream("/form.pdf")!!.use { it.readBytes() }
+        files["Payslip.pdf"] = KiteSecurity().protect(DocumentFile(testPdf(2)), ProtectionSettings("open", "owner"))
+        store.open("Payslip.pdf")
+        until("the password question") { store.state.value.password != null }
+        store.submitPassword("open")
+        until("the document") { store.state.value.active != null }
+        open("Harbour rules.pdf")
+        open("Field guide to northern lighthouses.pdf")
+        session.viewport.goTo(7)
+        until("page 8") { session.store.state.value.currentPage == 7 }
+        until("the pictures") { pictures.files.size == 2 }
+        for (tab in store.state.value.tabs) store.close(tab)
+        until("the start page") { store.state.value.tabs.isEmpty() }
+        store.setFavourite("Harbour rules.pdf", true)
+        store.openSample()
+        until("the sample") { store.state.value.active != null }
+        until("the picture of the sample") { pictures.files.size == 3 }
+        store.close(tab)
+        until("the start page") { store.state.value.tabs.isEmpty() }
+        open("Field guide to northern lighthouses.pdf")
+        store.close(tab)
+        until("the start page") { store.state.value.tabs.isEmpty() }
+        until("the reading position") { library.find("Field guide to northern lighthouses.pdf")?.page == 7 }
+    }
+
+    @Test
+    fun startPageOnEveryScreen() {
+        for (dark in listOf(false, true)) {
+            val theme = if (dark) "dark" else "light"
+            run(width = 1080, height = 2340, density = 2.625f, dark = dark) {
+                until("the introduction") { store.state.value.ready }
+                delay(300)
+                capture("home-phone-first-$theme")
+                store.finishIntroduction()
+                capture("home-phone-empty-$theme")
+                readSomeFiles()
+                capture("home-phone-$theme")
+            }
+            run(width = 1600, height = 2000, density = 2f, dark = dark) {
+                readSomeFiles()
+                capture("home-tablet-$theme")
+            }
+            run(width = 1280, height = 860, dark = dark) {
+                readSomeFiles()
+                capture("home-desktop-$theme")
+                store.setHome(HomeSettings(asList = true))
+                rest()
+                capture("home-desktop-list-$theme")
+            }
+        }
+    }
+
+    @Test
+    fun settingsReachWhatIsOpenAndWhatIsOpenedNext() = run(width = 1080, height = 2340, density = 2.625f) {
+        files["Survey.pdf"] = testPdf(6)
+        files["Other.pdf"] = testPdf(2)
+        open("Survey.pdf")
+        val first = tab
+        until("the picture of the file") { pictures.files.size == 1 }
+        store.showSettings()
+        assertNull(store.state.value.active)
+        capture("settings-phone-light")
+        store.setAppearance(Appearance(ThemeChoice.Dark, reduceMotion = true))
+        store.setReadingMode(ReadingMode.Sepia)
+        store.changeTools { it.copy(author = "Grace", penOnly = true) }
+        until("the settings to be kept") { library.data.value.settings.readingMode == ReadingMode.Sepia }
+        val dark = capture("settings-phone-dark")
+        assertTrue(dark.count { r, g, b -> r + g + b < 150 } > dark.width * dark.height / 8, "the app did not turn dark")
+        store.clearPreviews()
+        until("the pictures to go") { pictures.files.isEmpty() }
+
+        assertEquals("Grace", first.tools.state.value.settings.author)
+        assertTrue(first.tools.state.value.settings.penOnly)
+        assertEquals(ReadingMode.Light, first.session.store.state.value.readingMode)
+        goBack("the settings") { !store.state.value.settings }
+        open("Other.pdf")
+        assertEquals(ReadingMode.Sepia, session.store.state.value.readingMode)
+        assertEquals("Grace", tab.tools.state.value.settings.author)
+    }
+
+    @Test
+    fun problemsComeWithTheStepThatHelps() = run {
+        files["Survey.pdf"] = testPdf(3)
+        open("Survey.pdf")
+        store.close(tab)
+        until("the start page") { store.state.value.tabs.isEmpty() }
+        files.remove("Survey.pdf")
+        store.open("Survey.pdf")
+        until("the problem") { store.state.value.problem != null }
+        capture("problem-gone")
+        val gone = store.state.value.problem!!
+        assertEquals("Remove from the list", gone.action)
+        store.dismissError()
+        gone.onAction()
+        until("the file to leave the list") { library.data.value.recent.isEmpty() }
+
+        files["Locked.pdf"] = testPdf(3)
+        open("Locked.pdf")
+        dropTwoPages(3)
+        saveTargets += "Copy.pdf"
+        store.save(tab)
+        until("the problem") { store.state.value.problem != null }
+        capture("problem-not-saved")
+        val unsaved = store.state.value.problem!!
+        assertEquals("Not saved", unsaved.title)
+        store.dismissError()
+        unsaved.onAction()
+        until("the copy") { files["Copy.pdf"] != null && !tab.editor.state.value.isModified }
+    }
+
+    @Test
+    fun protectingAsksForOnePasswordFirst() = run(width = 1080, height = 2340, density = 2.625f) {
+        files["Survey.pdf"] = testPdf(3)
+        open("Survey.pdf")
+        until("the document to be editable") { tab.editor.state.value.canEdit }
+        tab.security.show(SecurityDialog.Protection)
+        capture("protect-phone")
+    }
+
+    @Test
+    fun toolsStartWithAFile() = run {
+        files["Survey.pdf"] = testPdf(6)
+        files["Other.pdf"] = testPdf(2)
+        store.start(HomeTool.Sign)
+        settle()
+        assertEquals(0, store.state.value.tabs.size, "nothing was chosen")
+
+        picker.chosen = listOf("Survey.pdf")
+        store.start(HomeTool.Sign)
+        until("the signatures") { store.state.value.active?.security?.state?.value?.dialog == SecurityDialog.Signatures }
+        tab.security.show(null)
+        // It is open already this time.
+        store.show(null)
+        store.start(HomeTool.Protect)
+        until("the passwords") { store.state.value.active?.security?.state?.value?.dialog == SecurityDialog.Protection }
+        tab.security.show(null)
+        store.start(HomeTool.Organize)
+        until("the organizer") { store.organizers.of(store.state.value.active)?.shrink == false }
+        store.organizers.leave(tab)
+        until("the reader") { store.organizers.of(tab) == null }
+        store.start(HomeTool.Shrink)
+        until("the smaller file") { store.organizers.of(tab)?.shrink == true }
+        capture("home-shrink")
+        store.organizers.leave(tab)
+        until("the reader") { store.organizers.of(tab) == null }
+
+        // A password in between does not lose the tool.
+        files["Locked.pdf"] = KiteSecurity().protect(DocumentFile(testPdf(2)), ProtectionSettings("open", "owner"))
+        picker.chosen = listOf("Locked.pdf")
+        store.start(HomeTool.Protect)
+        until("the password question") { store.state.value.password != null }
+        store.submitPassword("owner")
+        until("the passwords") { store.state.value.active?.takeIf { it.name == "Locked.pdf" }?.security?.state?.value?.dialog == SecurityDialog.Protection }
+        tab.security.show(null)
+
+        picker.chosen = listOf("Survey.pdf", "Other.pdf")
+        store.start(HomeTool.Combine)
+        until("all pages") { store.organizers.of(null)?.store?.state?.value?.plan?.size == 8 }
+        store.organizers.leave(null)
+        until("the start page") { store.organizers.of(null) == null }
+        picker.chosen = emptyList()
+        store.start(HomeTool.Combine)
+        settle()
+        until("the start page") { store.organizers.of(null) == null }
+    }
+
+    @Test
+    fun picturesOfFilesComeAndGoWithThem() = run {
+        files["Survey.pdf"] = testPdf(3)
+        open("Survey.pdf")
+        until("the picture") { pictures.files.size == 1 }
+        assertNotNull(store.previews?.find("Survey.pdf"))
+
+        // What a password protects must not be left lying around as a picture.
+        until("the security tools") { tab.security.state.value.details != null && tab.editor.state.value.canEdit }
+        tab.security.protect(ProtectionSettings("open", "owner"))
+        until("the password") { tab.editor.state.value.file.password == "owner" }
+        store.save(tab)
+        until("saving") { !tab.editor.state.value.isModified && !tab.state.value.saving }
+        until("the picture to go") { pictures.files.isEmpty() }
+        assertEquals(true, library.find("Survey.pdf")?.locked)
+
+        files["Other.pdf"] = testPdf(2)
+        open("Other.pdf")
+        until("the picture") { pictures.files.size == 1 }
+        for (tab in store.state.value.tabs) store.close(tab)
+        until("the start page") { store.state.value.tabs.isEmpty() }
+        store.forget("Other.pdf")
+        until("the file to go") { library.find("Other.pdf") == null }
+        rest()
+        capture("home-removed")
+        store.undoRemoval()
+        until("the file to come back") { library.find("Other.pdf") != null }
+        assertEquals(1, pictures.files.size)
+        store.forget("Other.pdf")
+        until("the offer to undo") { store.state.value.removed != null }
+        store.settleRemoval()
+        until("the picture to go") { pictures.files.isEmpty() }
+    }
+
+    @Test
+    fun theSampleBecomesAFileOnlyWhenSaved() = run {
+        store.openSample()
+        until("the sample") { store.state.value.active != null }
+        until("the outline") { session.store.state.value.outline.size == 3 }
+        capture("sample")
+        assertEquals(3, session.store.state.value.pageCount)
+        session.store.dispatch(ReaderAction.Search(SearchQuery("lighthouse")))
+        until("the search to finish") { session.store.state.value.search.let { !it.running && it.hits.size == 2 } }
+        session.store.dispatch(ReaderAction.ShowSidebar(null))
+        until("the document to be editable") { tab.editor.state.value.canEdit }
+        store.toolbox.toggle()
+        session.viewport.fitTo(FitMode.Page)
+        settle()
+        tab.tools.choose(Tool.Rectangle)
+        drag(80f to 700f, 120f to 720f, 170f to 740f)
+        until("the rectangle") { annotations.size == 1 }
+        saveTargets += "Mine.pdf"
+        store.save(tab)
+        until("the new file") { tab.name == "Mine.pdf" && !tab.editor.state.value.isModified }
+        assertEquals(1, KiteAnnotator().read(DocumentFile(files.getValue("Mine.pdf"))).annotations.items.size)
+    }
+
     @Test
     fun followsLinksAndRefusesUnsafeOnes() = run {
         files["Survey.pdf"] = testPdf(20)
@@ -330,6 +627,7 @@ class AppTest {
         files["Survey.pdf"] = testPdf(20)
         open("Survey.pdf")
         session.viewport.goTo(1)
+        session.viewport.scrollBy(Offset(0f, 300f))
         val red = { r: Int, g: Int, b: Int -> abs(r - 0xE0) < 24 && abs(g - 0x40) < 40 && abs(b - 0x40) < 40 }
         val expected = capture("mode-light").count(red)
         assertTrue(expected > 500, "the picture is missing")
@@ -732,6 +1030,93 @@ class AppTest {
     }
 
     @Test
+    fun backClosesOneThingAtATime() = run {
+        files["Survey.pdf"] = testPdf(3)
+        frame().close()
+        assertTrue(!back.enabled, "the start page leaves the app")
+        openToAnnotate()
+        val reader = session.store
+        tab.tools.choose(Tool.Pen)
+        reader.dispatch(ReaderAction.Search(SearchQuery("lighthouse")))
+        reader.dispatch(ReaderAction.ShowSidebar(SidebarTab.Search))
+
+        goBack("the search panel") { reader.state.value.sidebar == null }
+        assertEquals(Tool.Pen, tab.tools.state.value.tool)
+        goBack("the pen") { tab.tools.state.value.tool == null }
+        assertTrue(store.toolbox.shown.value)
+        goBack("the annotation tools") { !store.toolbox.shown.value }
+        val open = tab
+        goBack("the document") { store.state.value.active == null }
+        assertEquals(listOf(open), store.state.value.tabs)
+        until("the start page") { !back.enabled }
+    }
+
+    @Test
+    fun backKeepsUnsavedChanges() = run {
+        files["Survey.pdf"] = testPdf(3)
+        openToAnnotate()
+        tab.tools.choose(Tool.Pen)
+        drag(100f to 330f, 150f to 340f, 200f to 330f)
+        val open = tab
+        until("the stroke") { annotations.size == 1 }
+        goBack("the pen") { open.tools.state.value.tool == null }
+        goBack("the annotation tools") { !store.toolbox.shown.value }
+        goBack("the document") { store.state.value.active == null }
+        assertTrue(open.editor.state.value.isModified)
+        store.show(open)
+        settle()
+        assertEquals(1, annotations.size)
+    }
+
+    @Test
+    fun backLeavesTheOrganizerStepByStep() = run {
+        files["Survey.pdf"] = testPdf(3)
+        open("Survey.pdf")
+        until("the document to be editable") { tab.editor.state.value.canEdit }
+        store.organizers.open(tab)
+        until("the organizer") { store.organizers.of(tab).let { it != null && it.store.state.value.busy == null } }
+        val organizer = store.organizers.of(tab)!!.store
+        organizer.toggle(organizer.state.value.plan.pages[0].id)
+        goBack("the selection") { organizer.state.value.selection.isEmpty() }
+        organizer.insertBlank(PagePattern.Blank)
+        organizer.clearSelection()
+
+        // Asks before the new page is lost.
+        repeat(3) { frame().close() }
+        assertTrue(back.goBack())
+        capture("back-organizer-question")
+        assertNotNull(store.organizers.of(tab))
+        assertEquals(4, organizer.state.value.plan.size)
+        organizer.undo()
+        goBack("the organizer") { store.organizers.of(tab) == null }
+        assertNotNull(store.state.value.active)
+    }
+
+    @Test
+    fun backFromCombiningStaysInTheApp() = run {
+        frame().close()
+        store.organizers.open(null)
+        until("the organizer") { store.organizers.of(null) != null }
+        goBack("the organizer") { store.organizers.of(null) == null }
+        until("the start page") { !back.enabled }
+    }
+
+    @Test
+    fun backAsksBeforeForgettingRedactionMarks() = run {
+        files["Survey.pdf"] = testPdf(3)
+        open("Survey.pdf")
+        until("the document to be read") { tab.security.state.value.canChange }
+        tab.security.startRedacting()
+        goBack("redacting without marks") { !tab.security.state.value.redacting }
+        tab.security.mark(listOf(RedactionArea(0, PdfRect(72f, 680f, 300f, 700f))))
+        repeat(3) { frame().close() }
+        assertTrue(back.goBack())
+        capture("back-redaction-question")
+        assertEquals(1, tab.security.state.value.areas.size)
+        assertTrue(tab.security.state.value.redacting)
+    }
+
+    @Test
     fun exportsSeveralFilesWithoutOverwriting() = run {
         val part = testPdf(1)
         files["folder/Part.pdf"] = byteArrayOf(1)
@@ -746,6 +1131,8 @@ class AppTest {
         val tab = store.state.value.active!!
         session.viewport.fitTo(FitMode.Page)
         until("the form") { tab.editor.state.value.canEdit && tab.security.state.value.form.fields.isNotEmpty() }
+        // A tool finds its page only once the content of the page is there.
+        until("the page") { session.store.state.value.content[0] != null }
         settle()
         return tab
     }
@@ -787,7 +1174,7 @@ class AppTest {
         val tab = openForm()
         tab.security.show(SecurityDialog.Signatures)
         capture("signature-dialog")
-        val middle = Offset(scene.width() / 2, scene.height() / 2)
+        val middle = Offset(scene.width() / 2, scene.height() * 0.42f)
         drag(listOf(middle, middle + Offset(40f, -30f), middle + Offset(60f, 20f), middle + Offset(100f, -20f)))
         capture("signature-drawn")
         tab.security.show(null)
@@ -926,6 +1313,71 @@ class AppTest {
         assertEquals(listOf("28/02/2000"), KiteSecurity().form(saved).fields.first { it.name == "born" }.values)
         assertEquals(pages + 1, PdfiumEngine().open(saved.bytes, saved.password).also { it.close() }.pageCount)
     }
+
+    private suspend fun Harness.askAboutTheSurvey() {
+        files["Survey.pdf"] = testPdf(20)
+        open("Survey.pdf")
+        val assistant = assertNotNull(store.state.value.active?.assistant)
+        assistant.toggle()
+        capture("assistant-start-${constraintsName()}")
+        assistant.ask("What happened to the lighthouse?")
+        assertTrue(assistant.state.value.settingUp, "nothing is set up yet")
+        capture("assistant-setup-${constraintsName()}")
+        assistant.setUp(false)
+        ai.use(AiChoice(AiService.Claude, model = "claude-opus-5-6"), "sk-test")
+
+        model.answer = "By noon it was **no longer in sight** [p. 2].\n\n- The wind had turned [p. 3].\n- Nobody spoke about the missing chart [p. 99]."
+        assistant.ask("What happened to the lighthouse?")
+        assertNotNull(assistant.state.value.consent)
+        capture("assistant-consent-${constraintsName()}")
+        assertTrue(model.questions.isEmpty(), "text was sent without consent")
+        assistant.agree(always = false)
+        until("the answer") { !assistant.state.value.running }
+        assertNull(assistant.state.value.turns.single().problem)
+        assertTrue("lighthouse was no longer in sight" in model.questions.single(), "the text of the pages is missing")
+        capture("assistant-answer-${constraintsName()}")
+    }
+
+    private fun Harness.constraintsName() = if (scene.width() > scene.height()) "wide" else "phone"
+
+    @Test
+    fun answersQuestionsOnlyAfterConsent() = run {
+        askAboutTheSurvey()
+        val tab = assertNotNull(store.state.value.active)
+        val assistant = assertNotNull(tab.assistant)
+        fun sources() = assistant.state.value.turns.flatMap { it.answer }.filterIsInstance<AnswerPart.Source>().map { it.page }
+        assertEquals(listOf(1, 2), sources())
+
+        until("the editor") { tab.editor.state.value.canEdit }
+        // Links follow their pages, and lose those that are gone.
+        val before = tab.session
+        tab.editor.replace("Delete a page", PageMap.identity(20).delete(setOf(1))) { file ->
+            DocumentFile(testPdf(19), file.password)
+        }
+        until("the shorter document") { tab.session !== before }
+        until("the links to follow") { sources() == listOf(1) }
+
+        // What was removed for good must not live on in the conversation.
+        tab.editor.replace("Redact", clearsHistory = true) { DocumentFile(testPdf(19), it.password) }
+        until("the conversation to go") { assistant.state.value.turns.isEmpty() }
+    }
+
+    @Test
+    fun backClosesTheAssistantBeforeWhatItCovers() = run(width = 1080, height = 2200, density = 2.6f) {
+        files["Survey.pdf"] = testPdf(3)
+        openToAnnotate()
+        val assistant = assertNotNull(tab.assistant)
+        assistant.toggle()
+        session.store.dispatch(ReaderAction.ShowSidebar(SidebarTab.Search))
+        goBack("the search panel") { session.store.state.value.sidebar == null }
+        assertTrue(assistant.state.value.visible)
+        goBack("the assistant") { !assistant.state.value.visible }
+        assertTrue(store.toolbox.shown.value)
+        assertNotNull(store.state.value.active)
+    }
+
+    @Test
+    fun assistantFitsAPhone() = run(width = 1080, height = 2200, density = 2.6f) { askAboutTheSurvey() }
 
     @Test
     fun allToolsFitAPhone() = run(width = 1080, height = 2200, density = 2.6f) {

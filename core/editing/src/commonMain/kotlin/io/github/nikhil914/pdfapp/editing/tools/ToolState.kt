@@ -65,6 +65,8 @@ data class ToolSettings(
     val ownStamps: List<StampChoice> = emptyList(),
     /** Only a stylus draws; fingers scroll. Turns itself on when a stylus is first used. */
     val penOnly: Boolean = false,
+    /** Last used first. */
+    val recentColors: List<PdfColor> = emptyList(),
 ) {
     fun style(tool: Tool): AnnotationStyle = styles[tool] ?: when (tool) {
         Tool.Highlight -> AnnotationStyle(PdfColor(0xFFE24A))

@@ -1,5 +1,6 @@
 package io.github.nikhil914.pdfapp.security
 
+import io.github.nikhil914.pdfapp.domain.CoordinateMapper
 import io.github.nikhil914.pdfapp.domain.DocumentForm
 import io.github.nikhil914.pdfapp.domain.DocumentProperties
 import io.github.nikhil914.pdfapp.domain.FieldProblem
@@ -10,6 +11,7 @@ import io.github.nikhil914.pdfapp.domain.RedactionArea
 import io.github.nikhil914.pdfapp.domain.RedactionLeftover
 import io.github.nikhil914.pdfapp.domain.SignatureArt
 import io.github.nikhil914.pdfapp.domain.SignaturePlacement
+import io.github.nikhil914.pdfapp.domain.ViewPoint
 import io.github.nikhil914.pdfapp.editing.DocumentEditor
 import io.github.nikhil914.pdfapp.editing.EditorState
 import io.github.nikhil914.pdfapp.engine.DocumentFile
@@ -40,7 +42,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** What the forms, signatures and redaction of every document share. */
-class SecurityTools(private val security: PdfSecurity, private val identities: SigningIdentityReader, private val book: SignatureBook) {
+class SecurityTools(
+    private val security: PdfSecurity,
+    /** Null where certificate files cannot be read, which leaves signing with one out. */
+    private val identities: SigningIdentityReader?,
+    private val book: SignatureBook,
+) {
     fun storeFor(editor: DocumentEditor, scope: CoroutineScope) = SecurityStore(editor, security, identities, book, scope)
 }
 
@@ -51,7 +58,7 @@ class SecurityTools(private val security: PdfSecurity, private val identities: S
 class SecurityStore(
     private val editor: DocumentEditor,
     private val security: PdfSecurity,
-    private val identities: SigningIdentityReader,
+    private val identities: SigningIdentityReader?,
     val book: SignatureBook,
     private val scope: CoroutineScope,
 ) {
@@ -62,6 +69,8 @@ class SecurityStore(
     private var file: DocumentFile? = null
 
     val state: StateFlow<SecurityState> = mutableState.asStateFlow()
+
+    val signsWithCertificates: Boolean get() = identities != null
 
     init {
         scope.launch {
@@ -176,11 +185,23 @@ class SecurityStore(
         mutableState.update { it.copy(dialog = SecurityDialog.Signatures, signing = signing) }
 
     fun startPlacing(art: SignatureArt) = mutableState.update {
-        it.copy(placing = Placing(art, it.signing), signing = null, redacting = false, areas = emptyList(), dialog = null)
+        it.copy(placing = Placing(art, it.signing), signing = null, redacting = false, areas = emptyList(), dialog = null, signed = null)
     }
 
     fun place(placement: SignaturePlacement) =
         mutableState.update { it.copy(placing = it.placing?.copy(placement = placement)) }
+
+    /**
+     * Puts the signature with its middle at [at] on [page], in pixels of a page of [width] by [height].
+     * One that lies on a page already keeps its size.
+     */
+    fun placeAt(page: Int, at: ViewPoint, width: Float, height: Float, mapper: CoordinateMapper) {
+        val placing = state.value.placing ?: return
+        val placed = placing.placement?.let { mapper.toView(it.rect) }
+        val spot = placed?.movedBy(at.x - (placed.left + placed.right) / 2, at.y - (placed.top + placed.bottom) / 2, width, height)
+            ?: signatureSpot(at, placing.art.aspectRatio, width, height)
+        place(SignaturePlacement(page, mapper.toPdf(spot)))
+    }
 
     fun cancelPlacing() = mutableState.update { it.copy(placing = null) }
 
@@ -194,18 +215,27 @@ class SecurityStore(
             } else {
                 apply("Sign document") { security.sign(it, signing.request(placement, placing.art)) }
             }
-            if (done) cancelPlacing()
+            if (!done) return@launch
+            cancelPlacing()
+            tellSigned(if (signing == null) Signed.Picture else Signed.Certificate)
         }
     }
 
     /** Signs with nothing to see on the page. */
-    fun signInvisibly(signing: SigningDetails) = perform("Sign document") { security.sign(it, signing.request()) }
+    fun signInvisibly(signing: SigningDetails) {
+        scope.launch { if (apply("Sign document") { security.sign(it, signing.request()) }) tellSigned(Signed.Certificate) }
+    }
+
+    private fun tellSigned(signed: Signed) = mutableState.update { it.copy(signed = signed) }
+
+    fun dismissSigned() = mutableState.update { it.copy(signed = null) }
 
     private fun SigningDetails.request(placement: SignaturePlacement? = null, art: SignatureArt? = null) =
         SigningRequest(identity, placement, art, reason, location)
 
     /** Throws [IdentityException] when the file or password is not right. */
-    suspend fun openIdentity(bytes: ByteArray, password: String): SigningIdentity = identities.read(bytes, password)
+    suspend fun openIdentity(bytes: ByteArray, password: String): SigningIdentity =
+        checkNotNull(identities) { "no certificates here" }.read(bytes, password)
 
     fun keepSignature(art: SignatureArt) = remember { book.add(art) }
 

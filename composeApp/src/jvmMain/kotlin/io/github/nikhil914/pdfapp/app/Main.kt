@@ -27,9 +27,13 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import io.github.nikhil914.pdfapp.ai.AiConnections
+import io.github.nikhil914.pdfapp.ai.UrlConnectionHttp
 import io.github.nikhil914.pdfapp.data.FileTextStorage
 import io.github.nikhil914.pdfapp.data.Library
+import io.github.nikhil914.pdfapp.designsystem.AppIcons
 import io.github.nikhil914.pdfapp.desktop.SingleInstance
+import io.github.nikhil914.pdfapp.desktop.desktopSecrets
 import io.github.nikhil914.pdfapp.editing.Drafts
 import io.github.nikhil914.pdfapp.editing.FileDraftStorage
 import io.github.nikhil914.pdfapp.engine.kite.KiteAnnotator
@@ -37,6 +41,7 @@ import io.github.nikhil914.pdfapp.engine.kite.KitePageEditor
 import io.github.nikhil914.pdfapp.engine.kite.KiteSecurity
 import io.github.nikhil914.pdfapp.engine.kite.Pkcs12Reader
 import io.github.nikhil914.pdfapp.engine.pdfium.PdfiumEngine
+import io.github.nikhil914.pdfapp.library.HomeTool
 import io.github.nikhil914.pdfapp.reader.FitMode
 import io.github.nikhil914.pdfapp.reader.ReaderAction
 import io.github.nikhil914.pdfapp.reader.SidebarTab
@@ -71,6 +76,12 @@ fun main(args: Array<String>) {
         annotator = KiteAnnotator(SystemFontOutliner),
         editor = KitePageEditor(),
         security = SecurityTools(KiteSecurity(), Pkcs12Reader, SignatureBook(FileTextStorage(dataFolder().resolve("signatures.json")))),
+        ai = AiConnections(
+            storage = FileTextStorage(dataFolder().resolve("ai.json")),
+            secrets = desktopSecrets(dataFolder().resolve("keys")),
+            http = UrlConnectionHttp(),
+            canRunHere = true,
+        ),
         library = library,
         files = files,
         drafts = Drafts(FileDraftStorage(dataFolder().resolve("drafts"))),
@@ -84,6 +95,7 @@ fun main(args: Array<String>) {
         cacheBytes = CACHE_BYTES,
         now = System::currentTimeMillis,
         today = { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date()) },
+        previews = Previews(FileDraftStorage(dataFolder().resolve("previews"))),
     )
     val printing = PrintController(engine, scope, store::fail)
 
@@ -126,7 +138,7 @@ fun main(args: Array<String>) {
                 ::browse,
                 ::copy,
                 Modifier.acceptPdfs { store.open(it.absolutePath) },
-                listOf(TabAction("Print…", print)),
+                listOf(TabAction("Print…", AppIcons.Print, print)),
             )
             PrintProgress(printing)
         }
@@ -167,13 +179,11 @@ private fun FrameWindowScope.AppMenu(store: AppStore, state: AppState, onPrint: 
     MenuBar {
         Menu("File", mnemonic = 'F') {
             Item("Open…", shortcut = shortcut(Key.O), onClick = store::pick)
-            Item("Combine files…") {
-                store.show(null)
-                store.organizers.open(null)
-            }
+            Item("Combine files…") { store.start(HomeTool.Combine) }
             Item("Save", enabled = editor?.isModified == true || organizer != null, shortcut = shortcut(Key.S)) { tab?.let(store::save) }
             Item("Save as…", enabled = open, shortcut = shortcut(Key.S, shift = true)) { tab?.let(store::saveAs) }
             Item("Print…", enabled = open, shortcut = shortcut(Key.P)) { tab?.let(onPrint) }
+            Item("Settings…", shortcut = shortcut(Key.Comma), onClick = store::showSettings)
             Item("Close tab", enabled = open, shortcut = shortcut(Key.W)) { tab?.let(store::close) }
         }
         Menu("Edit", mnemonic = 'E') {
@@ -192,6 +202,7 @@ private fun FrameWindowScope.AppMenu(store: AppStore, state: AppState, onPrint: 
             Item("Find…", enabled = open, shortcut = shortcut(Key.F)) {
                 session?.store?.dispatch(ReaderAction.ShowSidebar(SidebarTab.Search))
             }
+            Item("Ask AI…", enabled = open && organizer == null) { tab?.assistant?.toggle() }
         }
         Menu("View", mnemonic = 'V') {
             Item("Zoom in", enabled = open, shortcut = shortcut(Key.Equals)) { session?.viewport?.zoomIn() }

@@ -1,5 +1,13 @@
 package io.github.nikhil914.pdfapp.reader
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -8,27 +16,14 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -54,35 +50,29 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
+import io.github.nikhil914.pdfapp.designsystem.Banner
+import io.github.nikhil914.pdfapp.designsystem.Motion
+import io.github.nikhil914.pdfapp.designsystem.OnBack
+import io.github.nikhil914.pdfapp.designsystem.Space
+import io.github.nikhil914.pdfapp.designsystem.Tone
+import io.github.nikhil914.pdfapp.designsystem.WidthClass
 import io.github.nikhil914.pdfapp.domain.CoordinateMapper
 import io.github.nikhil914.pdfapp.domain.LayoutMode
 import io.github.nikhil914.pdfapp.domain.LinkTarget
-import io.github.nikhil914.pdfapp.domain.ReadingMode
+import io.github.nikhil914.pdfapp.domain.SearchQuery
+import io.github.nikhil914.pdfapp.reader.resources.Res
+import io.github.nikhil914.pdfapp.reader.resources.ok
+import io.github.nikhil914.pdfapp.reader.resources.repaired
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
-/** Places where editing tools are added to the reader. */
-class ReaderSlots(
-    /** Buttons in the toolbar. */
-    val actions: (@Composable RowScope.() -> Unit)? = null,
-    /** Entries at the top of the menu; the argument closes it. */
-    val menu: (@Composable (() -> Unit) -> Unit)? = null,
-    /** A row below the toolbar. */
-    val toolRow: (@Composable () -> Unit)? = null,
-    /** Drawn over the whole canvas; see [ReaderSession.visiblePages]. */
-    val overlay: (@Composable BoxScope.() -> Unit)? = null,
-    /** Laid over each page on screen and as large as it. The mapper gives positions from the page's corner. */
-    val pageOverlay: (@Composable BoxScope.(page: Int, mapper: CoordinateMapper) -> Unit)? = null,
-    /** Wraps the canvas, so its pointer input sees events first in the initial pass. */
-    val canvasModifier: Modifier = Modifier,
-    /** The Comments panel, which has a tab only when this is set. */
-    val annotations: (@Composable () -> Unit)? = null,
-)
-
+/** @param onBack leaves the document; on a phone its button is at the top */
 @Composable
 fun ReaderScreen(
     session: ReaderSession,
@@ -90,15 +80,21 @@ fun ReaderScreen(
     onCopy: (String) -> Unit,
     modifier: Modifier = Modifier,
     slots: ReaderSlots = ReaderSlots(),
+    onBack: (() -> Unit)? = null,
 ) {
     val state by session.store.state.collectAsState()
-    val focus = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
     val dispatch = session.store::dispatch
 
-    // Not again for a new version of the document, which may arrive while a form field is typed in.
-    LaunchedEffect(Unit) { focus.requestFocus() }
     LaunchedEffect(state.layout) { session.viewport.changeLayout(state.layout) }
+
+    val closePanel = {
+        // Results of a finished search would only be in the way, but a tool may still want them.
+        if (state.sidebar == SidebarTab.Search && !slots.holdsBars) dispatch(ReaderAction.Search(SearchQuery("")))
+        dispatch(ReaderAction.ShowSidebar(null))
+    }
+    OnBack(state.selection != null) { dispatch(ReaderAction.Select(null)) }
+    OnBack(state.sidebar != null, closePanel)
 
     // The page is loaded separately, so its content can arrive after the hit is chosen.
     val hit = state.search.activeHit
@@ -116,55 +112,213 @@ fun ReaderScreen(
         }
     }
 
-    Column(modifier.fillMaxSize()) {
-        Toolbar(session, state, slots) { scope.launch { onCopy(session.store.selectedText()) } }
+    val copy: () -> Unit = { scope.launch { onCopy(session.store.selectedText()) } }
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val width = WidthClass.of(maxWidth)
+        if (width == WidthClass.Compact) {
+            PhoneReader(session, state, slots, onOpenUri, copy, closePanel, onBack)
+        } else {
+            WideReader(session, state, slots, onOpenUri, copy, closePanel, roomy = width == WidthClass.Expanded)
+        }
+    }
+}
+
+/** The bars stand above the pages, and panels beside them. */
+@Composable
+private fun WideReader(
+    session: ReaderSession,
+    state: ReaderState,
+    slots: ReaderSlots,
+    onOpenUri: (String) -> Unit,
+    onCopy: () -> Unit,
+    onClosePanel: () -> Unit,
+    roomy: Boolean,
+) {
+    LaunchedEffect(session) { session.viewport.cover(0f, 0f) }
+    Column(Modifier.fillMaxSize()) {
+        WideToolbar(session, state, slots, roomy)
+        slots.tray?.invoke(false)
         slots.toolRow?.invoke()
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        if (state.repaired) {
-            Text(
-                "This file was damaged and has been rebuilt for viewing. Some content may be missing.",
-                Modifier.fillMaxWidth().padding(16.dp, 8.dp),
-                style = MaterialTheme.typography.bodySmall,
+        RepairedNote(session, state)
+        Row(Modifier.weight(1f).fillMaxWidth()) {
+            state.sidebar?.let { tab ->
+                Sidebar(session, state, tab, slots, session.viewport::goTo, onClosePanel, Modifier.width(SIDEBAR_WIDTH).fillMaxHeight())
+            }
+            Box(Modifier.weight(1f).fillMaxHeight()) {
+                Pages(session, state, slots, onOpenUri, onTap = {})
+                if (slots.offersSelection) SelectionBar(session, state, onCopy, slots.selectionTools)
+                PageScrubber(session, state)
+            }
+            // Two panels would leave a tablet no room for the pages.
+            if (roomy || state.sidebar == null) slots.sidePanel?.invoke(Modifier.width(SIDE_PANEL_WIDTH).fillMaxHeight(), false)
+        }
+    }
+}
+
+/** The pages fill the screen. The bars lie over them and go away while reading on. */
+@Composable
+private fun PhoneReader(
+    session: ReaderSession,
+    state: ReaderState,
+    slots: ReaderSlots,
+    onOpenUri: (String) -> Unit,
+    onCopy: () -> Unit,
+    onClosePanel: () -> Unit,
+    onBack: (() -> Unit)?,
+) {
+    val viewport = session.viewport
+    val searching = state.sidebar == SidebarTab.Search
+    val held = slots.holdsBars || state.sidebar != null
+    var wanted by remember { mutableStateOf(true) }
+    var top by remember { mutableStateOf(0) }
+    var bottom by remember { mutableStateOf(0) }
+    var options by remember { mutableStateOf(false) }
+    var listed by remember { mutableStateOf(false) }
+    val shown = wanted || held
+
+    LaunchedEffect(session, top, bottom) { viewport.cover(top.toFloat(), bottom.toFloat()) }
+    LaunchedEffect(searching) { if (!searching) listed = false }
+    val patience = with(LocalDensity.current) { SCROLL_BEFORE_HIDING.toPx() }
+    LaunchedEffect(session, held) {
+        // Nothing hides while a tool or panel is open, and nothing has moved yet when it closes.
+        if (held) wanted = true
+        var last = viewport.offset.y
+        var run = 0f
+        snapshotFlow { viewport.offset.y }.collect { y ->
+            val by = y - last
+            last = y
+            run = if (by > 0 == run > 0) run + by else by
+            if (run > patience) wanted = false
+            if (run < -patience || y <= -viewport.coveredTop) wanted = true
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Pages(session, state, slots, onOpenUri, onTap = { wanted = !wanted })
+        if (slots.offersSelection) SelectionBar(session, state, onCopy, slots.selectionTools)
+        PageScrubber(session, state)
+        Edge(shown, atTop = true) {
+            Column(Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().onSizeChanged { top = it.height }) {
+                    val mode = slots.modeBar
+                    if (searching) {
+                        SearchBar(
+                            state.search,
+                            session.store::dispatch,
+                            options,
+                            { options = !options },
+                            listed,
+                            { listed = !listed },
+                            onClosePanel,
+                        )
+                    } else if (mode != null) {
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = PHONE_BAR).padding(horizontal = Space.XSmall),
+                            verticalAlignment = Alignment.CenterVertically,
+                            content = mode,
+                        )
+                    } else {
+                        PhoneTopBar(session, state, slots, onBack)
+                    }
+                    slots.toolRow?.invoke()
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    RepairedNote(session, state)
+                }
+                if (searching && listed) Hits(state.search, session.store::dispatch, Modifier.weight(1f)) { listed = false }
+            }
+        }
+        Edge(shown && !searching, atTop = false) {
+            Column(Modifier.fillMaxWidth().onSizeChanged { bottom = it.height }) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                slots.tray?.let { it(true) } ?: PhoneBottomBar(session, state, slots)
+            }
+        }
+        if (state.sidebar == null) slots.sidePanel?.invoke(Modifier.fillMaxSize(), true)
+        Drawer(session, state, slots, onClosePanel)
+    }
+}
+
+/** A bar at the top or bottom that slides off the screen. */
+@Composable
+private fun BoxScope.Edge(shown: Boolean, atTop: Boolean, content: @Composable () -> Unit) = AnimatedVisibility(
+    shown,
+    Modifier.align(if (atTop) Alignment.TopCenter else Alignment.BottomCenter),
+    enter = slideInVertically(Motion.standard()) { if (atTop) -it else it },
+    exit = slideOutVertically(Motion.standard()) { if (atTop) -it else it },
+) { Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, content = content) }
+
+/** The contents over the pages of a phone. Choosing a page closes it. */
+@Composable
+private fun BoxScope.Drawer(session: ReaderSession, state: ReaderState, slots: ReaderSlots, onClose: () -> Unit) {
+    val open = state.sidebar.takeIf { it != SidebarTab.Search }
+    // Still there while it slides away.
+    var last by remember { mutableStateOf(SidebarTab.Outline) }
+    if (open != null) last = open
+    AnimatedVisibility(open != null, Modifier.matchParentSize(), enter = fadeIn(Motion.standard()), exit = fadeOut(Motion.standard())) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.4f))
+                .clickable(remember { MutableInteractionSource() }, indication = null, onClick = onClose),
+        )
+    }
+    AnimatedVisibility(
+        open != null,
+        enter = slideInHorizontally(Motion.standard()) { -it },
+        exit = slideOutHorizontally(Motion.standard()) { -it },
+    ) {
+        BoxWithConstraints {
+            Sidebar(
+                session,
+                state,
+                last,
+                slots,
+                {
+                    session.viewport.goTo(it)
+                    onClose()
+                },
+                onClose,
+                Modifier.width((maxWidth - DRAWER_GAP).coerceAtMost(DRAWER_WIDTH)).fillMaxHeight(),
             )
         }
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
-            val compact = maxWidth < COMPACT_WIDTH
-            val sidebar = state.sidebar
-            Row(Modifier.fillMaxSize()) {
-                if (sidebar != null && !compact) {
-                    Sidebar(session, state, sidebar, slots, Modifier.width(SIDEBAR_WIDTH).fillMaxHeight())
+    }
+}
+
+@Composable
+private fun RepairedNote(session: ReaderSession, state: ReaderState) {
+    var read by remember(session) { mutableStateOf(false) }
+    if (!state.repaired || read) return
+    Banner(stringResource(Res.string.repaired), tone = Tone.Warning) { TextButton({ read = true }) { Text(stringResource(Res.string.ok)) } }
+}
+
+/** The document itself, and what tools draw over it. */
+@Composable
+private fun Pages(session: ReaderSession, state: ReaderState, slots: ReaderSlots, onOpenUri: (String) -> Unit, onTap: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    // Not again for a new version of the document, which may arrive while a form field is typed in.
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    Box(Modifier.fillMaxSize().then(slots.canvasModifier)) {
+        DocumentCanvas(
+            session,
+            state,
+            onLink = { target ->
+                when (target) {
+                    is LinkTarget.Page -> session.viewport.goTo(target.index)
+                    is LinkTarget.Uri -> onOpenUri(target.value)
                 }
-                Box(Modifier.weight(1f).fillMaxHeight().then(slots.canvasModifier)) {
-                    DocumentCanvas(
-                        session,
-                        state,
-                        onLink = { target ->
-                            when (target) {
-                                is LinkTarget.Page -> session.viewport.goTo(target.index)
-                                is LinkTarget.Uri -> onOpenUri(target.value)
-                            }
-                        },
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .focusRequester(focus)
-                            .onKeyEvent { handleKey(it, session.viewport, dispatch) }
-                            .focusable(),
-                        overlay = {
-                            slots.overlay?.invoke(this)
-                            slots.pageOverlay?.let { PageOverlays(session, state, it) }
-                        },
-                    )
-                }
-            }
-            if (sidebar != null && compact) {
-                Box(
-                    Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, indication = null) {
-                        dispatch(ReaderAction.ShowSidebar(null))
-                    },
-                )
-                Sidebar(session, state, sidebar, slots, Modifier.width(SIDEBAR_WIDTH).fillMaxHeight())
-            }
-        }
+            },
+            onTap = onTap,
+            modifier = Modifier
+                .fillMaxSize()
+                .focusRequester(focus)
+                .onKeyEvent { handleKey(it, session.viewport, session.store::dispatch) }
+                .focusable(),
+            overlay = {
+                slots.overlay?.invoke(this)
+                slots.pageOverlay?.let { PageOverlays(session, state, it) }
+            },
+        )
     }
 }
 
@@ -220,148 +374,14 @@ private fun handleKey(event: KeyEvent, viewport: Viewport, dispatch: (ReaderActi
     return true
 }
 
-@Composable
-private fun Toolbar(session: ReaderSession, state: ReaderState, slots: ReaderSlots, onCopy: () -> Unit) {
-    val viewport = session.viewport
-    val dispatch = session.store::dispatch
-    var menuOpen by remember { mutableStateOf(false) }
-    var askingPage by remember { mutableStateOf(false) }
-
-    Surface(color = MaterialTheme.colorScheme.surface) {
-        BoxWithConstraints {
-            // On a phone the menu takes over zoom and bookmarking, so that nothing is pushed off the edge.
-            val compact = maxWidth < COMPACT_WIDTH
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton({ dispatch(ReaderAction.ShowSidebar(if (state.sidebar == null) SidebarTab.Outline else null)) }) {
-                    Icon(Icons.Default.Menu, "Show or hide the sidebar")
-                }
-                if (!compact || state.selection == null) {
-                    TextButton({ askingPage = true }) { Text("${state.currentPage + 1} / ${state.pageCount}") }
-                }
-                Box(Modifier.weight(1f))
-                slots.actions?.invoke(this)
-                if (state.selection != null) TextButton(onCopy) { Text("Copy") }
-                if (!compact) {
-                    TextButton(viewport::zoomOut) { Text("−") }
-                    Text("${(viewport.zoom * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
-                    TextButton(viewport::zoomIn) { Text("+") }
-                }
-                IconButton({ dispatch(ReaderAction.ShowSidebar(SidebarTab.Search)) }) { Icon(Icons.Default.Search, "Find") }
-                if (!compact) {
-                    IconButton({ dispatch(ReaderAction.ToggleBookmark) }) {
-                        Icon(
-                            Icons.Default.Star,
-                            if (state.isBookmarked) "Remove bookmark" else "Bookmark this page",
-                            tint = if (state.isBookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                        )
-                    }
-                }
-                Box {
-                    IconButton({ menuOpen = true }) { Icon(Icons.Default.MoreVert, "View options") }
-                    ViewMenu(session, state, slots, compact, menuOpen) { menuOpen = false }
-                }
-            }
-        }
-    }
-    if (askingPage) {
-        GoToPage(state.pageCount, onDismiss = { askingPage = false }) {
-            askingPage = false
-            viewport.goTo(it)
-        }
-    }
-}
-
-@Composable
-private fun ViewMenu(session: ReaderSession, state: ReaderState, slots: ReaderSlots, compact: Boolean, open: Boolean, onClose: () -> Unit) {
-    val viewport = session.viewport
-    val dispatch = session.store::dispatch
-    val layout = state.layout
-
-    @Composable
-    fun entry(label: String, checked: Boolean, action: () -> Unit) = DropdownMenuItem(
-        text = { Text(label) },
-        trailingIcon = { if (checked) Text("✓") },
-        onClick = {
-            action()
-            onClose()
-        },
-    )
-
-    DropdownMenu(open, onClose) {
-        slots.menu?.let {
-            it(onClose)
-            HorizontalDivider()
-        }
-        if (compact) {
-            entry("Bookmark this page", state.isBookmarked) { dispatch(ReaderAction.ToggleBookmark) }
-            HorizontalDivider()
-            entry("Zoom in", false, viewport::zoomIn)
-            entry("Zoom out", false, viewport::zoomOut)
-        }
-        entry("Fit width", viewport.fit == FitMode.Width) { viewport.fitTo(FitMode.Width) }
-        entry("Fit page", viewport.fit == FitMode.Page) { viewport.fitTo(FitMode.Page) }
-        HorizontalDivider()
-        for (mode in LayoutMode.entries) {
-            entry(mode.label, layout.mode == mode) { dispatch(ReaderAction.SetLayout(layout.copy(mode = mode))) }
-        }
-        if (layout.mode == LayoutMode.Spread) {
-            entry("Cover on its own", layout.coverAlone) {
-                dispatch(ReaderAction.SetLayout(layout.copy(coverAlone = !layout.coverAlone)))
-            }
-        }
-        entry("Right to left", layout.rightToLeft) {
-            dispatch(ReaderAction.SetLayout(layout.copy(rightToLeft = !layout.rightToLeft)))
-        }
-        HorizontalDivider()
-        for (mode in ReadingMode.entries) {
-            entry(mode.label, state.readingMode == mode) { dispatch(ReaderAction.SetReadingMode(mode)) }
-        }
-    }
-}
-
-@Composable
-private fun GoToPage(pageCount: Int, onDismiss: () -> Unit, onPage: (Int) -> Unit) {
-    var text by remember { mutableStateOf("") }
-    val page = text.toIntOrNull()?.takeIf { it in 1..pageCount }
-    val submit = { if (page != null) onPage(page - 1) }
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Go to page") },
-        text = {
-            OutlinedTextField(
-                text,
-                { text = it },
-                label = { Text("1 to $pageCount") },
-                singleLine = true,
-                isError = text.isNotEmpty() && page == null,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { submit() }),
-                modifier = Modifier.focusRequester(focus),
-            )
-        },
-        confirmButton = { TextButton(submit, enabled = page != null) { Text("Go") } },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
-    )
-}
-
-private val LayoutMode.label: String
-    get() = when (this) {
-        LayoutMode.Continuous -> "Continuous"
-        LayoutMode.SinglePage -> "Single page"
-        LayoutMode.Spread -> "Two pages"
-        LayoutMode.Horizontal -> "Horizontal"
-    }
-
-private val ReadingMode.label: String
-    get() = when (this) {
-        ReadingMode.Light -> "Light"
-        ReadingMode.Sepia -> "Sepia"
-        ReadingMode.Dark -> "Dark"
-        ReadingMode.SmartInvert -> "Smart invert"
-    }
-
-private val COMPACT_WIDTH = 640.dp
 private val SIDEBAR_WIDTH = 300.dp
+
+/** As tall as the bar with the title, so that the pages stay where they are. */
+private val PHONE_BAR = 52.dp
+private val SIDE_PANEL_WIDTH = 360.dp
+private val DRAWER_WIDTH = 360.dp
+
+/** What stays visible of the pages beside the open contents. */
+private val DRAWER_GAP = 48.dp
+private val SCROLL_BEFORE_HIDING = 24.dp
 private const val KEY_STEP = 80f

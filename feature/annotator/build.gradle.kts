@@ -1,3 +1,4 @@
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -10,6 +11,10 @@ plugins {
 kotlin {
     jvmToolchain(21)
     jvm()
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs { browser() }
+    iosArm64()
+    iosSimulatorArm64()
     android {
         namespace = "io.github.nikhil914.pdfapp.annotator"
         compileSdk {
@@ -19,6 +24,7 @@ kotlin {
         }
         minSdk = libs.versions.android.minSdk.get().toInt()
         compilerOptions { jvmTarget = JvmTarget.JVM_21 }
+        androidResources { enable = true }
     }
 
     sourceSets {
@@ -26,7 +32,12 @@ kotlin {
             api(project(":core:editing"))
             api(project(":feature:reader"))
             implementation(project(":core:designsystem"))
+            implementation(libs.compose.resources)
             implementation(libs.coroutines.core)
         }
     }
+}
+
+compose.resources {
+    packageOfResClass = "io.github.nikhil914.pdfapp.annotator.resources"
 }

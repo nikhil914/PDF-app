@@ -75,6 +75,8 @@ data class OrganizerState(
     val busy: String? = null,
     val password: PasswordPrompt? = null,
     val message: String? = null,
+    /** The headline of [message] when it tells of something that went well. */
+    val success: String? = null,
     /** The document was replaced or written, and the organizer has nothing more to do. */
     val finished: Boolean = false,
 ) {
@@ -208,7 +210,7 @@ class OrganizerStore(
     fun extract() = run("Extracting pages") {
         val chosen = state.value.plan.keepOnly(state.value.selection)
         val bytes = editor.arrange(baseSource(), chosen, files)
-        if (host.export(listOf(OrganizerFile("$fileName - selected pages.pdf", bytes)))) say("The selected pages are saved as a new file.")
+        if (host.export(listOf(OrganizerFile("$fileName - selected pages.pdf", bytes)))) say("The selected pages are saved as a new file.", "Pages extracted")
     }
 
     fun split(parts: List<SplitPart>) = run("Splitting the document") {
@@ -219,7 +221,7 @@ class OrganizerStore(
             val ids = part.pages.mapTo(HashSet()) { plan.pages[it].id }
             OrganizerFile(names[index], editor.arrange(base, plan.keepOnly(ids), files))
         }
-        if (host.export(written)) say(if (written.size == 1) "One file is saved." else "${written.size} files are saved.")
+        if (host.export(written)) say(if (written.size == 1) "One file is saved." else "${written.size} files are saved.", "Document split")
     }
 
     /** Adds [mark] to the selected pages, or to all, after any page changes. */
@@ -242,13 +244,14 @@ class OrganizerStore(
 
     fun compress(level: Compression) = replaceDocument("Compress document") { source ->
         editor.compress(source, level).also { small ->
-            say(
-                if (small.size < source.bytes.size) {
-                    "The document went from ${readableSize(source.bytes.size)} to ${readableSize(small.size)}."
-                } else {
-                    "The document is already as small as this setting makes it."
-                },
-            )
+            val saved = source.bytes.size - small.size
+            if (saved > 0) {
+                val percent = (saved * 100L / source.bytes.size).toInt()
+                val sizes = "From ${readableSize(source.bytes.size)} to ${readableSize(small.size)}."
+                say("$sizes Save the document to keep it that way, or undo it.", if (percent > 0) "$percent% smaller" else "A little smaller")
+            } else {
+                say("The document is already as small as this setting makes it.")
+            }
         }
     }
 
@@ -301,7 +304,7 @@ class OrganizerStore(
 
     fun today(): String = host.today()
 
-    fun dismissMessage() = mutableState.update { it.copy(message = null) }
+    fun dismissMessage() = mutableState.update { it.copy(message = null, success = null) }
 
     /** Stops all work and closes the files that were added. */
     suspend fun close() {
@@ -401,7 +404,7 @@ class OrganizerStore(
         state.copy(history = history, selection = state.selection intersect ids)
     }
 
-    private fun say(message: String) = mutableState.update { it.copy(message = message) }
+    private fun say(message: String, success: String? = null) = mutableState.update { it.copy(message = message, success = success) }
 
     private fun finish() = mutableState.update { it.copy(finished = true) }
 

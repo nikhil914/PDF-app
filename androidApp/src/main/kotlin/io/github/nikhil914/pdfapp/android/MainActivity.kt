@@ -5,9 +5,11 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ContentResolver
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -15,8 +17,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.core.content.IntentCompat
@@ -24,6 +24,8 @@ import androidx.lifecycle.lifecycleScope
 import io.github.nikhil914.pdfapp.app.App
 import io.github.nikhil914.pdfapp.app.AppStore
 import io.github.nikhil914.pdfapp.app.TabAction
+import io.github.nikhil914.pdfapp.designsystem.AppIcons
+import io.github.nikhil914.pdfapp.designsystem.BackStack
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity(), SystemDialogs.Host {
@@ -68,8 +70,8 @@ class MainActivity : ComponentActivity(), SystemDialogs.Host {
             savedInstanceState.getStringArrayList(OPEN_TABS)?.forEach(store::open)
         }
         setContent {
-            val state by store.state.collectAsState()
-            BackHandler(enabled = state.active != null) { store.show(null) }
+            val back = remember { BackStack() }
+            BackHandler(back.enabled) { back.goBack() }
             App(
                 store = store,
                 library = app.library,
@@ -78,12 +80,20 @@ class MainActivity : ComponentActivity(), SystemDialogs.Host {
                 modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
                 actions = remember {
                     listOf(
-                        TabAction("Share…") { tab -> lifecycleScope.launch { share(this@MainActivity, tab)?.let(store::fail) } },
-                        TabAction("Print…") { tab -> lifecycleScope.launch { print(this@MainActivity, tab)?.let(store::fail) } },
+                        TabAction("Share…", AppIcons.Share) { tab -> lifecycleScope.launch { share(this@MainActivity, tab)?.let(store::fail) } },
+                        TabAction("Print…", AppIcons.Print) { tab -> lifecycleScope.launch { print(this@MainActivity, tab)?.let(store::fail) } },
                     )
                 },
+                back = back,
+                onDark = ::colourBars,
             )
         }
+    }
+
+    /** The icons in the bars of the system must stand out from the app's colours, which need not be the system's. */
+    private fun colourBars(dark: Boolean) {
+        val transparent = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+        enableEdgeToEdge(statusBarStyle = transparent, navigationBarStyle = SystemBarStyle.auto(LIGHT_SCRIM, DARK_SCRIM) { dark })
     }
 
     override fun onStop() {
@@ -152,5 +162,9 @@ class MainActivity : ComponentActivity(), SystemDialogs.Host {
 
     private companion object {
         const val OPEN_TABS = "open-tabs"
+
+        // What the system puts behind its three buttons unless told otherwise.
+        val LIGHT_SCRIM = Color.argb(0xE6, 0xFF, 0xFF, 0xFF)
+        val DARK_SCRIM = Color.argb(0x80, 0x1B, 0x1B, 0x1B)
     }
 }

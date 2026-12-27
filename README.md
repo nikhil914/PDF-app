@@ -1,6 +1,6 @@
 # PDF App
 
-An offline PDF reader and editor for desktop and Android, built with Kotlin Multiplatform and Compose Multiplatform.
+An offline PDF reader and editor for desktop, Android and the web, built with Kotlin Multiplatform and Compose Multiplatform.
 
 ## What works
 
@@ -26,21 +26,40 @@ An offline PDF reader and editor for desktop and Android, built with Kotlin Mult
 - Merge PDFs and pictures, split by count, range or chapter, extract pages
 - Add text, pictures, watermarks, headers, footers, page numbers and Bates numbers, with a preview
 - Make files smaller
-- Recent files with the last page, stored only on the device
+- A start page with the last file to go on with, recent files with previews, search and favourites, and tools that ask for a file and open straight into the task. All of it stays on the device
+- Settings for light, dark or the colours of the device, page colours, your name on comments, stylus, less motion and stored previews
+- A sample document to practise on
 - Printing on desktop and Android, and sharing on Android
+- Summaries and answers about the open document from an AI model of your choice, with links to the pages they rest on
+
+## AI questions
+
+This is the only part of the app that uses the internet, and it is off until you set it up under "Ask AI". You bring your own key for Claude, OpenAI, Gemini or another service that works like OpenAI's chat completions, and pay that service. It is not in the web and iOS versions yet. On desktop you can also use a model on your own computer, through Ollama or LM Studio, and then nothing leaves it.
+
+- The app asks before it sends the text of a document. If you let it send without asking, the AI settings can take that back. It sends the question and the text of the pages it needs, never the file.
+- Keys are encrypted by Windows, or kept in the macOS keychain, the Linux password store (needs `secret-tool`) or the Android keystore. Without such a place the key is forgotten when the app closes.
+- Conversations are not stored.
+- Long documents are summed up in parts, which takes several requests. For a question, the app picks the pages that share words with it and says how many it read, so an answer can miss something that is worded differently.
+- Pages without text, such as scans, cannot be read yet.
 
 ## Platforms
 
 | Platform | State |
 | --- | --- |
-| Windows, macOS, Linux | Installers that open `.pdf` files. They are not signed, so Windows and macOS warn on first start |
+| Windows, macOS, Linux | Installers that open `.pdf` files. They are not signed, so Windows and macOS warn on first start. Windows also has a [Microsoft Store package](docs/microsoft-store.md), not published yet. The Mac one is [built by hand](docs/macos.md) |
 | Android | App with open-with, share and print. Password-protected files cannot be printed |
-| Web | Reads one document at a time, without editing, printing or recent files. Pages are drawn by KitePDF, which is slower than PDFium |
-| iOS | The same reader as the web. The Kotlin code compiles, but the app has never been built in Xcode or run on a device |
+| Web | The same tabs and editing tools as on desktop, without printing, recent files or signing with a certificate. Chrome and Edge can save into the opened file; other browsers download a copy. Pages are drawn by KitePDF, which is slower than PDFium |
+| iOS | The same screens as the web, with recent files. The Kotlin code compiles, but editing has never been tried in the simulator or on a device |
 
 ## Not there yet
 
-Editing on the web and iOS. Files are read into memory in full, so 2 GB is the limit on desktop and less on phones.
+Files are read into memory in full, so 2 GB is the limit on desktop and less on phones and in browsers.
+
+Limits of the web and iOS versions:
+
+- Text boxes and stamps can be Latin, Greek or Cyrillic. Other letters are saved as question marks.
+- A browser does all work on one thread, so the page stands still during long edits.
+- For text the app's own font cannot show, such as a file name in Arabic, the web page loads a font from Google.
 
 Limits of the annotation tools:
 
@@ -82,16 +101,18 @@ For iOS, open `iosApp/xcode/PDFApp.xcodeproj` in Xcode 16 or newer.
 | `core/domain` | Geometry, layout, search, selection and undo models |
 | `core/pdf-engine` | The engine interfaces, PDFium for drawing and KitePDF for changing files |
 | `core/editing` | Edits to an open document: undo, unsaved changes and drafts |
-| `core/assist` | Interfaces for text recognition and AI helpers. No provider is included |
+| `core/assist` | Interfaces for text recognition and AI helpers |
+| `core/ai` | The AI helper: services, keys, choosing pages, page links |
 | `core/desktop` | Printing and the single window on desktop |
 | `core/data` | Recent files and settings |
-| `core/designsystem` | Theme |
-| `feature/library`, `feature/reader`, `feature/annotator`, `feature/organizer`, `feature/security` | Screens |
-| `feature/viewer` | The read-only app shared by the web and iOS |
-| `composeApp` | Tabs and the desktop app |
+| `core/designsystem` | Theme, font, icons and shared components |
+| `feature/library`, `feature/reader`, `feature/assistant`, `feature/annotator`, `feature/organizer`, `feature/security` | Screens |
+| `composeApp` | Tabs and the app shared by all platforms, and the desktop app |
 | `androidApp` | The Android app |
 | `webApp`, `iosApp` | The web page and the iOS app |
 
 PDF drawing uses [PDFium](https://pdfium.googlesource.com/pdfium/) through [Nucleus](https://github.com/NucleusFramework/Nucleus). Damaged files are rebuilt with [KitePDF](https://github.com/yuroyami/KitePDF).
+
+The app is set in [Manrope](https://github.com/googlefonts/manrope) under the SIL Open Font License; see `core/designsystem/manrope-license.txt`.
 
 Typed signatures use [Dancing Script](https://github.com/googlefonts/DancingScript) under the SIL Open Font License; see `feature/security/dancing-script-license.txt`.

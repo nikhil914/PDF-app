@@ -1,3 +1,4 @@
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -10,6 +11,10 @@ plugins {
 kotlin {
     jvmToolchain(21)
     jvm()
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs { browser() }
+    iosArm64()
+    iosSimulatorArm64()
     android {
         namespace = "io.github.nikhil914.pdfapp.organizer"
         compileSdk {

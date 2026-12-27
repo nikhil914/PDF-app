@@ -24,6 +24,9 @@ class SigningDetails(val identity: SigningIdentity, val reason: String, val loca
 /** A signature waiting for its place. With [signing] it is also a digital signature. */
 data class Placing(val art: SignatureArt, val signing: SigningDetails? = null, val placement: SignaturePlacement? = null)
 
+/** What was just added to the document, until the user has been told. */
+enum class Signed { Picture, Certificate }
+
 data class SecurityState(
     /** Null until the document has been looked at, or when it cannot be read for changing. */
     val details: DocumentSecurity? = null,
@@ -39,6 +42,7 @@ data class SecurityState(
     val dialog: SecurityDialog? = null,
     val working: Boolean = false,
     val message: String? = null,
+    val signed: Signed? = null,
 ) {
     val verdict: SignatureVerdict? get() = SignatureVerdict.of(reports)
 

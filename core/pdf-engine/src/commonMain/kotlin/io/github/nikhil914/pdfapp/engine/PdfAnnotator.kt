@@ -34,6 +34,9 @@ interface PdfAnnotator {
  * the origin, y points up and [size] is in points.
  */
 fun interface GlyphOutliner {
+    /** Called before [outline], for fonts that take time to load. */
+    suspend fun prepare() = Unit
+
     fun outline(text: String, size: Float, bold: Boolean): List<PathStep>
 }
 

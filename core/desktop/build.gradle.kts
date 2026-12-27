@@ -18,10 +18,11 @@ kotlin {
 
     sourceSets {
         jvmMain.dependencies {
+            api(project(":core:ai"))
             api(project(":core:pdf-engine"))
             api(project(":core:ocr"))
             implementation(libs.coroutines.core)
-            implementation(libs.jna)
+            implementation(libs.jna.platform)
             runtimeOnly(onnxRuntime)
         }
         jvmTest.dependencies {

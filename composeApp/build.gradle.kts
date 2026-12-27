@@ -1,5 +1,6 @@
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -12,6 +13,10 @@ plugins {
 kotlin {
     jvmToolchain(21)
     jvm()
+    @OptIn(ExperimentalWasmDsl::class)
+    wasmJs { browser() }
+    iosArm64()
+    iosSimulatorArm64()
     android {
         namespace = "io.github.nikhil914.pdfapp.app"
         compileSdk {
@@ -21,19 +26,22 @@ kotlin {
         }
         minSdk = libs.versions.android.minSdk.get().toInt()
         compilerOptions { jvmTarget = JvmTarget.JVM_21 }
+        androidResources { enable = true }
     }
 
     sourceSets {
         commonMain.dependencies {
             api(project(":core:data"))
+            api(project(":core:designsystem"))
             api(project(":core:editing"))
             api(project(":core:pdf-engine"))
+            api(project(":feature:assistant"))
             api(project(":feature:security"))
-            implementation(project(":core:designsystem"))
             implementation(project(":feature:annotator"))
             implementation(project(":feature:library"))
             api(project(":feature:organizer"))
             implementation(project(":feature:reader"))
+            implementation(libs.compose.resources)
             implementation(libs.coroutines.core)
         }
         jvmMain.dependencies {
@@ -43,13 +51,25 @@ kotlin {
         }
         jvmTest.dependencies {
             implementation(kotlin("test"))
+            implementation(libs.compose.ui.test)
             implementation(libs.coroutines.test)
         }
     }
 }
 
+compose.resources {
+    packageOfResClass = "io.github.nikhil914.pdfapp.app.resources"
+}
+
 tasks.withType<Test>().configureEach {
     testLogging { exceptionFormat = TestExceptionFormat.FULL }
+    // AndroidTextsTest reads them.
+    inputs.files(rootProject.subprojects.map { it.file("build.gradle.kts") }.filter { it.exists() })
+        .withPropertyName("buildFiles").withPathSensitivity(PathSensitivity.RELATIVE)
+}
+
+compose.resources {
+    packageOfResClass = "io.github.nikhil914.pdfapp.app.resources"
 }
 
 compose.desktop {
@@ -62,7 +82,8 @@ compose.desktop {
             description = "PDF reader"
             vendor = "nikhil914"
             // Screen readers on Windows need the accessibility bridge.
-            modules("jdk.accessibility", "jdk.unsupported")
+            // Secure connections to most servers need the elliptic curve module.
+            modules("jdk.accessibility", "jdk.crypto.ec", "jdk.unsupported")
             fileAssociation(mimeType = "application/pdf", extension = "pdf", description = "PDF document")
             windows {
                 iconFile = file("icons/app.ico")

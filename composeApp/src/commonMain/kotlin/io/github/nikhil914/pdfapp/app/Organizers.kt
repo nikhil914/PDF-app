@@ -20,7 +20,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /** An organizer and its own copy of the document, which stays open while the tab moves on to a changed one. */
-class OpenOrganizer internal constructor(val title: String, val store: OrganizerStore, internal val document: PdfDocumentHandle?)
+class OpenOrganizer internal constructor(
+    val title: String,
+    val store: OrganizerStore,
+    internal val document: PdfDocumentHandle?,
+    /** Opened for making the file smaller and nothing else. */
+    val shrink: Boolean,
+)
 
 /** One organizer at most for each tab, and one for a new file under the null key. */
 class Organizers internal constructor(
@@ -38,8 +44,11 @@ class Organizers internal constructor(
 
     fun of(tab: DocumentTab?): OpenOrganizer? = state.value[tab]
 
-    /** Opens the organizer of [tab], or an empty one for a new file. */
-    fun open(tab: DocumentTab?) {
+    /**
+     * Opens the organizer of [tab], or an empty one for a new file. With [first] it asks for files of
+     * that kind at once, and goes away again when none are chosen.
+     */
+    fun open(tab: DocumentTab?, first: FileKind? = null, shrink: Boolean = false) {
         if (tab in state.value || !opening.add(tab)) return
         scope.launch {
             try {
@@ -50,7 +59,12 @@ class Organizers internal constructor(
                 }
                 val name = tab?.name ?: "New document"
                 val store = OrganizerStore(document, name.removeSuffix(".pdf").removeSuffix(".PDF"), engine, editor, Host(tab), scope)
-                mutableState.update { it + (tab to OpenOrganizer(name, store, document)) }
+                mutableState.update { it + (tab to OpenOrganizer(name, store, document, shrink)) }
+                if (first != null) {
+                    store.insertFiles(first)
+                    val state = store.state.first { it.busy == null }
+                    if (state.plan.size == 0 && state.message == null) close(tab)
+                }
             } catch (failure: PdfEditException) {
                 app.fail(failure.message.orEmpty())
             } catch (_: PdfOpenException) {

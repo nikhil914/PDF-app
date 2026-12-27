@@ -19,7 +19,22 @@ data class RecentFile(
     val page: Int = 0,
     val pageCount: Int = 0,
     val bookmarks: List<Int> = emptyList(),
+    val favourite: Boolean = false,
+    /** It opens only with a password, so nothing of its content may be shown before. */
+    val locked: Boolean = false,
 )
+
+enum class FileOrder { LastOpened, Name }
+
+/** How the start page shows the recent files. */
+@Serializable
+data class HomeSettings(val order: FileOrder = FileOrder.LastOpened, val asList: Boolean = false)
+
+enum class ThemeChoice { System, Light, Dark }
+
+/** How the app itself looks and moves. */
+@Serializable
+data class Appearance(val theme: ThemeChoice = ThemeChoice.System, val reduceMotion: Boolean = false)
 
 @Serializable
 data class ReaderSettings(
@@ -33,6 +48,10 @@ data class ReaderSettings(
 data class LibraryData(
     val recent: List<RecentFile> = emptyList(),
     val settings: ReaderSettings = ReaderSettings(),
+    val home: HomeSettings = HomeSettings(),
+    val appearance: Appearance = Appearance(),
+    /** The introduction was seen, or a file was opened without it. */
+    val introduced: Boolean = false,
 )
 
 interface TextStorage {
@@ -56,11 +75,12 @@ class Library(private val storage: TextStorage) {
 
     fun find(location: String): RecentFile? = data.value.recent.find { it.location == location }
 
-    suspend fun opened(location: String, name: String, pageCount: Int, now: Long) = update { data ->
-        val known = data.recent.find { it.location == location }
-        val entry = known?.copy(name = name, openedAt = now, pageCount = pageCount)
-            ?: RecentFile(location, name, now, pageCount = pageCount)
-        data.copy(recent = (listOf(entry) + data.recent.filter { it.location != location }).take(MAX_RECENT))
+    suspend fun opened(location: String, name: String, pageCount: Int, now: Long, locked: Boolean = false) = update { data ->
+        val known = data.recent.find { it.location == location } ?: RecentFile(location, name, now)
+        val entry = known.copy(name = name, openedAt = now, pageCount = pageCount, locked = locked)
+        val files = listOf(entry) + data.recent.filter { it.location != location }
+        // Favourites stay, however long ago they were opened.
+        data.copy(recent = files.filterIndexed { index, file -> index < MAX_RECENT || file.favourite }, introduced = true)
     }
 
     suspend fun setPage(location: String, page: Int) = updateFile(location) { it.copy(page = page) }
@@ -71,6 +91,22 @@ class Library(private val storage: TextStorage) {
     suspend fun forget(location: String) = update { data ->
         data.copy(recent = data.recent.filter { it.location != location })
     }
+
+    /** Puts back what [forget] took away, unless the file has been opened again since. */
+    suspend fun restore(file: RecentFile, index: Int) = update { data ->
+        if (data.recent.any { it.location == file.location }) return@update data
+        data.copy(recent = data.recent.toMutableList().apply { add(index.coerceIn(0, size), file) })
+    }
+
+    suspend fun setFavourite(location: String, favourite: Boolean) = updateFile(location) { it.copy(favourite = favourite) }
+
+    suspend fun setLocked(location: String, locked: Boolean) = updateFile(location) { it.copy(locked = locked) }
+
+    suspend fun setHome(home: HomeSettings) = update { it.copy(home = home) }
+
+    suspend fun setAppearance(appearance: Appearance) = update { it.copy(appearance = appearance) }
+
+    suspend fun setIntroduced() = update { it.copy(introduced = true) }
 
     suspend fun setSettings(settings: ReaderSettings) = update { it.copy(settings = settings) }
 

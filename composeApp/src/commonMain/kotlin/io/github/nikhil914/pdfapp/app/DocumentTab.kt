@@ -1,5 +1,6 @@
 package io.github.nikhil914.pdfapp.app
 
+import io.github.nikhil914.pdfapp.assistant.AssistantStore
 import io.github.nikhil914.pdfapp.editing.DocumentEditor
 import io.github.nikhil914.pdfapp.editing.DraftOrigin
 import io.github.nikhil914.pdfapp.editing.tools.AnnotationTools
@@ -24,6 +25,7 @@ class DocumentTab internal constructor(
     val editor: DocumentEditor,
     val tools: AnnotationTools,
     val security: SecurityStore,
+    assistant: (DocumentTab) -> AssistantStore?,
     internal var version: String?,
     /** The version of the file that is on disk, if it is a known one. Bookmarks are remembered only for that one. */
     internal var savedFile: DocumentFile?,
@@ -38,6 +40,11 @@ class DocumentTab internal constructor(
     val location: String get() = state.value.location
     val name: String get() = state.value.name
     val session: ReaderSession get() = state.value.session
+
+    val assistant: AssistantStore? = assistant(this)
+
+    /** How often [editor] had forgotten its history when the file was last shown. */
+    internal var seenClearedHistory = 0
 
     /** Runs before undo, redo, saving and closing, so that values still being typed reach [editor] first. */
     var commitPending: suspend () -> Unit = security::flush

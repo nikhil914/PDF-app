@@ -2,7 +2,10 @@ package io.github.nikhil914.pdfapp.android
 
 import android.app.ActivityManager
 import android.app.Application
+import io.github.nikhil914.pdfapp.ai.AiConnections
+import io.github.nikhil914.pdfapp.ai.UrlConnectionHttp
 import io.github.nikhil914.pdfapp.app.AppStore
+import io.github.nikhil914.pdfapp.app.Previews
 import io.github.nikhil914.pdfapp.app.Toolbox
 import io.github.nikhil914.pdfapp.data.FileTextStorage
 import io.github.nikhil914.pdfapp.data.Library
@@ -35,6 +38,12 @@ class PdfApplication : Application() {
             annotator = KiteAnnotator(PaintOutliner),
             editor = KitePageEditor(),
             security = SecurityTools(KiteSecurity(), Pkcs12Reader, SignatureBook(FileTextStorage(filesDir.resolve("signatures.json")))),
+            ai = AiConnections(
+                storage = FileTextStorage(filesDir.resolve("ai.json")),
+                secrets = KeystoreSecrets(filesDir.resolve("keys")),
+                http = UrlConnectionHttp(),
+                canRunHere = false,
+            ),
             library = library,
             files = files,
             drafts = Drafts(FileDraftStorage(filesDir.resolve("drafts"))),
@@ -49,6 +58,7 @@ class PdfApplication : Application() {
             cacheBytes = (memory / 3).coerceAtMost(128L shl 20),
             now = System::currentTimeMillis,
             today = { DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date()) },
+            previews = Previews(FileDraftStorage(cacheDir.resolve("previews"))),
         ).also { it.recover() }
     }
 }
