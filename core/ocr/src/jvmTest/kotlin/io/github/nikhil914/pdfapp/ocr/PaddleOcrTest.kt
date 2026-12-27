@@ -3,8 +3,8 @@ package io.github.nikhil914.pdfapp.ocr
 import io.github.nikhil914.pdfapp.assist.RecognizedPage
 import io.github.nikhil914.pdfapp.engine.RasterImage
 import kotlinx.coroutines.runBlocking
-import java.awt.image.BufferedImage
 import org.junit.Assume.assumeTrue
+import java.awt.image.BufferedImage
 import javax.imageio.ImageIO
 import kotlin.math.abs
 import kotlin.test.Test
