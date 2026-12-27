@@ -72,18 +72,21 @@ def broken():
 def share_print():
     fresh(); guide(); menu("Share"); time.sleep(3); shot("share"); say("  ",top()); back(); time.sleep(1); see("1 of 12",name="back from share")
     menu("Print"); time.sleep(5); shot("print"); say("  ",top()); back(); time.sleep(1); see("1 of 12",name="back from print")
-@test("files")
+@test("saving")
 def save():
     fresh(); guide(); tap("Mark up"); tap("Pen"); draw(scribble(.5,.45,.5,.1)); shot("drawn"); tap("Done"); see("Not saved"); shot("not-saved")
     menu("Save as"); time.sleep(3); keep_dismissed(); shot("save-as"); say("  ",texts()[:300]); tap("Save",exact=False); time.sleep(3); shot("saved-as"); say("  ",texts()[:200]); gone("Not saved")
     tap("Mark up"); tap("Pen"); draw(scribble(.5,.6,.4,.06)); tap("Done"); see("Not saved"); menu("Save"); time.sleep(2); shot("saved"); gone("Not saved",name="saves in place")
     say("  files:",sh("ls -la /sdcard/Download").replace("\n","; ")); back(); shot("home-after-save"); sh(f"am force-stop {PKG}"); start(); see("Continue reading"); shot("home-restart"); tap("Continue reading"); time.sleep(3); shot("reopened"); say("  ",texts()[:200])
-@test("files")
+@test("saving")
 def save_shared():
     fresh(); guide(); tap("Mark up"); tap("Pen"); draw(scribble(.5,.45,.5,.1)); tap("Done"); menu("Save"); time.sleep(2); shot("save-readonly"); say("  ",texts()[:300]); back(); time.sleep(1); shot("after"); say("  ",texts()[:200])
     back(); shot("home-unsaved"); back(); ok("leaves",not inapp()); sh(f"am force-stop {PKG}"); time.sleep(1); start(); time.sleep(3); shot("draft-question"); say("  ",texts()[:300])
     if find("Restore",exact=True): tap("Restore",exact=True); time.sleep(3); shot("restored"); say("  ",texts()[:200])
-@test("files")
+@test("saving")
+def lent_file():
+    fresh(); guide(); back(); back(); sh(f"am force-stop {PKG}"); time.sleep(1); start(); tap("Continue reading"); see("1 of 12",10,name="a lent file opens after a restart"); shot("lent"); back(); tap("More for Travel guide"); tap("Remove from this list"); time.sleep(1); shot("removed"); time.sleep(12); say("  kept:",sh(f"run-as {PKG} ls files/received"))
+@test("saving")
 def close_unsaved():
     fresh(); guide(); tap("Mark up"); tap("Pen"); draw(scribble(.5,.45,.5,.1)); tap("Done"); menu("Close"); see("Save changes"); shot("ask"); back(); gone("Save changes",name="Back keeps it open"); see("Not saved"); menu("Close"); tap("Don't save"); time.sleep(1); shot("closed"); say("  ",texts()[:200])
 
@@ -92,7 +95,7 @@ def reading():
     fresh(); guide(); shot("reader"); press(.5,.5); shot("bars-hidden"); say("  bars after a tap:",bool(find("Contents"))); press(.5,.5); see("Contents")
     swipe(.5,.75,.5,.25); shot("scrolled"); swipe(.5,.35,.5,.6); see("Contents",name="bars return on scrolling back")
     tap("Contents"); see("Chapter 2"); shot("contents"); back(); gone("Chapter 2",name="Back closes contents"); see("Contents")
-    tap("Contents"); tap("Chapter 2"); time.sleep(1.5); see("4 of 12"); shot("chapter2")
+    tap("Contents"); tap("Chapter 2"); time.sleep(1.5); see("4 of 12",name="the bars stay after choosing a chapter"); shot("chapter2")
     tap("Contents"); tap("Pages",exact=True); time.sleep(2); shot("page-list"); tap("Bookmarks",exact=True,must=False); shot("bookmarks"); tap("Comments",exact=True,must=False); shot("comments"); back(); see("4 of 12")
     tap("Display"); see("Page colour"); shot("display"); tap("Sepia"); shot("sepia"); tap("Two pages",must=False); back(); gone("Page colour",name="Back closes Display"); shot("two-pages"); tap("Display"); tap("Dark",exact=True); tap("One page",must=False); back(); shot("dark-one"); swipe(.8,.5,.2,.5); shot("next-page")
     tap("Display"); tap("Scroll",must=False); tap("Light",exact=True); shot("display-light"); back()
@@ -107,6 +110,9 @@ def searching():
 def selecting():
     fresh(); guide(); x,y=at(.4,.42); sh(f"input swipe {x} {y} {x} {y} 900"); time.sleep(1.2); shot("selected"); see("Copy"); back(); gone("Copy",name="Back clears the selection"); see("1 of 12")
     sh(f"input swipe {x} {y} {x} {y} 900"); time.sleep(1); tap("Highlight yellow",3,must=False); time.sleep(1); shot("highlighted"); sh(f"input swipe {x} {y+200} {x} {y+200} 900"); time.sleep(1); tap("Copy"); time.sleep(1); shot("copied"); sh(f"input swipe {x} {y+300} {x} {y+300} 900"); time.sleep(1); tap("Add a note",3,must=False); time.sleep(1); shot("note"); typ("check this"); shot("note-typed"); back(); shot("note-back"); say("  ",kb(),texts()[:200])
+@test("read")
+def extend():
+    fresh(); guide(); x,y=at(.4,.42); sh("; ".join([f"input motionevent DOWN {x} {y}","sleep 1"]+[f"input motionevent MOVE {x+i*30} {y+i*12}" for i in range(1,10)]+[f"input motionevent UP {x+270} {y+108}"])); time.sleep(1); shot("dragged"); tap("Copy"); time.sleep(1); shot("copied"); sh(f"input swipe {x} {y} {x} {y} 900"); time.sleep(1); shot("one-word")
 @test("read")
 def menus_and_links():
     fresh(); guide(); tap("Go to day 4",2,must=False); tap("1 of 12"); see("Go to page"); shot("go-to-page"); say("  keyboard:",kb()); typ("7"); back(); back() if find("Go to page",exact=True) else None; ok("dialog closed, still reading",inapp() and has("of 12",3))
@@ -170,7 +176,7 @@ def drag_page():
     if n: tap("More",exact=True); shot("more"); tap("Crop"); time.sleep(1.5); shot("crop"); back(); shot("crop-back")
 @test("pages")
 def combine():
-    fresh(); tap("Combine files"); time.sleep(2); shot("combine-picker"); back(); time.sleep(1); see("Your PDFs will wait here",name="nothing chosen goes Home"); tap("Combine files"); time.sleep(2); pick("Travel guide.pdf","Rental form.pdf"); time.sleep(4); shot("combined"); see("13 pages"); back(); see("Discard the new document"); shot("combine-back"); back(); tap("Save",exact=True); time.sleep(3); shot("combine-save"); tap("Save",must=False); time.sleep(3); shot("combine-saved"); say("  ",texts()[:300])
+    fresh(); tap("Combine files"); time.sleep(2); shot("combine-picker"); back(); time.sleep(1); see("Your PDFs will wait here",name="nothing chosen goes Home"); tap("Combine files"); time.sleep(2); pick("Travel guide.pdf","Rental form.pdf"); time.sleep(4); shot("combined"); see("13 pages"); back(); gone("pages selected",name="Back clears the selection first"); back(); see("Discard the new document"); shot("combine-back"); back(); tap("Save",exact=True); time.sleep(3); shot("combine-save"); tap("Save",must=False); time.sleep(3); shot("combine-saved"); say("  ",texts()[:300])
 @test("pages")
 def pictures():
     fresh(); tap("Pictures to PDF"); time.sleep(2); shot("pictures-picker"); pick("Photo 1.jpg"); time.sleep(4); shot("pictures"); say("  ",texts()[:200])
@@ -182,7 +188,7 @@ def shrink_protect():
     see("1 of 12")
 @test("pages")
 def ask_ai():
-    fresh(); guide(); menu("Ask AI"); time.sleep(1); shot("ask"); tap("Set up"); time.sleep(1); shot("setup"); say("  ",texts()[:300]); back(); back() if find("AI settings") else None; shot("setup-back"); see("Ask AI"); back(); see("Contents",name="Back closes Ask AI")
+    fresh(); guide(); menu("Ask AI"); time.sleep(1); shot("ask"); tap("Set up"); time.sleep(1); shot("setup"); say("  ",texts()[:300]); back(); shot("setup-back"); see("Ask AI",name="Back closes the settings only"); back(); see("Contents",name="Back closes Ask AI")
 
 @test("device")
 def rotation():
@@ -190,30 +196,30 @@ def rotation():
     tap("Sign",exact=True); n=has("Draw your signature here"); x0,y0,x1,y1=n.b; cy=(y0+y1)//2; draw([(int(x0+(x1-x0)*(.2+.6*i/20)),cy+(60 if i%2 else -60)) for i in range(21)]); shot("sign-port"); rotate(1); time.sleep(1); shot("sign-land"); say("  ",texts()[:250]); ok("the drawing survives a turn",(has("Place on the page",3) or phone.N({})).on); rotate(0); shot("sign-port2"); say("  ",texts()[:200])
 @test("device")
 def rotation2():
-    fresh(); guide(); tap("Find"); typ("river"); sh("input keyevent 66"); time.sleep(2); rotate(1); shot("find-land"); say("  ",texts()[:200]); rotate(0); shot("find-port"); back(); back() if find("Next result") else None
+    fresh(); guide(); rotate(1); shot("bars-land"); see("Mark up",name="bars after turning"); swipe(.5,.6,.5,.4); rotate(0); tap("Find",2,must=False) or press(.5,.5); tap("Find",3,must=False); typ("river"); sh("input keyevent 66"); time.sleep(2); rotate(1); shot("find-land"); say("  ",texts()[:200]); rotate(0); shot("find-port"); back(); back() if find("Next result") else None
     tap("Mark up"); tap("Text",exact=True); press(.5,.5); typ("Half written"); rotate(1); shot("text-land"); ok("typed words survive a turn",has("Half written",3)); rotate(0); shot("text-port")
     fresh(); guide(); tap("Pages",exact=True); time.sleep(2); press(.3,.3); tap("Rotate right"); rotate(1); shot("pages-land"); see("page selected"); rotate(0); shot("pages-port"); back(); back(); see("Discard page changes"); rotate(1); shot("discard-land"); rotate(0)
 @test("device")
 def small():
     sh("wm size 720x1280; wm density 320"); time.sleep(2); fresh(False); see("Next",20); shot("intro"); tap("Skip"); shot("home"); guide(); shot("reader"); tap("Mark up"); shot("tray"); tap("Done"); tap("Sign",exact=True); time.sleep(1); shot("sign"); back(); tap("Pages",exact=True); time.sleep(2); shot("pages"); press(.3,.3); shot("pages-selected"); back(); back(); tap("Display"); time.sleep(1); shot("display"); back(); back(); shot("home2"); tap("Settings"); shot("settings")
-@test("device")
+@test("looks")
 def tablet():
     sh("wm size 1600x2560; wm density 320"); time.sleep(3); fresh(False); see("Next",20); shot("intro"); tap("Skip"); shot("home"); guide(); shot("reader"); tap("Contents"); shot("contents"); back(); see("Mark up"); tap("Mark up"); shot("tray"); back(); tap("Sign",exact=True); time.sleep(1); shot("sign"); back(); rotate(1); time.sleep(1); shot("land"); tap("Contents"); tap("Ask AI",must=False); time.sleep(1); shot("land-panels"); back(); shot("land-back1"); back(); shot("land-back2"); say("  ",texts()[:200]); tap("Pages",exact=True,must=False); time.sleep(2); shot("land-pages"); back(); back(); shot("land-home"); rotate(0)
-@test("device")
+@test("looks")
 def large_text():
     sh("settings put system font_scale 2.0"); time.sleep(2); fresh(False); see("Next",20); shot("intro"); tap("Skip"); shot("home"); guide(); shot("reader"); tap("Mark up"); shot("tray"); tap("Done",must=False); tap("Sign",exact=True); time.sleep(1); shot("sign"); back(); tap("Pages",exact=True); time.sleep(2); shot("pages"); press(.3,.3); shot("pages-selected"); back(); back(); tap("Display"); time.sleep(1); shot("display"); back(); tap("More",exact=True); shot("menu"); back(); back(); shot("home2"); tap("Settings"); shot("settings")
-@test("device")
+@test("looks")
 def night():
     sh("cmd uimode night yes"); time.sleep(1); fresh(False); see("Next",20); shot("intro"); tap("Skip"); shot("home"); guide(); shot("reader"); tap("Mark up"); shot("tray"); tap("Done"); tap("Sign",exact=True); time.sleep(1); shot("sign"); back(); tap("Pages",exact=True); time.sleep(2); shot("pages"); back(); tap("More",exact=True); shot("menu"); back(); sh("cmd uimode night no"); time.sleep(2); shot("day-again"); see("1 of 12"); back()
-@test("device")
+@test("stops")
 def stopped():
     fresh(); guide(); view("Rental form.pdf"); view(G); tap("Mark up"); tap("Pen"); draw(scribble(.5,.45,.5,.1)); back(); back(); tap("Contents"); tap("Chapter 2"); time.sleep(2); shot("before"); sh("input keyevent KEYCODE_HOME"); time.sleep(3); sh(f"am kill {PKG}"); time.sleep(1); say("  pid after kill:",repr(sh(f"pidof {PKG}").strip())); start(); time.sleep(4); shot("after"); say("  ",texts()[:300]); 
     if find("Restore",exact=True): tap("Restore",exact=True); time.sleep(3); shot("restored"); say("  ",texts()[:300])
     ok("the same document is in front",has("4 of 12",3))
-@test("device")
+@test("stops")
 def dont_keep():
     sh("settings put global always_finish_activities 1"); fresh(); tap("Open PDF"); time.sleep(3); pick(G); see("1 of 12",12); shot("picked"); tap("Sign",exact=True); time.sleep(1); tap("Picture",exact=True); tap("Choose a picture"); time.sleep(2); pick("Photo 1.jpg"); time.sleep(3); shot("picture-back"); say("  ",texts()[:250])
-@test("device")
+@test("stops")
 def killed_picking():
     fresh(); guide(); tap("Mark up"); tap("Pen"); draw(scribble(.5,.45,.5,.1)); tap("Done"); menu("Save as"); time.sleep(3); sh(f"am kill {PKG}"); time.sleep(1); say("  pid:",repr(sh(f"pidof {PKG}").strip())); tap("Save"); time.sleep(5); shot("after"); say("  ",texts()[:400])
 @test("smoke")
