@@ -250,4 +250,44 @@ def scan_camera():
 @test("smoke")
 def smoke():
     fresh(False); see("Next",40); shot("intro"); tap("Skip"); shot("home"); tap("Try the sample"); time.sleep(3); see("1 of"); shot("sample"); tap("Mark up"); tap("Pen"); draw(scribble(.5,.45,.5,.1)); shot("pen"); back(); back(); tap("Sign",exact=True); time.sleep(1); shot("sign"); back(); tap("Pages",exact=True); time.sleep(2); shot("pages"); back(); tap("Contents"); time.sleep(1); shot("contents"); back(); menu("Save as"); time.sleep(3); shot("save-as"); tap("Save",must=False); time.sleep(3); shot("saved"); say("  ",texts()[:250]); back(); see("Continue reading"); shot("home2"); tap("Settings"); shot("settings"); back(); tap("Open PDF"); time.sleep(3); shot("picker"); back(); time.sleep(1); back() if not inapp() else None; menu("Ask AI") if find("More",exact=True) else None; back(); back(); say("  in app:",inapp())
+ASK="changed on disk"
+def md5(name): return sh(f"md5sum '/sdcard/Download/{name}'").split(" ")[0][:8]
+def files(): return ", ".join(sorted(l.strip() for l in sh("cd /sdcard/Download; md5sum *.pdf | cut -c1-8,33-").splitlines()))
+def times(name): return sh(f"stat -c %Y '/sdcard/Download/{name}'").strip()+" / "+" ".join(re.findall(r"date_modified=(\d+)",sh(f"content query --uri content://media/external/file --projection _display_name:date_modified --where \"_display_name='{name}'\"")))
+def edit(cy): tap("Mark up"); tap("Pen"); draw(scribble(.5,cy,.4,.06)); tap("Done"); see("Not saved")
+def save(name="saves without a question",expect=False):
+    menu("Save"); time.sleep(2.5); q=bool(find(ASK)); ok(name,q==expect); return q
+def settle(q):
+    if q: tap("Replace",must=False); time.sleep(2)
+    ok("nothing left to save",not find("Not saved") and not find(ASK))
+def save_as():
+    menu("Save as"); time.sleep(3); keep_dismissed(); tap("Save",exact=False); time.sleep(3)
+def open_picked(name): tap("Open PDF"); time.sleep(3); pick(name); see("1 of",12)
+
+@test("savefix")
+def as_then_save():
+    fresh(); before=files(); guide(); edit(.4); save_as(); shot("saved-as"); say("  title:",texts()[:80]); say("  new files:",[f for f in files().split(", ") if f not in before]); a=files()
+    edit(.5); q=save(); shot("save-1"); settle(q); b=files(); ok("the file got the change",a!=b); edit(.6); q=save("saves again without a question"); settle(q); ok("the file got that too",files()!=b); say("  ",files())
+@test("savefix")
+def picked_twice():
+    fresh(); open_picked("Travel guide.pdf"); m=md5("Travel guide.pdf"); say("  times",times("Travel guide.pdf")); edit(.4); q=save(); shot("save-1"); settle(q); n=md5("Travel guide.pdf"); ok("the file got the change",m!=n); say("  times",times("Travel guide.pdf"))
+    edit(.5); q=save("saves again without a question"); shot("save-2"); settle(q); ok("the file got that too",md5("Travel guide.pdf")!=n); time.sleep(6); edit(.6); q=save("saves a third time, later"); settle(q)
+@test("savefix")
+def lent_writable():
+    fresh(); view("Long report.pdf","--grant-read-uri-permission --grant-write-uri-permission"); see("1 of 300",12); m=md5("Long report.pdf"); edit(.4); q=save(); shot("save-1"); settle(q); n=md5("Long report.pdf"); say("  changed:",m!=n); edit(.5); q=save("saves again without a question"); shot("save-2"); settle(q); say("  changed:",md5("Long report.pdf")!=n)
+@test("savefix")
+def really_changed():
+    sh("cp '/sdcard/Download/Long report.pdf' /data/local/tmp/other.pdf"); other=sh("md5sum /data/local/tmp/other.pdf")[:8]
+    fresh(); open_picked("Rental form.pdf"); edit(.6); q=save(); settle(q); edit(.7)
+    time.sleep(3); sh("cat /data/local/tmp/other.pdf > '/sdcard/Download/Rental form.pdf'"); time.sleep(4); say("  times",times("Rental form.pdf")); ok("changed by another app",md5("Rental form.pdf")==other)
+    save("asks when the file really changed",expect=True); shot("asked"); tap("Cancel",must=False); time.sleep(1.5); ok("Cancel leaves the other version alone",md5("Rental form.pdf")==other); see("Not saved",name="and the change stays open"); shot("cancelled")
+    save("asks again",expect=True); before=files(); tap("Save as",must=False); time.sleep(3); keep_dismissed(); tap("Save",exact=False,must=False); time.sleep(3); ok("Save as leaves the other version alone",md5("Rental form.pdf")==other); say("  new files:",[f for f in files().split(", ") if f not in before]); shot("saved-as"); gone("Not saved")
+    back(); fresh(); open_picked("Rental form.pdf"); edit(.5); sh("cat '/sdcard/Download/Travel guide.pdf' > '/sdcard/Download/Rental form.pdf'"); time.sleep(4); save("asks when the file really changed (2)",expect=True); tap("Replace",must=False); time.sleep(2.5); gone("Not saved",name="Replace saves"); say("  ",files())
+@test("savefix")
+def cancel_then_restart():
+    fresh(); guide(); edit(.4); save_as(); edit(.5); menu("Save"); time.sleep(2.5)
+    if find(ASK): tap("Cancel"); shot("cancelled"); see("Not saved")
+    back(); time.sleep(1); sh(f"am force-stop {PKG}"); start(); time.sleep(3); shot("restarted"); say("  ",texts()[:300])
+    if find("Restore",exact=True):
+        tap("Restore",exact=True); time.sleep(3); shot("restored"); see("Not saved"); a=files(); q=save("saves the restored change without a question"); settle(q); ok("the file got it",files()!=a)
 if __name__=="__main__": run(sys.argv[1],sys.argv[2].split(",") if len(sys.argv)>2 and sys.argv[2] else None)
