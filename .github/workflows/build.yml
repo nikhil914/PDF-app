@@ -47,9 +47,10 @@ jobs:
       - name: Tests
         run: ./gradlew jvmTest --continue
       - name: Android app
+        if: always()
         run: ./gradlew :androidApp:assembleDebug
       - if: always()
-        run: for f in composeApp/build/screenshots/*.png feature/*/build/screenshots/*.png; do [ -f "$f" ] || continue; echo "SHOT $(basename "$f" .png)"; base64 -w 4000 "$f" | sed "s,^,B64 ,"; done
+        run: for f in composeApp/build/screenshots/*.png feature/*/build/screenshots/*.png; do [ -f "$f" ] && [ $(stat -c%s "$f") -lt 1500000 ] || continue; echo "SHOT $(basename "$f" .png)"; base64 -w 4000 "$f" | sed "s,^,B64 ,"; done
       - uses: actions/upload-artifact@v7
         if: always()
         with:
