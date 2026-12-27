@@ -262,11 +262,22 @@ def settle(q):
     ok("nothing left to save",not find("Not saved") and not find(ASK))
 def save_as():
     menu("Save as"); time.sleep(3); keep_dismissed(); tap("Save",exact=False); time.sleep(3)
-def open_picked(name): tap("Open PDF"); time.sleep(3); pick(name); see("1 of",12)
+def open_picked(name):
+    tap("Open PDF"); time.sleep(3); keep_dismissed()
+    if not has(name.split(".")[0],3):
+        if API<29 and find("Show roots"): tap("Show roots"); tap("Downloads",4,must=False); time.sleep(1.5)
+        for _ in range(3):
+            if has(name.split(".")[0],2): break
+            swipe(.5,.75,.5,.35)
+    tap(name.split(".")[0]); see("1 of",12)
+def scan():
+    if API<29:
+        for n in ("Travel guide","Long report"): sh("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d 'file:///storage/emulated/0/Download/"+n.replace(" ","%20")+".pdf'")
+        time.sleep(4)
 
 @test("savefix")
 def as_then_save():
-    fresh(); before=files(); guide(); edit(.4); save_as(); shot("saved-as"); say("  title:",texts()[:80]); say("  new files:",[f for f in files().split(", ") if f not in before]); a=files()
+    fresh(); before=files(); open_picked("Travel guide.pdf") if API<29 else guide(); edit(.4); save_as(); shot("saved-as"); say("  title:",texts()[:80]); say("  new files:",[f for f in files().split(", ") if f not in before]); a=files()
     edit(.5); q=save(); shot("save-1"); settle(q); b=files(); ok("the file got the change",a!=b); edit(.6); q=save("saves again without a question"); settle(q); ok("the file got that too",files()!=b); say("  ",files())
 @test("savefix")
 def picked_twice():
@@ -274,7 +285,7 @@ def picked_twice():
     edit(.5); q=save("saves again without a question"); shot("save-2"); settle(q); ok("the file got that too",md5("Travel guide.pdf")!=n); time.sleep(6); edit(.6); q=save("saves a third time, later"); settle(q)
 @test("savefix")
 def lent_writable():
-    fresh(); view("Long report.pdf","--grant-read-uri-permission --grant-write-uri-permission"); see("1 of 300",12); m=md5("Long report.pdf"); edit(.4); q=save(); shot("save-1"); settle(q); n=md5("Long report.pdf"); say("  changed:",m!=n); edit(.5); q=save("saves again without a question"); shot("save-2"); settle(q); say("  changed:",md5("Long report.pdf")!=n)
+    scan(); fresh(); view("Long report.pdf","--grant-read-uri-permission --grant-write-uri-permission"); see("1 of 300",12); m=md5("Long report.pdf"); edit(.4); q=save(); shot("save-1"); settle(q); n=md5("Long report.pdf"); say("  changed:",m!=n); edit(.5); q=save("saves again without a question"); shot("save-2"); settle(q); say("  changed:",md5("Long report.pdf")!=n)
 @test("savefix")
 def really_changed():
     sh("cp '/sdcard/Download/Long report.pdf' /data/local/tmp/other.pdf"); other=sh("md5sum /data/local/tmp/other.pdf")[:8]
@@ -285,7 +296,7 @@ def really_changed():
     back(); fresh(); open_picked("Rental form.pdf"); edit(.5); sh("cat '/sdcard/Download/Travel guide.pdf' > '/sdcard/Download/Rental form.pdf'"); time.sleep(4); save("asks when the file really changed (2)",expect=True); tap("Replace",must=False); time.sleep(2.5); gone("Not saved",name="Replace saves"); say("  ",files())
 @test("savefix")
 def cancel_then_restart():
-    fresh(); guide(); edit(.4); save_as(); edit(.5); menu("Save"); time.sleep(2.5)
+    fresh(); open_picked("Travel guide.pdf") if API<29 else guide(); edit(.4); save_as(); edit(.5); menu("Save"); time.sleep(2.5)
     if find(ASK): tap("Cancel"); shot("cancelled"); see("Not saved")
     back(); time.sleep(1); sh(f"am force-stop {PKG}"); start(); time.sleep(3); shot("restarted"); say("  ",texts()[:300])
     if find("Restore",exact=True):
