@@ -17,7 +17,10 @@ def svc():
     o=sh(f"dumpsys activity services {PKG}"); m=re.search(r"isForeground=(\w+)[^\n]*",o); return m[0] if m else "no service"
 def tts(): return sh("logcat -d -v brief | grep -iE 'tts|TextToSpeech' | tail -25")
 def begin(f=G):
-    fresh(); view(f); see("1 of",12); tap("More",exact=True); tap("Read aloud")
+    fresh()
+    if int(sh('getprop ro.build.version.sdk'))<30: tap('Skip',4,must=False); tap('Try the sample')
+    else: view(f)
+    see("1 of",12); tap("More",exact=True); tap("Read aloud")
 @test("aloud")
 def voices():
     say("  engine:",sh("settings get secure tts_default_synth").strip(),"|",sh("pm list packages | grep -i tts").strip()," sdk ",sh("getprop ro.build.version.release").strip())
