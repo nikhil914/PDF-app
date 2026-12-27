@@ -550,8 +550,7 @@ class AppStore(
         if (!commit(tab)) return false
         if (!tab.editor.state.value.isModified) return true
         if (tab.location == SAMPLE) return saveAsNow(tab)
-        val onDisk = files.version(tab.location)
-        if (onDisk != null && tab.version != null && onDisk != tab.version) {
+        if (changedOnDisk(tab)) {
             when (ask(tab.name, Question.Kind.ChangedOnDisk)) {
                 Answer.Overwrite -> Unit
                 Answer.SaveAs -> return saveAsNow(tab)
@@ -559,6 +558,19 @@ class AppStore(
             }
         }
         return write(tab, tab.location)
+    }
+
+    /** Whether another program changed the file since this app last read or wrote it. */
+    private suspend fun changedOnDisk(tab: DocumentTab): Boolean {
+        if (tab.version == OTHER_VERSION) return true
+        // Android may give a file a new time after writing it, or keep the old time after another app wrote it, so the content decides.
+        val onDisk = try {
+            files.read(tab.location).bytes
+        } catch (_: FileAccessException) {
+            val version = files.version(tab.location)
+            return version != null && tab.version != null && version != tab.version
+        }
+        return !drafts.isOrigin(onDisk, tab.origin.value.second)
     }
 
     private suspend fun saveAsNow(tab: DocumentTab): Boolean {
@@ -573,6 +585,7 @@ class AppStore(
         val name = files.name(location)
         tab.session.store.dispatch(ReaderAction.Rename(name))
         tab.mutableState.update { it.copy(location = location, name = name) }
+        tab.session.store.rename(name)
         attempt(PLACE_UNSAVED) {
             library.opened(location, name, tab.session.store.state.value.pageCount, now(), locked = tab.editor.state.value.file.password != null)
         }

@@ -67,6 +67,9 @@ class Drafts(private val storage: DraftStorage) {
     suspend fun origin(onDisk: ByteArray, editing: DocumentFile) =
         DraftOrigin(fingerprint(onDisk), editing.takeIf { it.bytes === onDisk })
 
+    /** Whether [onDisk] is still the file that [origin] describes. */
+    suspend fun isOrigin(onDisk: ByteArray, origin: DraftOrigin): Boolean = origin.fingerprint == fingerprint(onDisk)
+
     suspend fun find(location: String, onDisk: ByteArray): RestoredDraft? = lock.withLock {
         val record = record(location) ?: return null
         val bytes = record.fileName?.let { storage.read(it) ?: return null }
