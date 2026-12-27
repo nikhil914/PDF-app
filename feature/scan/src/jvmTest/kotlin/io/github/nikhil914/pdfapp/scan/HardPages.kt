@@ -9,7 +9,6 @@ import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.FilterTileMode
-import org.jetbrains.skia.Font
 import org.jetbrains.skia.Image
 import org.jetbrains.skia.ImageFilter
 import org.jetbrains.skia.ImageInfo
@@ -50,7 +49,7 @@ internal enum class HardPage(
     }
 
     private fun write(canvas: Canvas, inks: List<Int>) {
-        val font = Font(Photos.regular, size)
+        val font = Photos.font(Photos.regular, size)
         var y = 24f
         var line = 0
         while (y < 285f) {
