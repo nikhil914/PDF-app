@@ -35,12 +35,14 @@ import io.github.nikhil914.pdfapp.app.resources.mark_up
 import io.github.nikhil914.pdfapp.app.resources.not_saved
 import io.github.nikhil914.pdfapp.app.resources.pages
 import io.github.nikhil914.pdfapp.app.resources.protect_menu
+import io.github.nikhil914.pdfapp.app.resources.read_aloud
 import io.github.nikhil914.pdfapp.app.resources.redo
 import io.github.nikhil914.pdfapp.app.resources.redo_what
 import io.github.nikhil914.pdfapp.app.resources.save
 import io.github.nikhil914.pdfapp.app.resources.save_as
 import io.github.nikhil914.pdfapp.app.resources.saving
 import io.github.nikhil914.pdfapp.app.resources.sign
+import io.github.nikhil914.pdfapp.app.resources.stop_reading
 import io.github.nikhil914.pdfapp.app.resources.undo
 import io.github.nikhil914.pdfapp.app.resources.undo_what
 import io.github.nikhil914.pdfapp.designsystem.AppIcons
@@ -52,6 +54,8 @@ import io.github.nikhil914.pdfapp.designsystem.ToolFamily
 import io.github.nikhil914.pdfapp.designsystem.isPhone
 import io.github.nikhil914.pdfapp.domain.RedactionArea
 import io.github.nikhil914.pdfapp.editing.EditorState
+import io.github.nikhil914.pdfapp.readaloud.ReadSelection
+import io.github.nikhil914.pdfapp.readaloud.SpokenMarks
 import io.github.nikhil914.pdfapp.reader.ReaderSession
 import io.github.nikhil914.pdfapp.reader.ReaderSlots
 import io.github.nikhil914.pdfapp.reader.ReaderTool
@@ -102,6 +106,8 @@ internal fun editingSlots(
         tab.tools.choose(null)
     }
     PlaceInView(tab, session)
+    val narrator = store.narrator
+    val isRead = narrator?.isReading(tab) == true
     return ReaderSlots(
         tools = listOf(
             ReaderTool(AppIcons.MarkUp, stringResource(Res.string.mark_up), ToolFamily.MarkUp, annotating && !securing, enabled = !securing, onClick = stopMarkingUp),
@@ -113,6 +119,9 @@ internal fun editingSlots(
             },
         ),
         wideActions = {
+            if (narrator != null) {
+                ToolButton(AppIcons.ReadAloud, stringResource(Res.string.read_aloud), { narrator.toggle(tab) }, selected = isRead)
+            }
             if (assistant != null) ToolButton(AppIcons.Ask, stringResource(Res.string.ask_ai), assistant::toggle, selected = asking)
             IconAction(AppIcons.Undo, undoLabel(editor), { store.undo(tab) }, enabled = editor.canUndo)
             IconAction(AppIcons.Redo, redoLabel(editor), { store.redo(tab) }, enabled = editor.canRedo)
@@ -125,7 +134,10 @@ internal fun editingSlots(
             else -> null
         },
         holdsBars = annotating || securing,
-        selectionTools = if (editor.canAnnotate) ({ SelectionTools(annotator) }) else null,
+        selectionTools = {
+            if (editor.canAnnotate) SelectionTools(annotator)
+            if (narrator != null) ReadSelection(narrator, tab.spoken, session)
+        },
         offersSelection = !securing && tools.tool == null,
         modeBar = when {
             security.placing != null -> ({ PlacingBar() })
@@ -146,7 +158,11 @@ internal fun editingSlots(
             val covered = with(LocalDensity.current) { session.viewport.coveredBottom.toDp() }
             SignedNote(tab.security, { store.save(tab) }, Modifier.align(Alignment.BottomCenter).padding(bottom = covered))
         },
-        pageOverlay = { page, mapper -> SecurityOverlay(tab.security, page, mapper) },
+        pageOverlay = { page, mapper ->
+            if (narrator != null) SpokenMarks(narrator, tab.spoken, session, page, mapper)
+            SecurityOverlay(tab.security, page, mapper)
+        },
+        footer = if (narrator?.isReading() == true) ({ PlayerOver(narrator, tab, session, store) }) else null,
         canvasModifier = if (securing) Modifier else Modifier.annotationInput(annotator),
         annotations = {
             CommentsPanel(
@@ -228,6 +244,9 @@ private fun FileMenu(tab: DocumentTab, store: AppStore, actions: List<TabAction>
         },
         enabled = enabled,
     )
+    store.narrator?.let { narrator ->
+        entry(stringResource(if (narrator.isReading(tab)) Res.string.stop_reading else Res.string.read_aloud), AppIcons.ReadAloud, action = narrator::toggle)
+    }
     if (tab.assistant != null) entry(stringResource(Res.string.ask_ai_menu), AppIcons.Ask) { it.assistant?.toggle() }
     for (action in actions) entry(action.label, action.icon, action = action.run)
     entry(stringResource(Res.string.save), AppIcons.Save, editor.isModified, store::save)

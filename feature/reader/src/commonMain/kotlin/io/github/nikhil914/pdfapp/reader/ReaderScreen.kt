@@ -1,8 +1,10 @@
 package io.github.nikhil914.pdfapp.reader
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -54,6 +56,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.coerceAtMost
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import io.github.nikhil914.pdfapp.designsystem.Banner
 import io.github.nikhil914.pdfapp.designsystem.Motion
@@ -153,6 +157,7 @@ private fun WideReader(
             // Two panels would leave a tablet no room for the pages.
             if (roomy || state.sidebar == null) slots.sidePanel?.invoke(Modifier.width(SIDE_PANEL_WIDTH).fillMaxHeight(), false)
         }
+        slots.footer?.invoke()
     }
 }
 
@@ -173,11 +178,12 @@ private fun PhoneReader(
     var wanted by remember { mutableStateOf(true) }
     var top by remember { mutableStateOf(0) }
     var bottom by remember { mutableStateOf(0) }
+    var footer by remember { mutableStateOf(0) }
     var options by remember { mutableStateOf(false) }
     var listed by remember { mutableStateOf(false) }
     val shown = wanted || held
 
-    LaunchedEffect(session, top, bottom) { viewport.cover(top.toFloat(), bottom.toFloat()) }
+    LaunchedEffect(session, top, bottom, footer) { viewport.cover(top.toFloat(), (bottom + footer).toFloat()) }
     LaunchedEffect(searching) { if (!searching) listed = false }
     val patience = with(LocalDensity.current) { SCROLL_BEFORE_HIDING.toPx() }
     LaunchedEffect(session, held) {
@@ -198,7 +204,7 @@ private fun PhoneReader(
         Pages(session, state, slots, onOpenUri, onTap = { wanted = !wanted })
         if (slots.offersSelection) SelectionBar(session, state, onCopy, slots.selectionTools)
         PageScrubber(session, state)
-        Edge(shown, atTop = true) {
+        TopEdge(shown) {
             Column(Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().onSizeChanged { top = it.height }) {
                     val mode = slots.modeBar
@@ -228,10 +234,20 @@ private fun PhoneReader(
                 if (searching && listed) Hits(state.search, session.store::dispatch, Modifier.weight(1f)) { listed = false }
             }
         }
-        Edge(shown && !searching, atTop = false) {
-            Column(Modifier.fillMaxWidth().onSizeChanged { bottom = it.height }) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                slots.tray?.let { it(true) } ?: PhoneBottomBar(session, state, slots)
+        Column(Modifier.align(Alignment.BottomCenter)) {
+            Box(Modifier.onSizeChanged { footer = it.height }) { slots.footer?.invoke() }
+            // Makes room below the footer rather than sliding over it.
+            AnimatedVisibility(
+                shown && !searching,
+                enter = expandVertically(Motion.standard(), Alignment.Top),
+                exit = shrinkVertically(Motion.standard(), Alignment.Top),
+            ) {
+                Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface) {
+                    Column(Modifier.fillMaxWidth().onSizeChanged { bottom = it.height }) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        slots.tray?.let { it(true) } ?: PhoneBottomBar(session, state, slots)
+                    }
+                }
             }
         }
         if (state.sidebar == null) slots.sidePanel?.invoke(Modifier.fillMaxSize(), true)
@@ -239,13 +255,13 @@ private fun PhoneReader(
     }
 }
 
-/** A bar at the top or bottom that slides off the screen. */
+/** A bar at the top that slides off the screen. */
 @Composable
-private fun BoxScope.Edge(shown: Boolean, atTop: Boolean, content: @Composable () -> Unit) = AnimatedVisibility(
+private fun BoxScope.TopEdge(shown: Boolean, content: @Composable () -> Unit) = AnimatedVisibility(
     shown,
-    Modifier.align(if (atTop) Alignment.TopCenter else Alignment.BottomCenter),
-    enter = slideInVertically(Motion.standard()) { if (atTop) -it else it },
-    exit = slideOutVertically(Motion.standard()) { if (atTop) -it else it },
+    Modifier.align(Alignment.TopCenter),
+    enter = slideInVertically(Motion.standard()) { -it },
+    exit = slideOutVertically(Motion.standard()) { -it },
 ) { Surface(Modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface, content = content) }
 
 /** The contents over the pages of a phone. Choosing a page closes it. */
@@ -337,12 +353,13 @@ private fun PageOverlays(
             val mapper = remember(geometry, scale) { CoordinateMapper(geometry, scale) }
             Box(
                 // The place is read while laying out, so scrolling does not recompose the overlay.
-                Modifier.layout { measurable, _ ->
+                Modifier.layout { measurable, constraints ->
                     val rect = viewport.layout.placement(page)?.rect
                     val placeable = measurable.measure(
                         Constraints.fixed(rect?.width?.roundToInt() ?: 0, rect?.height?.roundToInt() ?: 0),
                     )
-                    layout(placeable.width, placeable.height) {
+                    // A page larger than the window would be moved to the middle of it.
+                    layout(constraints.constrainWidth(placeable.width), constraints.constrainHeight(placeable.height)) {
                         if (rect != null) {
                             placeable.place((rect.left - viewport.offset.x).roundToInt(), (rect.top - viewport.offset.y).roundToInt())
                         }

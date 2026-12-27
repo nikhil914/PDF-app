@@ -30,6 +30,7 @@ import io.github.nikhil914.pdfapp.reader.ReaderSession
 import io.github.nikhil914.pdfapp.reader.ReaderState
 import io.github.nikhil914.pdfapp.security.SecurityDialog
 import io.github.nikhil914.pdfapp.security.SecurityTools
+import io.github.nikhil914.pdfapp.speech.Narrator
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -122,9 +123,12 @@ class AppStore(
     today: () -> String,
     /** Null where files cannot be opened again, which leaves the start page without them. */
     val previews: Previews? = null,
+    /** Null where nothing can be read aloud. */
+    speech: SpeechTools? = null,
 ) {
     /** The page organizers that are open, over a document or for a new file. */
     val organizers = Organizers(engine, editor, files, this, scope, today)
+    val narrator: Narrator? = speech?.let { Narrator(it.engine, it.storage, scope) }
     private val mutableState = MutableStateFlow(AppState())
     private val watchers = HashMap<DocumentTab, Job>()
     private val questions = Mutex()
@@ -721,6 +725,7 @@ class AppStore(
             val cleared = tab.editor.state.value.clearedHistory
             tab.assistant?.documentChanged(state.pageCount, forget = cleared != tab.seenClearedHistory, follow = ::follow)
             tab.seenClearedHistory = cleared
+            narrator?.documentChanged(tab.spoken, ::follow)
         } finally {
             withContext(NonCancellable) { (if (tab.session === next) old else next).close() }
         }
@@ -735,6 +740,7 @@ class AppStore(
         }
         // Null when it is already being closed.
         val watcher = watchers.remove(tab) ?: return
+        if (narrator?.state?.value?.document === tab.spoken) narrator.close()
         organizers.close(tab)
         watcher.cancelAndJoin()
         // By now the changes are saved, or were given up.

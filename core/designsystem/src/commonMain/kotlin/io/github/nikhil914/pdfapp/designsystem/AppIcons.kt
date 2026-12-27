@@ -48,6 +48,7 @@ object AppIcons {
     val Document = lineIcon("document", "M6 3.5H14L18.5 8V20.5H6Z M14 3.5V8H18.5 M9 12.5H15.5 M9 16H13.5")
     val OpenFile = lineIcon("open-file", "M4 19V5.5H9.5L11.5 8H18.5V10.5 M4 19L6.5 10.5H21L18.5 19Z")
     val Add = lineIcon("add", "M12 5V19 M5 12H19")
+    val Minus = lineIcon("minus", "M5 12H19")
     val Save = lineIcon("save", "M12 4V14.5 M7.5 10L12 14.5L16.5 10 M4.5 15.5V19.5H19.5V15.5")
     val Share = lineIcon("share", "M12 15V4 M7.5 8.5L12 4L16.5 8.5 M7 12H5V20H19V12H17")
     val Print = lineIcon("print", "M7.5 9V4H16.5V9 M7.5 16.5H4.5V9H19.5V16.5H16.5 M7.5 14H16.5V20H7.5Z")
@@ -74,6 +75,13 @@ object AppIcons {
     val Display = lineIcon("display", "M3.5 18L8 6L12.5 18 M5 14H11 M14.5 14.8a2.9 3.1 0 1 0 5.8 0a2.9 3.1 0 1 0 -5.8 0 M20.3 11.5V18")
     val Ask = lineIcon("ask", "M11 4L12.8 9.2L18 11L12.8 12.8L11 18L9.2 12.8L4 11L9.2 9.2Z M18.5 15.5V20.5 M16 18H21")
     val Settings = lineIcon("settings", "M4 7H12 M17 7H20 M4 17H7 M12 17H20 M12 7a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0 M7 17a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0")
+
+    // Reading aloud
+    val ReadAloud = lineIcon("read-aloud", "M4 9.5H7.5L12 5.5V18.5L7.5 14.5H4Z M15 9a4.2 4.2 0 0 1 0 6 M17.6 6.4a8 8 0 0 1 0 11.2")
+    val Play = lineIcon("play", PLAY, solid = PLAY)
+    val Pause = lineIcon("pause", "M9 6.5V17.5 M15 6.5V17.5", heavy = "M9 7V17 M15 7V17")
+    val Previous = lineIcon("previous", "M6.5 6.5V17.5 M17.5 6.5L10 12L17.5 17.5Z", mirrored = true)
+    val Next = lineIcon("next", "M17.5 6.5V17.5 M6.5 6.5L14 12L6.5 17.5Z", mirrored = true)
 
     // Pages
     val Undo = lineIcon("undo", "M4 9H14a5.5 5.5 0 0 1 0 11H9 M8 5L4 9L8 13")
@@ -105,5 +113,6 @@ object AppIcons {
 }
 
 private const val STAR = "M12 3.8L14.5 9L20.2 9.7L16 13.6L17.1 19.3L12 16.5L6.9 19.3L8 13.6L3.8 9.7L9.5 9Z"
+private const val PLAY = "M8.5 5.5L18.5 12L8.5 18.5Z"
 private const val BOOKMARK = "M6.5 4H17.5V20L12 15.8L6.5 20Z"
 private const val DOTS = "M12 5.5L12.01 5.5 M12 12L12.01 12 M12 18.5L12.01 18.5"

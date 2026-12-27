@@ -111,6 +111,9 @@ class ReaderStore(
     suspend fun pageText(page: Int, priority: RenderPriority = RenderPriority.Visible): PageText? =
         state.value.content[page]?.text ?: attempt { document.text(page, priority) }
 
+    /** The box and rotation of any page; null when it cannot be read. */
+    suspend fun pageGeometry(page: Int): PageGeometry? = state.value.content[page]?.geometry ?: attempt { document.geometry(page) }
+
     private fun load(page: Int) {
         if (page !in document.pageSizes.indices || page in state.value.content || !loading.add(page)) return
         scope.launch {

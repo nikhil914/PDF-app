@@ -4,6 +4,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
 import io.github.nikhil914.pdfapp.app.App
 import io.github.nikhil914.pdfapp.app.AppStore
+import io.github.nikhil914.pdfapp.app.SpeechTools
 import io.github.nikhil914.pdfapp.app.Toolbox
 import io.github.nikhil914.pdfapp.data.Library
 import io.github.nikhil914.pdfapp.editing.Drafts
@@ -51,6 +52,7 @@ fun main() {
         historyBytes = MEMORY,
         now = ::now,
         today = ::today,
+        speech = SpeechTools(BrowserSpeech(), BrowserText("speech")),
     )
     acceptDroppedPdfs { store.open(files.add(it)) }
     handleShortcuts(

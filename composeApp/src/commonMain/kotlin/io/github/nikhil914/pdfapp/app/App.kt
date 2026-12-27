@@ -110,26 +110,30 @@ fun App(
                 if (state.opening) LinearProgressIndicator(Modifier.fillMaxWidth())
                 val active = state.active
                 val organizer = organizers[active]
-                if (organizer != null) {
-                    key(organizer) { OrganizerScreen(organizer.store, organizer.title, { store.organizers.leave(active) }, shrink = organizer.shrink) }
-                } else if (active == null) {
-                    if (state.settings) {
-                        Settings(store, saved) { store.show(null) }
-                    } else if (state.ready) {
-                        Home(store, saved, state.removed, welcome)
-                    }
-                } else {
-                    key(active) {
-                        val tab by active.state.collectAsState()
-                        ReaderScreen(
-                            session = tab.session,
-                            onOpenUri = { if (isSafeLink(it)) onOpenUri(it) },
-                            onCopy = onCopy,
-                            slots = editingSlots(active, tab.session, store, actions, onCopy, onOpenUri),
-                            onBack = { store.show(null) },
-                        )
+                Box(Modifier.weight(1f)) {
+                    if (organizer != null) {
+                        key(organizer) { OrganizerScreen(organizer.store, organizer.title, { store.organizers.leave(active) }, shrink = organizer.shrink) }
+                    } else if (active == null) {
+                        if (state.settings) {
+                            Settings(store, saved) { store.show(null) }
+                        } else if (state.ready) {
+                            Home(store, saved, state.removed, welcome)
+                        }
+                    } else {
+                        key(active) {
+                            val tab by active.state.collectAsState()
+                            ReaderScreen(
+                                session = tab.session,
+                                onOpenUri = { if (isSafeLink(it)) onOpenUri(it) },
+                                onCopy = onCopy,
+                                slots = editingSlots(active, tab.session, store, actions, onCopy, onOpenUri),
+                                onBack = { store.show(null) },
+                            )
+                        }
                     }
                 }
+                val narrator = store.narrator
+                if (narrator != null && (active == null || organizer != null) && narrator.isReading()) PlayerElsewhere(narrator, store)
             }
         }
         state.password?.let { PasswordDialog(it, store::submitPassword, store::cancelPassword) }

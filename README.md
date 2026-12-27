@@ -30,6 +30,7 @@ An offline PDF reader and editor for desktop, Android and the web, built with Ko
 - Settings for light, dark or the colours of the device, page colours, your name on comments, stylus, less motion and stored previews
 - A sample document to practise on
 - Printing on desktop and Android, and sharing on Android
+- Reading aloud from the page on screen, from a word or only what is selected, with the words marked and the pages turned along. It goes on behind other tabs and, on Android, with the screen off
 - Summaries and answers about the open document from an AI model of your choice, with links to the pages they rest on
 
 ## AI questions
@@ -41,6 +42,23 @@ This is the only part of the app that uses the internet, and it is off until you
 - Conversations are not stored.
 - Long documents are summed up in parts, which takes several requests. For a question, the app picks the pages that share words with it and says how many it read, so an answer can miss something that is worded differently.
 - Pages without text, such as scans, cannot be read yet.
+
+## Reading aloud
+
+The voices are those of the device, and only voices that work without the internet are offered, so the text stays on the device. Where a system has online voices as well, such as Chrome and Edge, the app leaves them out and says so.
+
+- Columns are read one after the other, and tables row by row. Running headers, page numbers and the hyphens at the ends of lines are not spoken.
+- The voice fits the language of the text. Speed and voices are remembered, a voice for each language.
+- Pages without text, such as scans, are passed over, and the app says which.
+
+| Platform | Voices |
+| --- | --- |
+| Android | The speech service of the phone, with controls in the notification and on the lock screen, which show the name of the document. It pauses for calls and when headphones are pulled out |
+| Windows | The voices installed in Windows, except the natural ones of the Narrator, which other apps cannot use |
+| macOS | The `say` command. It marks sentences, not words |
+| Linux | `spd-say` (speech-dispatcher) or `espeak-ng`, where installed. They mark sentences, not words |
+| Web | The voices of the browser that are on the device. Chrome on Linux often has none |
+| iOS | The voices of iOS. Never tried in the simulator or on a device |
 
 ## Platforms
 
@@ -103,10 +121,11 @@ For iOS, open `iosApp/xcode/PDFApp.xcodeproj` in Xcode 16 or newer.
 | `core/editing` | Edits to an open document: undo, unsaved changes and drafts |
 | `core/assist` | Interfaces for text recognition and AI helpers |
 | `core/ai` | The AI helper: services, keys, choosing pages, page links |
-| `core/desktop` | Printing and the single window on desktop |
+| `core/desktop` | Printing, voices and the single window on desktop |
+| `core/speech` | Reading aloud: the order of the text, sentences, languages and playing them |
 | `core/data` | Recent files and settings |
 | `core/designsystem` | Theme, font, icons and shared components |
-| `feature/library`, `feature/reader`, `feature/assistant`, `feature/annotator`, `feature/organizer`, `feature/security` | Screens |
+| `feature/library`, `feature/reader`, `feature/assistant`, `feature/annotator`, `feature/organizer`, `feature/readaloud`, `feature/security` | Screens |
 | `composeApp` | Tabs and the app shared by all platforms, and the desktop app |
 | `androidApp` | The Android app |
 | `webApp`, `iosApp` | The web page and the iOS app |

@@ -23,6 +23,25 @@ const server = createServer((request, response) => {
 
 const browser = await chromium.launch({ channel: 'chrome' });
 const page = await browser.newPage({ viewport: { width: 1200, height: 860 } });
+// Chrome on a server has no voices, so two stand in for them. The online one must never be used.
+await page.addInitScript(() => {
+    const voices = [
+        { voiceURI: 'far', name: 'Far away', lang: 'en-US', localService: false, default: true },
+        { voiceURI: 'near', name: 'Close by', lang: 'en_GB', localService: true, default: false },
+    ];
+    window.spoken = [];
+    window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+    Object.defineProperty(window, 'speechSynthesis', { value: {
+        getVoices: () => voices,
+        cancel() { clearTimeout(this.timer); },
+        resume() {},
+        speak(utterance) {
+            window.spoken.push([utterance.voice.voiceURI, utterance.text]);
+            utterance.onboundary?.({ name: 'word', charIndex: 0 });
+            this.timer = setTimeout(() => utterance.onend?.(), 1500);
+        },
+    } });
+});
 const problems = [];
 const elsewhere = [];
 page.on('pageerror', error => problems.push(error.message));
@@ -104,6 +123,18 @@ try {
     await page.waitForTimeout(5000);
     await shot('open');
 
+    await part('reading aloud', async () => {
+        await press('Read aloud');
+        await page.waitForTimeout(3500);
+        await shot('aloud');
+        await press('Pause');
+        const spoken = await page.evaluate(() => window.spoken);
+        console.log(JSON.stringify(spoken));
+        expect(spoken.length >= 2, 'it did not go on to the next sentence');
+        expect(spoken.every(([voice]) => voice === 'near'), 'an online voice was used');
+        await press('Stop reading');
+        expect(!(await shown()).includes('Stop reading'), 'the controls are still there');
+    });
     await part('marking up', async () => {
         await press('Mark up');
         await press('Pen');
