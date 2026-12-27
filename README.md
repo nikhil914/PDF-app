@@ -42,7 +42,7 @@ An offline PDF reader and editor for desktop, Android and the web, built with Ko
 Documents, photos and scans stay on the device unless you send them somewhere yourself. Two parts of the app use the internet:
 
 - **AI questions**, once you have set them up. They send text of the document to the service you chose; see below.
-- **The scanner on Android.** It is part of Google Play services, which download it before its first use. The app takes only the cut out pages from it and cleans them itself, on the phone. Google says that the pictures are worked on only on the phone, and that the scanner sends Google figures about its use: the phone's model, the app's version, an identifier, how long steps took and which errors came up. Phones without Google Play services take plain photos with their camera app instead, and photos you choose yourself never go through Google's scanner. [docs/google-play.md](docs/google-play.md) lists what to declare for this in Google Play.
+- **The scanner on Android.** It is part of Google Play services, which download it before its first use. The app takes only the cut out pages from it and cleans them itself, on the phone. Google says that the pictures are worked on only on the phone, and that the scanner sends Google figures about its use: the phone's model, the app's version, an identifier, how long steps took and which errors came up. Phones without Google Play services, or where the scanner cannot be downloaded, take plain photos with their camera app instead, and photos you choose yourself never go through Google's scanner. [docs/google-play.md](docs/google-play.md) lists what to declare for this in Google Play.
 
 ## AI questions
 
