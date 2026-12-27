@@ -5,6 +5,7 @@ An offline PDF reader and editor for desktop, Android and the web, built with Ko
 ## What works
 
 - Several documents open in tabs, with password-protected files supported
+- Two documents side by side, or two places in one, each with its own scrolling and zoom, or scrolling together. On a phone they are above each other
 - Continuous, single page, two page and horizontal layouts, left to right or right to left
 - Zoom from 25% to 800%
 - Light, sepia, dark and smart invert modes; smart invert keeps pictures as they are
