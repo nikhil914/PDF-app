@@ -84,8 +84,8 @@ class ScanScreenTest {
         }
 
         /** Pictures are worked out in the background, so the screen has to stay as it is for a while. */
-        fun capture(name: String) {
-            state.pages.find { it.id == state.shown }?.let { page ->
+        fun capture(name: String, withPage: Boolean = state.shown != null) {
+            if (withPage) state.pages.find { it.id == state.shown }?.let { page ->
                 until("the large picture") { store.readyPicture(page)?.let { maxOf(it.width, it.height) > 600 } == true }
             }
             var last: ByteArray? = null
@@ -239,7 +239,7 @@ class ScanScreenTest {
             down(center)
             repeat(5) { moveBy(Offset(12f, 16f)) }
         }
-        capture("scan-corners")
+        capture("scan-corners", withPage = false)
         corner.performTouchInput { up() }
         goBack()
         assertEquals(before, state.pages.single().sheet, "going back must not keep the change")
