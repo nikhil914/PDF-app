@@ -99,8 +99,8 @@ class PageImages(
 
     /** Splits the memory budget with other documents, so that [onScreen] of them together stay within it. */
     fun share(onScreen: Int) {
-        tiles.maxBytes = budgetBytes * 3 / 4 / onScreen
-        previews.maxBytes = budgetBytes / 4 / onScreen
+        // Previews keep theirs: a panel with small pages shows as many of them as before.
+        tiles.maxBytes = budgetBytes / onScreen - previews.maxBytes
     }
 
     fun showThumbnails(pages: List<Int>) {

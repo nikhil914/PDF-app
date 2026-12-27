@@ -308,6 +308,26 @@ class ReadAloudTest {
         capture("wide-voices")
     }
 
+    @Test
+    fun leavesTheOtherPlaceInTheDocumentAlone() = device(Size(1280f, 860f), 1f) {
+        val tab = assertNotNull(store.state.value.active)
+        store.sideBySide.open(tab)
+        until("both places") { store.state.value.pair?.sides?.all { it.session.viewport.size.width > 0 } == true }
+        val (one, other) = assertNotNull(store.state.value.pair).sides.map { it.session.viewport }
+        other.goTo(8)
+        tap("Read aloud")
+        hears("Chapter 1")
+        finishSentence()
+        test.waitForIdle()
+        for (second in listOf(true, false, true)) {
+            store.sideBySide.use(second)
+            test.waitForIdle()
+            assertEquals(8, other.currentPage)
+            assertEquals(0, one.currentPage)
+        }
+        assertTrue(shows("Back to page 1"))
+    }
+
     private companion object {
         const val NAME = "Coast survey 2026.pdf"
         val VOICES = listOf(

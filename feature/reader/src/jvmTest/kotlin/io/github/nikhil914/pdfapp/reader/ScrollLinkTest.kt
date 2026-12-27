@@ -61,6 +61,26 @@ class ScrollLinkTest {
     }
 
     @Test
+    fun turnedPagesTurnOnTheOtherSideToo() {
+        val single = LayoutOptions(LayoutMode.SinglePage)
+        // The low pages stand in the middle of the screen with room above them.
+        for (height in listOf(800f, 200f)) for (follower in listOf(single, LayoutOptions())) {
+            val first = viewport(9, single, height = height)
+            val second = viewport(9, follower, height = height)
+            val link = ScrollLink(first, second)
+            for (page in 1..5) {
+                first.nextPage()
+                link.follow()
+                assertEquals(page, first.currentPage)
+                assertEquals(page.toFloat(), second.place.along, 0.01f, "$follower, $height high")
+            }
+            first.previousPage()
+            link.follow()
+            assertEquals(4f, second.place.along, 0.01f)
+        }
+    }
+
+    @Test
     fun theLongerDocumentGoesOnWithoutTheOther() {
         val long = viewport(20)
         val short = viewport(3)

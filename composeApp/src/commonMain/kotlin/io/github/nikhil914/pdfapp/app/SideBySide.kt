@@ -103,12 +103,17 @@ class SideBySideStore internal constructor(
 
     fun link(linked: Boolean) = app.update { it.copy(sideBySide = it.sideBySide?.copy(linked = linked)) }
 
-    /** Makes a side the one that the bars and tools act on. */
-    fun use(second: Boolean) {
-        val pair = app.value.pair ?: return
-        if (pair.secondInUse == second) return
+    /**
+     * Makes a side the one that the bars and tools act on. False while something is drawn on the
+     * other one: a hand that comes down here must not end a stroke there.
+     */
+    fun use(second: Boolean): Boolean {
+        val pair = app.value.pair ?: return false
+        if (pair.secondInUse == second) return true
+        if (pair.inUse.tab.tools.isBusy) return false
         carry(pair.inUse, pair.other)
         app.update { it.copy(active = pair.other.tab, sideBySide = pair.copy(secondInUse = second)) }
+        return true
     }
 
     /** Goes back to one document: what is left when the second or the first side is closed. All stay open in their tabs. */
@@ -128,8 +133,9 @@ class SideBySideStore internal constructor(
         there.dispatch(ReaderAction.ShowSidebar(here.state.value.sidebar))
         here.dispatch(ReaderAction.ShowSidebar(null))
         if (from.tab === to.tab) return
-        val tool = from.tab.tools.state.value.tool
+        val (tool, settings) = from.tab.tools.state.value.let { it.tool to it.settings }
         from.tab.tools.choose(null)
+        to.tab.tools.change(settings)
         if (tool != null) to.tab.tools.choose(tool)
         val asked = from.tab.assistant ?: return
         val asks = to.tab.assistant ?: return

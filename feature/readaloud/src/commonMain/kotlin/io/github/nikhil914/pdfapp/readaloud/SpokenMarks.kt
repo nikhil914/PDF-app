@@ -73,12 +73,17 @@ class SpeechFollower internal constructor(private val session: ReaderSession) {
         spot?.let(::show)
     }
 
-    internal fun moveTo(page: Int, rect: PdfRect) {
+    /** @param leads the reading began here, so it is shown from its first word on */
+    internal fun moveTo(page: Int, rect: PdfRect, leads: Boolean) {
         val before = spot
         val next = Spot(page, rect)
-        val follows = before == null || isInView(before)
+        val follows = if (before == null) leads || isInView(next) else isInView(before)
         spot = next
         if (follows) show(next)
+    }
+
+    internal fun forget() {
+        spot = null
     }
 
     private fun show(spot: Spot) {
@@ -95,22 +100,31 @@ class SpeechFollower internal constructor(private val session: ReaderSession) {
     }
 }
 
+/** @param leads false for the other one of two places in [document], which stays where it is until the reading gets there */
 @Composable
-fun rememberSpeechFollower(narrator: Narrator, document: SpokenDocument, session: ReaderSession): SpeechFollower {
+fun rememberSpeechFollower(narrator: Narrator, document: SpokenDocument, session: ReaderSession, leads: Boolean = true): SpeechFollower {
     val follower = remember(session) { SpeechFollower(session) }
+    Follow(follower, narrator, document, session, leads)
+    return follower
+}
+
+/** By itself, because it runs again with every word. */
+@Composable
+private fun Follow(follower: SpeechFollower, narrator: Narrator, document: SpokenDocument, session: ReaderSession, leads: Boolean) {
     val now by narrator.state.collectAsState()
     val reader by session.store.state.collectAsState()
     val target = now.takeIf { it.document === document }?.let { target(it) }
     val text = target?.let { reader.content[it.page]?.text }
+    val isRead = now.document === document
+    LaunchedEffect(follower, isRead) { if (!isRead) follower.forget() }
     LaunchedEffect(follower, target, text) {
         if (target == null) return@LaunchedEffect
         if (text == null) {
             session.store.dispatch(ReaderAction.NeedContent(listOf(target.page)))
         } else {
-            text.rects(target.range).firstOrNull()?.let { follower.moveTo(target.page, it) }
+            text.rects(target.range).firstOrNull()?.let { follower.moveTo(target.page, it, leads) }
         }
     }
-    return follower
 }
 
 private data class Target(val page: Int, val range: IntRange)

@@ -69,6 +69,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -112,7 +113,8 @@ class ReaderPair(
     val share: Float,
     /** Both scroll together. */
     val linked: Boolean,
-    val onUse: (second: Boolean) -> Unit,
+    /** False when the side in use can't be left just now. */
+    val onUse: (second: Boolean) -> Boolean,
     val onShare: (Float) -> Unit,
     val onLink: (Boolean) -> Unit,
     val onSwap: () -> Unit,
@@ -154,7 +156,7 @@ internal fun Panes(
                         named = stacked,
                         top = if (stacked && index == 1) 0 else covered.top,
                         bottom = if (stacked && pair != null && index == 0) 0 else covered.bottom,
-                        onUse = { pair?.onUse?.invoke(index == 1) },
+                        onUse = { pair?.onUse?.invoke(index == 1) == true },
                         onOpenUri = onOpenUri,
                         onCopy = onCopy,
                         onTap = onTap,
@@ -218,7 +220,7 @@ private fun PageArea(
     named: Boolean,
     top: Int,
     bottom: Int,
-    onUse: () -> Unit,
+    onUse: () -> Boolean,
     onOpenUri: (String) -> Unit,
     onCopy: () -> Unit,
     onTap: () -> Unit,
@@ -246,14 +248,13 @@ private fun PageArea(
     Box(
         Modifier
             .fillMaxSize()
-            .then(if (paired && named) Modifier.named(pane.title, inUse) else Modifier)
+            .then(if (paired && named) Modifier.named(pane.title, inUse) { use() } else Modifier)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                     chosenByPress = !isInUse
-                    if (!isInUse) {
+                    if (!isInUse && use()) {
                         focused = true
-                        use()
                         focus.requestFocus()
                     }
                 }
@@ -272,9 +273,10 @@ private fun PageArea(
     }
 }
 
-private fun Modifier.named(title: String, inUse: Boolean) = semantics {
+private fun Modifier.named(title: String, inUse: Boolean, onUse: () -> Boolean) = semantics {
     contentDescription = title
     selected = inUse
+    onClick(action = onUse)
 }
 
 /** The document itself, and what tools draw over it. */
