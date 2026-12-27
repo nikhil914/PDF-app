@@ -210,7 +210,7 @@ private fun FrameWindowScope.AppMenu(store: AppStore, state: AppState, onPrint: 
             store.narrator?.let { narrator ->
                 val isRead = tab != null && narrator.isReading(tab)
                 Item(if (isRead) "Stop reading aloud" else "Read aloud", enabled = open && organizer == null, shortcut = shortcut(Key.U, shift = true)) {
-                    tab?.let(narrator::toggle)
+                    if (tab != null && session != null) narrator.toggle(tab, session)
                 }
             }
             Item("Zoom in", enabled = open, shortcut = shortcut(Key.Equals)) { session?.viewport?.zoomIn() }
