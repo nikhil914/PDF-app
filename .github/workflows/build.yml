@@ -28,7 +28,6 @@ jobs:
   installers:
     if: ${{ inputs.installers }}
     uses: ./.github/workflows/installers.yml
-    secrets: inherit
 
   web:
     if: ${{ inputs.web }}

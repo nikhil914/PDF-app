@@ -29,6 +29,14 @@ class Viewport(private val sizes: List<PdfPageSize>, initialPage: Int, options: 
     var offset by mutableStateOf(Offset.Zero)
         private set
 
+    /** Bars that lie over the top and bottom of the canvas, in pixels. Every page can be scrolled clear of them. */
+    var coveredTop by mutableFloatStateOf(0f)
+        private set
+    var coveredBottom by mutableFloatStateOf(0f)
+        private set
+
+    private val openHeight get() = (size.height - coveredTop - coveredBottom).coerceAtLeast(0f)
+
     private var density by mutableFloatStateOf(1f)
     private var customZoom by mutableFloatStateOf(1f)
 
@@ -46,7 +54,7 @@ class Viewport(private val sizes: List<PdfPageSize>, initialPage: Int, options: 
     val scale: Float get() = zoom * density * POINTS_TO_DP
 
     val layout: DocumentLayout by derivedStateOf {
-        layoutPages(sizes, this.options, scale, GAP * density, size.width, size.height, anchorPage)
+        layoutPages(sizes, this.options, scale, GAP * density, size.width, openHeight, anchorPage)
     }
 
     val visibleRect: ViewRect
@@ -66,10 +74,33 @@ class Viewport(private val sizes: List<PdfPageSize>, initialPage: Int, options: 
         restore(page, within)
     }
 
+    /** Makes room for bars over the canvas, moving the page by what changes at the top. */
+    fun cover(top: Float, bottom: Float) {
+        if (top == coveredTop && bottom == coveredBottom) return
+        val page = currentPage
+        val within = fractionInto(page)
+        val shift = top - coveredTop
+        coveredTop = top
+        coveredBottom = bottom
+        if (fit == FitMode.Page) restore(page, within) else offset = clamp(Offset(offset.x, offset.y - shift))
+    }
+
+    /** How far the document is scrolled, from 0 to 1. */
+    val progress: Float
+        get() {
+            if (options.mode == LayoutMode.SinglePage || options.mode == LayoutMode.Horizontal) {
+                return if (pageCount < 2) 0f else currentPage / (pageCount - 1f)
+            }
+            val range = layout.height - openHeight
+            return if (range <= 0f) 0f else ((offset.y + coveredTop) / range).coerceIn(0f, 1f)
+        }
+
     /** Takes over the zoom and place of [previous], whose page there is [page] here. */
     fun continueFrom(previous: Viewport, page: Int) {
         size = previous.size
         density = previous.density
+        coveredTop = previous.coveredTop
+        coveredBottom = previous.coveredBottom
         fit = previous.fit
         customZoom = previous.customZoom
         val target = page.coerceIn(0, (sizes.size - 1).coerceAtLeast(0))
@@ -127,7 +158,7 @@ class Viewport(private val sizes: List<PdfPageSize>, initialPage: Int, options: 
         val rect = layout.placement(page)?.rect ?: return
         val gap = GAP * density
         val x = if (options.mode == LayoutMode.Horizontal) rect.left - (size.width - rect.width).coerceAtLeast(gap * 2) / 2 else centredX()
-        offset = clamp(Offset(x, rect.top - gap))
+        offset = clamp(Offset(x, rect.top - gap - coveredTop))
     }
 
     /** Scrolls only if [target], relative to the page corner, is not comfortably in view. */
@@ -138,12 +169,12 @@ class Viewport(private val sizes: List<PdfPageSize>, initialPage: Int, options: 
         val top = rect.top + target.top
         val margin = MARGIN * density
         val fitsX = left >= offset.x + margin && rect.left + target.right <= offset.x + size.width - margin
-        val fitsY = top >= offset.y + margin && rect.top + target.bottom <= offset.y + size.height - margin
+        val fitsY = top >= offset.y + coveredTop + margin && rect.top + target.bottom <= offset.y + size.height - coveredBottom - margin
         if (fitsX && fitsY) return
         offset = clamp(
             Offset(
                 if (fitsX) offset.x else left - size.width / 3,
-                if (fitsY) offset.y else top - size.height / 3,
+                if (fitsY) offset.y else top - coveredTop - openHeight / 3,
             ),
         )
     }
@@ -168,26 +199,26 @@ class Viewport(private val sizes: List<PdfPageSize>, initialPage: Int, options: 
         val height = basis.maxOf { it.height }
         val unit = density * POINTS_TO_DP
         val byWidth = (size.width - gap * 2) / (width * unit)
-        val byHeight = (size.height - gap * 2) / (height * unit)
+        val byHeight = (openHeight - gap * 2) / (height * unit)
         return (if (mode == FitMode.Width) byWidth else minOf(byWidth, byHeight)).coerceIn(MIN_FIT, MAX_ZOOM)
     }
 
     private fun fractionInto(page: Int): Float {
         val rect = layout.placement(page)?.rect ?: return 0f
-        return if (rect.height > 0f) (offset.y - rect.top) / rect.height else 0f
+        return if (rect.height > 0f) (offset.y + coveredTop - rect.top) / rect.height else 0f
     }
 
     private fun restore(page: Int, within: Float) {
         goTo(page)
         val rect = layout.placement(page)?.rect ?: return
-        if (within > 0f) offset = clamp(Offset(offset.x, rect.top + within * rect.height))
+        if (within > 0f) offset = clamp(Offset(offset.x, rect.top + within * rect.height - coveredTop))
     }
 
     private fun centredX() = ((layout.width - size.width) / 2).coerceAtLeast(0f)
 
     private fun clamp(value: Offset) = Offset(
         value.x.coerceIn(0f, (layout.width - size.width).coerceAtLeast(0f)),
-        value.y.coerceIn(0f, (layout.height - size.height).coerceAtLeast(0f)),
+        value.y.coerceIn(0f - coveredTop, (layout.height - size.height + coveredBottom).coerceAtLeast(0f - coveredTop)),
     )
 
     private fun distance(rect: ViewRect, point: Offset): Float {

@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -55,6 +54,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.nikhil914.pdfapp.designsystem.AppIcons
+import io.github.nikhil914.pdfapp.designsystem.AppMenu
 import io.github.nikhil914.pdfapp.designsystem.IconAction
 import io.github.nikhil914.pdfapp.designsystem.MenuEntry
 import io.github.nikhil914.pdfapp.designsystem.Space
@@ -160,7 +160,7 @@ private fun PageMenu(store: ScanStore, page: ScanPage, index: Int, count: Int) {
     var open by remember { mutableStateOf(false) }
     Box {
         IconAction(AppIcons.More, stringResource(Res.string.page_menu, index + 1), { open = true })
-        DropdownMenu(open, { open = false }) {
+        AppMenu(open, { open = false }) {
             @Composable
             fun entry(text: String, icon: ImageVector, enabled: Boolean = true, action: () -> Unit) =
                 MenuEntry(text, icon, {

@@ -34,18 +34,22 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.nikhil914.pdfapp.designsystem.TouchTarget
 import io.github.nikhil914.pdfapp.domain.CoordinateMapper
 import io.github.nikhil914.pdfapp.domain.RedactionArea
-import io.github.nikhil914.pdfapp.domain.SignaturePlacement
 import io.github.nikhil914.pdfapp.domain.ViewPoint
 import io.github.nikhil914.pdfapp.domain.ViewRect
 import io.github.nikhil914.pdfapp.security.Placing
 import io.github.nikhil914.pdfapp.security.SecurityState
 import io.github.nikhil914.pdfapp.security.SecurityStore
 import io.github.nikhil914.pdfapp.security.movedBy
-import io.github.nikhil914.pdfapp.security.signatureSpot
+import io.github.nikhil914.pdfapp.security.resources.Res
+import io.github.nikhil914.pdfapp.security.resources.sign_resize
 import io.github.nikhil914.pdfapp.security.stretchedTo
+import org.jetbrains.compose.resources.stringResource
 
 /** Everything that is filled in, signed or marked on one page. It must cover the page exactly. */
 @Composable
@@ -127,9 +131,7 @@ private fun PlacingLayer(store: SecurityStore, placing: Placing, page: Int, mapp
     BoxWithConstraints(
         modifier.fillMaxSize().pointerInput(store, page) {
             detectTapGestures { at ->
-                val art = store.state.value.placing?.art ?: return@detectTapGestures
-                val spot = signatureSpot(ViewPoint(at.x, at.y), art.aspectRatio, size.width.toFloat(), size.height.toFloat())
-                store.place(SignaturePlacement(page, latest.toPdf(spot)))
+                store.placeAt(page, ViewPoint(at.x, at.y), size.width.toFloat(), size.height.toFloat(), latest)
             }
         },
     ) {
@@ -138,6 +140,7 @@ private fun PlacingLayer(store: SecurityStore, placing: Placing, page: Int, mapp
         val height by rememberUpdatedState(constraints.maxHeight.toFloat())
         val image = rememberSignatureImage(placing.art)
         val edge = MaterialTheme.colorScheme.primary
+        val resize = stringResource(Res.string.sign_resize)
 
         // Reads the store, because several moves can arrive before the next frame.
         fun change(next: ViewRect.() -> ViewRect) {
@@ -148,7 +151,7 @@ private fun PlacingLayer(store: SecurityStore, placing: Placing, page: Int, mapp
         Box(
             Modifier
                 .at(mapper.toView(placement.rect))
-                .border(1.dp, edge)
+                .border(2.dp, edge)
                 .pointerHoverIcon(PointerIcon.Hand)
                 .pointerInput(store, page) {
                     detectDragGestures { event, amount ->
@@ -161,8 +164,10 @@ private fun PlacingLayer(store: SecurityStore, placing: Placing, page: Int, mapp
             Box(
                 Modifier
                     .align(Alignment.BottomEnd)
-                    .size(16.dp)
-                    .background(edge)
+                    // Its middle is on the corner, so half of it reaches beyond a small signature.
+                    .offset(TouchTarget / 2, TouchTarget / 2)
+                    .size(TouchTarget)
+                    .semantics { contentDescription = resize }
                     .pointerInput(store, page) {
                         val smallest = 24.dp.toPx()
                         detectDragGestures { event, amount ->
@@ -170,7 +175,8 @@ private fun PlacingLayer(store: SecurityStore, placing: Placing, page: Int, mapp
                             change { stretchedTo(right + amount.x, smallest, width, height) }
                         }
                     },
-            )
+                contentAlignment = Alignment.Center,
+            ) { Box(Modifier.size(24.dp).background(edge, CircleShape).border(3.dp, Color.White, CircleShape)) }
         }
     }
 }

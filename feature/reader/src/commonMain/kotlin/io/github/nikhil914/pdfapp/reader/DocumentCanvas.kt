@@ -82,6 +82,8 @@ internal fun DocumentCanvas(
     session: ReaderSession,
     state: ReaderState,
     onLink: (LinkTarget) -> Unit,
+    /** A tap or click that met no link and had no selection to clear. */
+    onTap: () -> Unit,
     modifier: Modifier = Modifier,
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
@@ -91,6 +93,7 @@ internal fun DocumentCanvas(
     val colors = remember(state.readingMode) { colorsFor(state.readingMode) }
     val latest by rememberUpdatedState(state)
     val followLink by rememberUpdatedState(onLink)
+    val tapped by rememberUpdatedState(onTap)
     val measurer = rememberTextMeasurer()
     var overLink by remember { mutableStateOf(false) }
 
@@ -158,6 +161,12 @@ internal fun DocumentCanvas(
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     val select = { selection: TextSelection? -> session.store.dispatch(ReaderAction.Select(selection)) }
+                    val tap = {
+                        val link = linkAt(viewport, latest, down.position)
+                        val selected = latest.selection != null
+                        if (selected) select(null)
+                        if (link != null) followLink(link) else if (!selected) tapped()
+                    }
                     if (down.type == PointerType.Mouse) {
                         if (!currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
                         val repeated = down.uptimeMillis - lastTapTime < viewConfiguration.doubleTapTimeoutMillis &&
@@ -173,10 +182,7 @@ internal fun DocumentCanvas(
                             val focus = textAt(viewport, latest, position, DRAG_REACH)
                             if (anchor != null && focus != null) select(TextSelection(anchor, focus))
                         }
-                        if (!dragged) {
-                            select(null)
-                            linkAt(viewport, latest, down.position)?.let(followLink)
-                        }
+                        if (!dragged) tap()
                     } else {
                         var released: PointerInputChange? = null
                         val finished = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
@@ -190,8 +196,7 @@ internal fun DocumentCanvas(
                                 textAt(viewport, latest, position, DRAG_REACH)?.let { select(TextSelection(word.start, it)) }
                             }
                         } else if (released != null) {
-                            val link = linkAt(viewport, latest, down.position)
-                            if (link != null) followLink(link) else select(null)
+                            tap()
                         }
                     }
                 }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -62,6 +63,7 @@ import io.github.nikhil914.pdfapp.designsystem.LocalBackStack
 import io.github.nikhil914.pdfapp.designsystem.OnBack
 import io.github.nikhil914.pdfapp.designsystem.PdfAppTheme
 import io.github.nikhil914.pdfapp.designsystem.TouchTarget
+import io.github.nikhil914.pdfapp.designsystem.WidthClass
 import io.github.nikhil914.pdfapp.library.LibraryActions
 import io.github.nikhil914.pdfapp.library.LibraryScreen
 import io.github.nikhil914.pdfapp.library.SettingsActions
@@ -102,7 +104,11 @@ fun App(
     PdfAppTheme(isDark, saved.appearance.reduceMotion) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(modifier.fillMaxSize()) {
-                if (state.tabs.isNotEmpty()) TabStrip(state, store)
+                BoxWithConstraints {
+                    // One document on a phone has its name and a way back in its own bar.
+                    val alone = state.active != null && state.tabs.size == 1 && WidthClass.of(maxWidth) == WidthClass.Compact
+                    if (state.tabs.isNotEmpty() && !alone) TabStrip(state, store)
+                }
                 if (state.opening) LinearProgressIndicator(Modifier.fillMaxWidth())
                 val active = state.active
                 val organizer = organizers[active]
@@ -124,6 +130,7 @@ fun App(
                             onOpenUri = { if (isSafeLink(it)) onOpenUri(it) },
                             onCopy = onCopy,
                             slots = editingSlots(active, tab.session, store, actions, onCopy, onOpenUri),
+                            onBack = { store.show(null) },
                         )
                     }
                 }
