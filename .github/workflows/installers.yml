@@ -6,12 +6,8 @@ permissions:
   contents: read
 jobs:
   probe:
-    strategy:
-      fail-fast: false
-      matrix:
-        task: [":core:desktop:jvmTest --tests *Onnx*", ":composeApp:jvmTest --tests *scansBecome* --tests *readsSearches*"]
     runs-on: windows-2025
-    timeout-minutes: 15
+    timeout-minutes: 10
     defaults:
       run:
         shell: bash
@@ -21,17 +17,18 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - run: |
+          cd probe
+          B=https://repo1.maven.org/maven2
+          curl -sSfo jna.jar $B/net/java/dev/jna/jna/5.18.1/jna-5.18.1.jar
+          curl -sSfo ort.jar $B/com/jyuzawa/onnxruntime-cpu/1.32.0/onnxruntime-cpu-1.32.0-windows-x86_64.jar
+          curl -sSfo ocr.zip https://files.pythonhosted.org/packages/95/6b/9867b4316ef83931a631470c9a79145a4f1206866085363b012b7bf58c75/rapidocr-3.10.1-py3-none-any.whl
+          jar xf ort.jar; jar xf ocr.zip; find . -name onnxruntime.dll -exec cp {} . ';'; find . -name '*det_small.onnx' -exec cp {} . ';'
+          javac -cp jna.jar Probe.java
+          for mode in plain name; do java -cp "jna.jar;." Probe onnxruntime.dll *det_small.onnx $mode 2>&1 | tail -8; echo "EXIT $mode ${PIPESTATUS[0]}"; done
       - uses: gradle/actions/setup-gradle@v6
-      - shell: pwsh
-        run: |
-          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\java.exe'
-          New-Item -Force $key | Out-Null
-          New-ItemProperty $key DumpFolder -Value 'D:\dumps' -PropertyType ExpandString | Out-Null
-          New-ItemProperty $key DumpType -Value 2 -PropertyType DWord | Out-Null
-      - run: ./gradlew ${{ matrix.task }} --info 2>&1 | grep -aE "PASSED|FAILED|STARTED|NTSTATUS|STANDARD|^    |Test Executor|^e:|BUILD" | cut -c1-240 | tail -150
-        shell: bash
-      - if: always()
-        run: |
-          ls -l /d/dumps || true
-          find . -name 'hs_err*' -exec head -120 {} ';'
-          for d in /d/dumps/*.dmp; do "/c/Program Files (x86)/Windows Kits/10/Debuggers/x64/cdb.exe" -z "$(cygpath -w $d)" -c ".lastevent; .ecxr; r; k 40; lm m *140*; lm m *onnx*; lm m jna*; q" | tail -120; done
+      - run: |
+          ./gradlew -q :core:desktop:printClasspath > cp.txt; CP=$(grep CLASSPATH cp.txt | cut -d' ' -f2- | tr -d '\r')
+          cd core/desktop
+          for m in bad read "bad read"; do java -cp "$CP" io.github.nikhil914.pdfapp.desktop.MainKt $m 2>&1 | uniq -c | cut -c1-160 | (head -60; echo ...; tail -12); echo "EXIT $m ${PIPESTATUS[0]}"; done
+          ls hs_err* 2>/dev/null && grep -aE "^#|^C |^j |^J |^V " hs_err* | head -60 || true

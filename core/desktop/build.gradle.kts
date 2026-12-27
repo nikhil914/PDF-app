@@ -31,3 +31,9 @@ kotlin {
         }
     }
 }
+
+tasks.register("printClasspath") {
+    val test = tasks.named<Test>("jvmTest")
+    dependsOn("jvmTestClasses")
+    doLast { println("CLASSPATH " + test.get().classpath.asPath) }
+}

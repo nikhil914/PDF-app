@@ -26,6 +26,7 @@ public class Probe {
     static void modules() { for (String n : new String[]{"msvcp140.dll", "msvcp140_1.dll", "vcruntime140.dll", "vcruntime140_1.dll"}) where(n); }
     public static void main(String[] a) throws Exception {
         String dll = Path.of(a[0]).toAbsolutePath().toString(), mode = a[2];
+        if (mode.contains("name")) { Path q = Files.createTempFile("jna", ".dll"); Files.copy(Path.of(dll), q, StandardCopyOption.REPLACE_EXISTING); dll = q.toString(); }
         byte[] model = Files.readAllBytes(Path.of(a[1]));
         say("MODE " + mode); modules();
         if (mode.contains("jvm")) { System.load(dll); say("loaded by the JVM"); }
