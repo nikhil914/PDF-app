@@ -48,6 +48,7 @@ jobs:
         run: ./gradlew jvmTest --continue
       - name: Android app
         if: always()
+        if: always()
         run: ./gradlew :androidApp:assembleDebug
       - name: Pictures
         if: always()
