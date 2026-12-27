@@ -145,7 +145,10 @@ private enum class Call(val index: Int) {
     ReleaseModelMetadata(118),
 }
 
-private class OnnxApi(library: NativeLibrary) {
+private class OnnxApi(
+    /** Held on to, because JNA unloads a library once nothing refers to it any more. */
+    @Suppress("unused") private val library: NativeLibrary,
+) {
     private val table: Pointer
     val environment: Pointer
 

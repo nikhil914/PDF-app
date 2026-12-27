@@ -4,6 +4,7 @@ import io.github.nikhil914.pdfapp.assist.RecognizedPage
 import io.github.nikhil914.pdfapp.engine.RasterImage
 import kotlinx.coroutines.runBlocking
 import java.awt.image.BufferedImage
+import org.junit.Assume.assumeTrue
 import javax.imageio.ImageIO
 import kotlin.math.abs
 import kotlin.test.Test
@@ -31,6 +32,9 @@ class PaddleOcrTest {
 
     @Test
     fun readsATiltedScan() = runBlocking {
+        // Its makers offer no build for these. The desktop app does not use it, and has a test of its own.
+        val system = System.getProperty("os.name") + " " + System.getProperty("os.arch")
+        assumeTrue(system, !Regex("Windows.* aarch64|Mac.* x86_64").matches(system))
         val ocr = bundledOcr(OnnxJavaRuntime(2))
         val page = ocr.read(scan.toRaster(), 200 / 72f, emptyList())
         assertEquals(
