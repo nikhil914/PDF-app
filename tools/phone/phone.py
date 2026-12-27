@@ -109,7 +109,7 @@ def draw(pts,ms=12):
     time.sleep(.8)
 def crashes():
     o=sh("logcat -b crash -d -v brief"); 
-    if PKG in o or "FATAL" in o: say("  CRASH\n"+o[-5000:]); shot("CRASH")
+    if PKG in o or "FATAL" in o: say("  CRASH\n"+"\n".join([l[:260] for l in o.splitlines() if "\tat " not in l][:12])+"\n"+o[:4500]); shot("CRASH")
     a=sh("logcat -d -v brief -s ActivityManager:E | grep -A12 'ANR in "+PKG+"'")
     if "ANR in" in a: say("  ANR\n"+a[:2000])
     sh("logcat -b crash -c; logcat -c")
