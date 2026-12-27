@@ -43,6 +43,7 @@ import io.github.nikhil914.pdfapp.reader.ReaderAction
 import io.github.nikhil914.pdfapp.reader.SidebarTab
 import io.github.nikhil914.pdfapp.security.SecurityTools
 import io.github.nikhil914.pdfapp.security.SignatureBook
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import java.io.File
@@ -149,8 +150,9 @@ class SideBySideTest {
 
     private fun window(dark: Boolean = false, block: Device.() -> Unit) = device(Size(1280f, 860f), 1f, dark, block)
 
+    /** The store has one thread here too: what other threads work out waits for the clock of the test. */
     private fun device(size: Size, density: Float, dark: Boolean = false, block: Device.() -> Unit) =
-        runSkikoComposeUiTest(size, Density(density)) {
+        runSkikoComposeUiTest(size, Density(density), effectContext = StandardTestDispatcher()) {
             val device = Device(this)
             setContent {
                 val scope = rememberCoroutineScope()
@@ -454,7 +456,7 @@ class SideBySideTest {
         assertTrue(above.size.height - above.coveredTop > 550f, "no room above: ${above.size}")
         assertTrue(below.size.height - below.coveredBottom > 550f, "no room below: ${below.size}")
         capture("phone")
-        press(second = true)
+        tap(OLD)
         assertTrue(pair.secondInUse)
         capture("phone-below")
         tap("Mark up")
