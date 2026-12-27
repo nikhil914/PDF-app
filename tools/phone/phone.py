@@ -98,6 +98,9 @@ def pick(*names):
     if not has(names[0],4):
         d=find("Show roots") 
         if d: x,y=d.mid(); sh(f"input tap {x} {y}"); time.sleep(1); tap("Downloads",4,must=False); time.sleep(1)
+    for _ in range(4):
+        if has(names[0],2): break
+        swipe(.5,.75,.5,.4)
     if len(names)==1: return tap(names[0],8)
     n=has(names[0]); x,y=n.mid(); sh(f"input swipe {x} {y} {x} {y} 900"); time.sleep(1)
     for m in names[1:]: tap(m)
