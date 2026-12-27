@@ -290,6 +290,10 @@ def back_levels():
 def save_as():
     fresh(); guide(); tap("Mark up"); tap("Pen"); draw(scribble(.5,.45,.5,.1)); tap("Done"); menu("Save as"); time.sleep(3); tap("Save",exact=False); time.sleep(3); shot("saved-as"); see("Travel guide (1).pdf",name="the new name shows at once")
     tap("Mark up"); tap("Pen"); draw(scribble(.5,.6,.4,.06)); tap("Done"); menu("Save"); time.sleep(3); shot("saved"); gone("changed on disk",name="no question about the disk"); gone("Not saved",name="saves in place")
+    sh('cp "/sdcard/Download/Rental form.pdf" "/sdcard/Download/Travel guide (1).pdf"'); time.sleep(1); tap("Mark up"); tap("Pen"); draw(scribble(.5,.3,.4,.06)); tap("Done"); menu("Save"); time.sleep(3); shot("other-app"); see("has changed on disk",name="asks when another app changed it"); back(); see("Not saved",name="Back keeps the changes")
+@test("together")
+def media_list():
+    fresh(); guide(); shot("media-list"); ok("a PDF of the media list opens",inapp())
 @test("together")
 def recognise_and_leave():
     fresh(); scanned(); menu("Recognize text in scans"); time.sleep(1); back(); shot("home-while"); see("Continue reading"); rotate(1); time.sleep(3); rotate(0); shot("home-after-turn"); time.sleep(20); tap("Continue reading"); time.sleep(2); shot("back-in"); say("  ",texts()[:300]); until("finished in the background",lambda: find("OK",exact=True),120); shot("finished")
