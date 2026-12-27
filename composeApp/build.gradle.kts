@@ -65,6 +65,9 @@ compose.resources {
 
 tasks.withType<Test>().configureEach {
     testLogging { exceptionFormat = TestExceptionFormat.FULL }
+    // AndroidTextsTest reads them.
+    inputs.files(rootProject.subprojects.map { it.file("build.gradle.kts") }.filter { it.exists() })
+        .withPropertyName("buildFiles").withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 compose.resources {

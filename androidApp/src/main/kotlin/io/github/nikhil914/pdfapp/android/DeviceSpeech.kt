@@ -7,7 +7,9 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
+import android.media.AudioFormat
 import android.media.AudioManager
+import android.media.AudioTrack
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -183,13 +185,14 @@ class DeviceSpeech(private val context: Context) : SpeechEngine {
 
 private class DeviceSound(private val context: Context) : SoundOutput {
     private val manager = context.getSystemService(AudioManager::class.java)
+    private val handler = Handler(Looper.getMainLooper())
     private var onChange: ((SoundChange) -> Unit)? = null
 
     private val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
         .setAudioAttributes(SPEECH_SOUND)
         // Words under a spoken direction are lost, so reading pauses where music would only turn down.
         .setWillPauseWhenDucked(true)
-        .setOnAudioFocusChangeListener(::focusChanged, Handler(Looper.getMainLooper()))
+        .setOnAudioFocusChangeListener(::focusChanged, handler)
         .build()
 
     private val unplugged = object : BroadcastReceiver() {
@@ -202,7 +205,35 @@ private class DeviceSound(private val context: Context) : SoundOutput {
         if (manager.requestAudioFocus(request) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return false
         if (this.onChange == null) context.registerReceiver(unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
         this.onChange = onChange
+        takeButtons()
         return true
+    }
+
+    /**
+     * Android sends the buttons of headphones to the app that played last. The voice is played by the speech service,
+     * so the app plays a moment of silence of its own.
+     */
+    private fun takeButtons() {
+        val silence = ByteArray(SAMPLE_RATE / 5 * 2)
+        try {
+            val track = AudioTrack.Builder()
+                .setAudioAttributes(SPEECH_SOUND)
+                .setAudioFormat(
+                    AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(SAMPLE_RATE)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .build(),
+                )
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .setBufferSizeInBytes(silence.size)
+                .build()
+            track.write(silence, 0, silence.size)
+            track.play()
+            handler.postDelayed(track::release, 1_000)
+        } catch (_: UnsupportedOperationException) {
+        } catch (_: IllegalStateException) {
+        }
     }
 
     override fun release() {
@@ -219,6 +250,10 @@ private class DeviceSound(private val context: Context) : SoundOutput {
             else -> return
         }
         onChange?.invoke(meaning)
+    }
+
+    private companion object {
+        const val SAMPLE_RATE = 44_100
     }
 }
 
