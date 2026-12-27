@@ -274,7 +274,7 @@ def paper_to_voice():
     tap("Find"); typ("bridges"); sh("input keyevent 66"); time.sleep(3); shot("found"); say("  ",texts()[:200]); ok("finds a word of the paper",bool(re.search(r"\d+ of \d+",texts()))); back(); back() if find("Next result") else None
     see("Contents"); menu("Read aloud"); until("reads the paper aloud",lambda: aloud() in ("PLAYING","3")); time.sleep(3); shot("reading"); say("  ",texts()[:300])
     menu("Side by side view"); shot("choices"); tap("This document, another place"); time.sleep(2); shot("both"); see("Swap sides"); ok("still reading aloud",aloud() in ("PLAYING","3")); say("  ",texts()[:400])
-    press(.5,.3); tap("Sign",exact=True,wait=4); time.sleep(1); n=has("Draw your signature here"); x0,y0,x1,y1=n.b; cy=(y0+y1)//2; draw([(int(x0+(x1-x0)*(.2+.6*i/20)),cy+(60 if i%2 else -60)) for i in range(21)]); tap("Place on the page"); time.sleep(1.5); shot("placing"); tap("Place",exact=True); time.sleep(3); shot("signed"); say("  ",texts()[:300])
+    tap("Sign",exact=True,wait=4); time.sleep(1); n=has("Draw your signature here"); x0,y0,x1,y1=n.b; cy=(y0+y1)//2; draw([(int(x0+(x1-x0)*(.2+.6*i/20)),cy+(60 if i%2 else -60)) for i in range(21)]); tap("Place on the page"); time.sleep(1.5); shot("placing"); tap("Place",exact=True); time.sleep(3); shot("signed"); say("  ",texts()[:300])
     menu("Save"); time.sleep(3); shot("saved"); gone("Not saved",name="saved in place"); gone("changed on disk")
     back(); gone("Swap sides",name="Back leaves side by side"); ok("still in the document",inapp() and has("1 of 2",3)); shot("one-again")
     back(); see("Continue reading",name="Back goes Home"); shot("home"); say("  aloud at home:",aloud(),texts()[:300]); tap("Stop reading",3,must=False); time.sleep(1)
