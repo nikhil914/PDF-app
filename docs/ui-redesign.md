@@ -96,7 +96,7 @@ From a cold start on a phone, with a file that was read before. Choosing in the 
 
 A dialog that reports a problem has a title that says what did not work, one sentence on why, and a button for the step that helps: choose another file, take a missing file off the list, or save under another name. A message without such a step keeps a plain "OK".
 
-Until phase 6, simple drawings made in code stand where illustrations will go.
+The app icon is drawn once in `art/app-icon.svg` and exported for each platform. Android has its own vector layers, one of them in a single colour for themed icons. The illustrations are WebP files in `core/designsystem`, shown by `Illustration` on a round backdrop that follows the theme. Untouched originals of both are in `art`. Tool icons stay vectors in code.
 
 ## Previews of files
 

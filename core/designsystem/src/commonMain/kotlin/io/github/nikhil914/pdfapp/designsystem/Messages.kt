@@ -65,7 +65,6 @@ fun Banner(text: String, modifier: Modifier = Modifier, tone: Tone = Tone.Info, 
 }
 
 /** What stands in an empty place: a picture, what it is for, and the next step. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EmptyState(
     icon: ImageVector,
@@ -74,11 +73,38 @@ fun EmptyState(
     modifier: Modifier = Modifier,
     family: ToolFamily = ToolFamily.MarkUp,
     actions: (@Composable () -> Unit)? = null,
-) {
-    Column(modifier.padding(Space.XLarge), horizontalAlignment = Alignment.CenterHorizontally) {
+) = EmptyPlace(
+    picture = {
         Box(Modifier.size(96.dp).background(family.colors.container, CircleShape), contentAlignment = Alignment.Center) {
             Icon(icon, null, Modifier.size(44.dp), tint = family.colors.content)
         }
+    },
+    title,
+    text,
+    modifier,
+    actions,
+)
+
+@Composable
+fun EmptyState(
+    artwork: Artwork,
+    title: String,
+    text: String,
+    modifier: Modifier = Modifier,
+    actions: (@Composable () -> Unit)? = null,
+) = EmptyPlace({ Illustration(artwork, 160.dp) }, title, text, modifier, actions)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun EmptyPlace(
+    picture: @Composable () -> Unit,
+    title: String,
+    text: String,
+    modifier: Modifier,
+    actions: (@Composable () -> Unit)?,
+) {
+    Column(modifier.padding(Space.XLarge), horizontalAlignment = Alignment.CenterHorizontally) {
+        picture()
         Text(
             title,
             Modifier.padding(top = Space.Large).semantics { heading() },
