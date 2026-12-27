@@ -58,6 +58,7 @@ class ReaderStore(
 
     fun dispatch(action: ReaderAction) {
         when (action) {
+            is ReaderAction.Rename -> mutableState.update { it.copy(title = action.title) }
             is ReaderAction.PageShown -> mutableState.update { it.copy(currentPage = action.page) }
             is ReaderAction.SetLayout -> mutableState.update { it.copy(layout = action.options) }
             is ReaderAction.SetReadingMode -> mutableState.update { it.copy(readingMode = action.mode) }

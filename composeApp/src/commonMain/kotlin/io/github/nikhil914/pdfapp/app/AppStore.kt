@@ -25,6 +25,7 @@ import io.github.nikhil914.pdfapp.engine.PdfPageEditor
 import io.github.nikhil914.pdfapp.engine.PdfOpenException.Reason
 import io.github.nikhil914.pdfapp.library.HomeTool
 import io.github.nikhil914.pdfapp.organizer.FileKind
+import io.github.nikhil914.pdfapp.reader.ReaderAction
 import io.github.nikhil914.pdfapp.reader.ReaderSession
 import io.github.nikhil914.pdfapp.reader.ReaderState
 import io.github.nikhil914.pdfapp.security.SecurityDialog
@@ -510,6 +511,7 @@ class AppStore(
         }
         if (!write(tab, location)) return false
         val name = files.name(location)
+        tab.session.store.dispatch(ReaderAction.Rename(name))
         tab.mutableState.update { it.copy(location = location, name = name) }
         attempt(PLACE_UNSAVED) {
             library.opened(location, name, tab.session.store.state.value.pageCount, now(), locked = tab.editor.state.value.file.password != null)

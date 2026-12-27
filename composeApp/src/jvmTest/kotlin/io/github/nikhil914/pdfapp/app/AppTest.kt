@@ -822,6 +822,7 @@ class AppTest {
         saveTargets += "Copy.pdf"
         store.state.value.question!!.answer(Answer.SaveAs)
         until("the copy") { tab.name == "Copy.pdf" }
+        assertEquals("Copy.pdf", session.store.state.value.title)
         assertContentEquals(original, files["Copy.pdf"])
         assertContentEquals(testPdf(3), files["Survey.pdf"])
     }

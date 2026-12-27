@@ -53,6 +53,9 @@ data class ReaderState(
 }
 
 sealed interface ReaderAction {
+    /** The document got another name, as after Save as. */
+    data class Rename(val title: String) : ReaderAction
+
     data class PageShown(val page: Int) : ReaderAction
 
     data class SetLayout(val options: LayoutOptions) : ReaderAction
