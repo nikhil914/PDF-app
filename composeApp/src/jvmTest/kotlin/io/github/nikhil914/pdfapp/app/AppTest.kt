@@ -265,7 +265,7 @@ class AppTest {
         suspend fun goBack(closes: String, condition: () -> Boolean) {
             repeat(3) { frame().close() }
             assertTrue(back.goBack(), "nothing to go back from, but expected: $closes")
-            until("back to close $closes", condition)
+            until("back to close $closes", condition = condition)
         }
 
         fun close() = scene.close()
