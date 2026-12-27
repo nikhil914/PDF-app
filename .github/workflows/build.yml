@@ -41,7 +41,7 @@ jobs:
           sdkmanager --install emulator platform-tools "$IMG" < /dev/null | tr '\r' '\n' | tail -1
           echo no | avdmanager create avd -n phone -k "$IMG" -d pixel_7 || echo no | avdmanager create avd -n phone -k "$IMG" -d pixel_6
           echo "hw.keyboard=no" >> $ANDROID_AVD_HOME/phone.avd/config.ini
-          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -tcpdump $PWD/net.pcap -gpu swiftshader_indirect -memory 4096 -camera-back emulated > emulator.log 2>&1 &
+          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -camera-back emulated > emulator.log 2>&1 &
           timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           adb shell 'settings put secure show_ime_with_hard_keyboard 1; settings put system screen_off_timeout 1800000; input keyevent 82; wm dismiss-keyguard'
       - name: App and files
@@ -69,9 +69,6 @@ jobs:
         run: |
           export PATH=$ANDROID_HOME/platform-tools:$PATH
           cd tools/phone && timeout 1500 python3 scenes.py '${{ matrix.part.group }}' '${{ matrix.part.only }}'
-      - name: Hosts asked for
-        if: always()
-        run: python3 tools/phone/hosts.py net.pcap
       - name: Pictures
         if: always()
         run: |
