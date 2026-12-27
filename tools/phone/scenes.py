@@ -98,7 +98,7 @@ def reading():
     tap("Contents"); tap("Chapter 2"); time.sleep(1.5); see("4 of 12",name="the bars stay after choosing a chapter"); shot("chapter2")
     tap("Contents"); tap("Pages",exact=True); time.sleep(2); shot("page-list"); tap("Bookmarks",exact=True,must=False); shot("bookmarks"); tap("Comments",exact=True,must=False); shot("comments"); back(); see("4 of 12")
     tap("Display"); see("Page colour"); shot("display"); tap("Sepia"); shot("sepia"); tap("Two pages",must=False); back(); gone("Page colour",name="Back closes Display"); shot("two-pages"); tap("Display"); tap("Dark",exact=True); tap("One page",must=False); back(); shot("dark-one"); swipe(.8,.5,.2,.5); shot("next-page")
-    tap("Display"); tap("Scroll",must=False); tap("Light",exact=True); shot("display-light"); back()
+    tap("Display"); tap("Scroll",must=False); see("Page colour",name="the sheet stays when the layout changes"); tap("Zoom in"); see("Page colour",name="the sheet stays when zooming"); tap("Light",exact=True); shot("display-light"); back()
 @test("read")
 def searching():
     fresh(); guide(); tap("Find"); time.sleep(1); shot("find"); say("  keyboard:",kb()); typ("river"); sh("input keyevent 66"); time.sleep(3); shot("found"); say("  ",texts()[:300])
