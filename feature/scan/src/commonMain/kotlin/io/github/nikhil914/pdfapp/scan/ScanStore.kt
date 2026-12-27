@@ -262,12 +262,13 @@ class ScanStore(
         drawn[wanted]?.let { return it }
         val image = quietly {
             drawing.withLock {
-                val key = wanted.copy(page = wanted.page.copy(filter = ScanFilter.Original))
+                // Print is lost in a small picture before a filter can bring it out, so that comes first.
+                val key = Drawn(wanted.page.copy(filter = ScanFilter.Original), max(wanted.maxSide, FILTER_SIDE))
                 val base = cut[key] ?: run {
                     val bytes = storage.read(wanted.page.photo) ?: return@quietly null
-                    withContext(Dispatchers.Default) { decodePhoto(bytes, wanted.maxSide)?.cut(wanted.page) } ?: return@quietly null
+                    withContext(Dispatchers.Default) { decodePhoto(bytes, key.maxSide)?.cut(wanted.page) } ?: return@quietly null
                 }.also { cut[key] = it }
-                withContext(Dispatchers.Default) { base.filtered(wanted.page.filter).toImageBitmap() }
+                withContext(Dispatchers.Default) { base.filtered(wanted.page.filter).shrunk(wanted.maxSide).toImageBitmap() }
             }
         }
         if (image != null) drawn[wanted] = image
@@ -389,6 +390,9 @@ class ScanStore(
 
         /** Some 240 dots per inch on A4, which reads well and prints well. */
         const val FULL_SIDE = 2800
+
+        /** Filters need to see the print, which takes some 100 dots per inch. */
+        const val FILTER_SIDE = 1200
         const val DRAWN_BYTES = 48L shl 20
         const val CUT_BYTES = 24L shl 20
     }

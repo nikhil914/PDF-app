@@ -104,6 +104,25 @@ class ScanPicturesTest {
     }
 
     @Test
+    fun smallPicturesStillShowTheWriting() {
+        val page = photo(Photos.letter(), 1200).straighten(Photos.Tilted)
+        for (filter in listOf(ScanFilter.Auto, ScanFilter.BlackAndWhite, ScanFilter.Grey)) {
+            val card = page.filtered(filter).shrunk(480)
+            Photos.save("small-${filter.name.lowercase()}", card)
+            // A line of the letter, where about a fifth of the paper is ink.
+            var dark = 0f
+            var count = 0
+            for (y in card.height * 65 / 297 until card.height * 69 / 297) for (x in card.width * 22 / 210 until card.width * 160 / 210) {
+                dark += 1 - card.luma((y * card.width + x) * 4) / 255f
+                count++
+            }
+            assertTrue(dark / count > 0.12f, "$filter leaves ${dark / count} of a line")
+        }
+        assertSame(page, page.shrunk(5000))
+        assertEquals(100, page.shrunk(100).height)
+    }
+
+    @Test
     fun brightnessAndContrastChangeEveryPixelAlike() {
         val page = RasterImage(3, 1, byteArrayOf(0, 0, 0, -1, 127, 127, 127, -1, -1, -1, -1, -1))
         fun greys(image: RasterImage) = listOf(0, 4, 8).map { image.rgba[it].toInt() and 255 }
