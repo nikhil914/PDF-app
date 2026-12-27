@@ -264,20 +264,20 @@ def save_as():
     menu("Save as"); time.sleep(3); keep_dismissed(); tap("Save",exact=False); time.sleep(3)
 def open_picked(name):
     tap("Open PDF"); time.sleep(3); keep_dismissed()
-    if API<29 and not find("Downloads",exact=True): tap("Show roots"); tap("Downloads",4,must=False); time.sleep(1.5)
+    if phone.API<29 and not find("Downloads",exact=True): tap("Show roots"); tap("Downloads",4,must=False); time.sleep(1.5)
     for _ in range(5):
         if has(name,2,True): break
         swipe(.5,.75,.5,.5)
     tap(name,exact=True); see("1 of",12)
 def scan():
-    if API<29:
+    if phone.API<29:
         say("  known:",sh("content query --uri content://media/external/file --projection _id:_data | grep -i download").strip()[:900])
         for n in ("Travel guide.pdf","Long report.pdf","Rental form.pdf"):
             if not uri(n): say("  insert",sh(f"content insert --uri content://media/external/file --bind _data:s:'/storage/emulated/0/Download/{n}' --bind _display_name:s:'{n}' --bind mime_type:s:application/pdf").strip()[:200])
 
 @test("savefix")
 def as_then_save():
-    fresh(); before=files(); open_picked("Travel guide.pdf") if API<29 else guide(); edit(.4); save_as(); shot("saved-as"); say("  title:",texts()[:80]); say("  new files:",[f for f in files().split(", ") if f not in before]); a=files()
+    fresh(); before=files(); open_picked("Travel guide.pdf") if phone.API<29 else guide(); edit(.4); save_as(); shot("saved-as"); say("  title:",texts()[:80]); say("  new files:",[f for f in files().split(", ") if f not in before]); a=files()
     edit(.5); q=save(); shot("save-1"); settle(q); b=files(); ok("the file got the change",a!=b); edit(.6); q=save("saves again without a question"); settle(q); ok("the file got that too",files()!=b); say("  ",files())
 @test("savefix")
 def picked_twice():
@@ -299,7 +299,7 @@ def lent_changed():
     scan(); fresh(); view("Letter 1.pdf" if uri("Letter 1.pdf") else "Rental form.pdf","--grant-read-uri-permission --grant-write-uri-permission"); see("1 of",12); edit(.5); sh("cat '/sdcard/Download/Locked statement.pdf' > '/sdcard/Download/Rental form.pdf'"); time.sleep(2); m=md5("Rental form.pdf"); save("asks about a lent file that really changed",expect=True); shot("asked"); tap("Cancel",must=False); time.sleep(1); ok("the other version is untouched",md5("Rental form.pdf")==m)
 @test("savefix")
 def cancel_then_restart():
-    fresh(); open_picked("Travel guide.pdf") if API<29 else guide(); edit(.4); save_as(); edit(.5); menu("Save"); time.sleep(2.5)
+    fresh(); open_picked("Travel guide.pdf") if phone.API<29 else guide(); edit(.4); save_as(); edit(.5); menu("Save"); time.sleep(2.5)
     if find(ASK): tap("Cancel"); shot("cancelled"); see("Not saved")
     back(); time.sleep(1); sh(f"am force-stop {PKG}"); start(); time.sleep(3); shot("restarted"); say("  ",texts()[:300])
     if find("Restore",exact=True):
