@@ -228,11 +228,18 @@ class ReaderTapsTest {
     fun zoomAndLayoutLeaveTheirSheetOpen() = phone {
         session.viewport.goTo(8)
         tap("Display")
-        for (choice in listOf("Zoom in", "Two pages", "Scroll")) {
-            tap(choice)
+        fun now() = "sheet ${shows("Sepia")} bars ${shows("Find")} ${shows("Contents")} zoom ${session.viewport.zoom} y ${session.viewport.offset.y} top ${session.viewport.coveredTop} roots " +
+            test.onAllNodes(isRoot()).fetchSemanticsNodes().map { it.boundsInRoot } + " button " + test.onAllNodes(hasContentDescription("Zoom in")).fetchSemanticsNodes().map { it.boundsInRoot }
+        val seen = mutableListOf(now())
+        session.viewport.zoomIn()
+        test.waitForIdle()
+        seen += "zoomIn(): " + now()
+        for (choice in listOf("Two pages", "Scroll", "Zoom in")) {
+            if (shows(choice)) tap(choice)
             test.waitForIdle()
-            assertTrue(shows("Sepia"), "$choice closed the sheet")
+            seen += "$choice: " + now()
         }
+        error(seen.joinToString("\n"))
     }
 
     @Test
