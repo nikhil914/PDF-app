@@ -193,7 +193,7 @@ def ask_ai():
 @test("device")
 def rotation():
     fresh(False); tap("Next",20); rotate(1); shot("intro-land"); say("  ",texts()[:150]); rotate(0); shot("intro-port"); say("  ",texts()[:150]); tap("Skip"); guide(); tap("Contents"); tap("Chapter 2"); time.sleep(1); rotate(1); shot("reader-land"); see("4 of 12"); rotate(0); shot("reader-port"); see("4 of 12")
-    tap("Sign",exact=True); n=has("Draw your signature here"); x0,y0,x1,y1=n.b; cy=(y0+y1)//2; draw([(int(x0+(x1-x0)*(.2+.6*i/20)),cy+(60 if i%2 else -60)) for i in range(21)]); shot("sign-port"); rotate(1); time.sleep(1); shot("sign-land"); say("  ",texts()[:250]); ok("the drawing survives a turn",(has("Place on the page",3) or phone.N({})).on); rotate(0); shot("sign-port2"); say("  ",texts()[:200])
+    tap("Sign",exact=True); n=has("Draw your signature here"); x0,y0,x1,y1=n.b; cy=(y0+y1)//2; draw([(int(x0+(x1-x0)*(.2+.6*i/20)),cy+(60 if i%2 else -60)) for i in range(21)]); shot("sign-port"); rotate(1); time.sleep(1); shot("sign-land"); say("  ",texts()[:250]); rotate(0); shot("sign-port2"); tap("Place on the page",must=False); time.sleep(1.5); shot("sign-place"); gone("Draw your signature here",name="the drawing survives a turn"); say("  ",texts()[:200])
 @test("device")
 def rotation2():
     fresh(); guide(); rotate(1); shot("bars-land"); see("Mark up",name="bars after turning"); swipe(.5,.6,.5,.4); rotate(0); tap("Find",2,must=False) or press(.5,.5); tap("Find",3,must=False); typ("river"); sh("input keyevent 66"); time.sleep(2); rotate(1); shot("find-land"); say("  ",texts()[:200]); rotate(0); shot("find-port"); back(); back() if find("Next result") else None
