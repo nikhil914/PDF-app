@@ -36,9 +36,9 @@ internal class SpokenTab(val tab: DocumentTab) : SpokenDocument {
     }
 }
 
-/** Reads [tab] from the page on screen, or stops when it is being read. */
-internal fun Narrator.toggle(tab: DocumentTab) =
-    if (state.value.document === tab.spoken) stop() else start(tab.spoken, tab.session.store.state.value.currentPage)
+/** Reads [tab] from the page that [session] shows, or stops when it is being read. */
+internal fun Narrator.toggle(tab: DocumentTab, session: ReaderSession) =
+    if (state.value.document === tab.spoken) stop() else start(tab.spoken, session.store.state.value.currentPage)
 
 /** Whether [tab], or any document when it is null, is being read. Does not change with every word. */
 @Composable

@@ -14,10 +14,10 @@ import io.github.nikhil914.pdfapp.security.SecurityStore
 
 /** Going back gives up placing a signature or marking areas, asking first when marks would be lost. */
 @Composable
-fun SecurityBack(store: SecurityStore) {
+fun SecurityBack(store: SecurityStore, enabled: Boolean = true) {
     val state by store.state.collectAsState()
     var leaving by remember(store) { mutableStateOf(false) }
-    OnBack(state.placing != null || state.redacting) {
+    OnBack(enabled && (state.placing != null || state.redacting)) {
         when {
             // A signature or redaction is being written; it finishes by itself.
             state.working -> Unit

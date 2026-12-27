@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="side_by_side">Side by side view</string>
+    <string name="side_by_side_menu">Side by side view…</string>
+    <string name="leave_side_by_side">Leave side by side view</string>
+    <string name="same_document_again">This document, another place</string>
+    <string name="open_file_beside">Open a file…</string>
+</resources>

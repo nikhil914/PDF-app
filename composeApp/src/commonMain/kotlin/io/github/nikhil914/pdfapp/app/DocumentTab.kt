@@ -10,12 +10,15 @@ import io.github.nikhil914.pdfapp.security.SecurityStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
 
 data class TabState(
     val location: String,
     val name: String,
     /** What the reader shows. Replaced by a new one each time the file itself changes. */
     val session: ReaderSession,
+    /** The same document at another place, while both are shown side by side. */
+    val second: ReaderSession? = null,
     val saving: Boolean = false,
 )
 
@@ -40,6 +43,9 @@ class DocumentTab internal constructor(
     val location: String get() = state.value.location
     val name: String get() = state.value.name
     val session: ReaderSession get() = state.value.session
+
+    /** Held while sessions are opened, replaced or closed. */
+    internal val views = Mutex()
 
     val assistant: AssistantStore? = assistant(this)
     internal val spoken = SpokenTab(this)

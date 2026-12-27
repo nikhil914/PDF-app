@@ -18,6 +18,19 @@ import io.github.nikhil914.pdfapp.domain.spreads
 
 enum class FitMode { Width, Page }
 
+/**
+ * A place that means the same at any zoom and layout. [along] counts pages in the direction of reading, so 2.5 is
+ * halfway down page 3, and [across] is where the middle of the screen is in the width, from 0 to 1.
+ */
+data class Place(val along: Float, val across: Float) {
+    operator fun plus(other: Place) = Place(along + other.along, across + other.across)
+
+    operator fun minus(other: Place) = Place(along - other.along, across - other.across)
+}
+
+/** Pages that are scrolled past together, from [start] pixels on and [length] pixels long with the gap after them. */
+private class PageRow(val first: Int, val count: Int, val start: Float, val length: Float)
+
 /** Zoom and scroll position of one document. Offsets are pixels into the laid-out document. */
 class Viewport(private val sizes: List<PdfPageSize>, initialPage: Int, options: LayoutOptions) {
     var options by mutableStateOf(options)
@@ -94,6 +107,55 @@ class Viewport(private val sizes: List<PdfPageSize>, initialPage: Int, options: 
             val range = layout.height - openHeight
             return if (range <= 0f) 0f else ((offset.y + coveredTop) / range).coerceIn(0f, 1f)
         }
+
+    private val rows: List<PageRow> by derivedStateOf {
+        val groups = if (this.options.mode == LayoutMode.SinglePage) listOf(listOf(anchorPage)) else spreads(sizes.size, this.options)
+        val rects = groups.map { pages -> pages.mapNotNull { layout.placement(it)?.rect } }
+        if (rects.any { it.isEmpty() }) return@derivedStateOf emptyList()
+        val starts = rects.map { row -> row.minOf(::startOf) }
+        val end = rects.lastOrNull()?.maxOf { startOf(it) + if (sideways) it.width else it.height } ?: 0f
+        groups.mapIndexed { index, pages ->
+            val next = starts.getOrNull(index + 1) ?: (end + GAP * density)
+            PageRow(pages.first(), pages.size, starts[index], (next - starts[index]).coerceAtLeast(1f))
+        }
+    }
+
+    private val sideways get() = options.mode == LayoutMode.Horizontal
+
+    /** Where a page starts in the direction of reading. */
+    private fun startOf(rect: ViewRect) = when {
+        !sideways -> rect.top
+        options.rightToLeft -> layout.width - rect.right
+        else -> rect.left
+    }
+
+    /** What is at the start of the screen. */
+    val place: Place
+        get() {
+            val at = when {
+                !sideways -> offset.y + coveredTop
+                options.rightToLeft -> layout.width - offset.x - size.width
+                else -> offset.x
+            }
+            val row = rows.lastOrNull { it.start <= at } ?: rows.firstOrNull() ?: return Place(0f, 0.5f)
+            val across = if (sideways) (offset.y + size.height / 2) / layout.height else (offset.x + size.width / 2) / layout.width
+            return Place(row.first + (at - row.start) / row.length * row.count, if (across.isNaN()) 0.5f else across)
+        }
+
+    /** Scrolls to [place], or as near to it as the document reaches. */
+    fun goTo(place: Place) {
+        if (sizes.isEmpty()) return
+        if (options.mode == LayoutMode.SinglePage) anchorPage = place.along.toInt().coerceIn(sizes.indices)
+        val row = rows.lastOrNull { it.first <= place.along } ?: rows.firstOrNull() ?: return
+        val at = row.start + (place.along - row.first) / row.count * row.length
+        offset = clamp(
+            when {
+                !sideways -> Offset(place.across * layout.width - size.width / 2, at - coveredTop)
+                options.rightToLeft -> Offset(layout.width - at - size.width, place.across * layout.height - size.height / 2)
+                else -> Offset(at, place.across * layout.height - size.height / 2)
+            },
+        )
+    }
 
     /** Takes over the zoom and place of [previous], whose page there is [page] here. */
     fun continueFrom(previous: Viewport, page: Int) {

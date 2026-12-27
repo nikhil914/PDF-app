@@ -62,4 +62,11 @@
     <string name="zoom_percent">%1$d%</string>
 
     <string name="copy">Copy</string>
+
+    <string name="scroll_together">Scroll both together</string>
+    <string name="swap_sides">Swap sides</string>
+    <string name="show_other_here">Show another document here</string>
+    <string name="close_side">Close the side of %1$s</string>
+    <string name="leave_pair">Leave side by side view</string>
+    <string name="divider">Divider</string>
 </resources>

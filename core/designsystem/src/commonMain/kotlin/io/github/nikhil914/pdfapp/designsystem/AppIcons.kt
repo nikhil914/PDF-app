@@ -76,6 +76,11 @@ object AppIcons {
     val Ask = lineIcon("ask", "M11 4L12.8 9.2L18 11L12.8 12.8L11 18L9.2 12.8L4 11L9.2 9.2Z M18.5 15.5V20.5 M16 18H21")
     val Settings = lineIcon("settings", "M4 7H12 M17 7H20 M4 17H7 M12 17H20 M12 7a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0 M7 17a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0")
 
+    // Two documents
+    val SideBySide = lineIcon("side-by-side", "M3.5 5H20.5V19H3.5Z M12 5V19")
+    val Swap = lineIcon("swap", "M4 8H20 M16.5 4.5L20 8L16.5 11.5 M20 16H4 M7.5 12.5L4 16L7.5 19.5")
+    val Link = lineIcon("link", "M10 13.5a4 4 0 0 0 6 0.4L18.8 11a4 4 0 0 0 -5.7 -5.7L11.7 6.7 M14 10.5a4 4 0 0 0 -6 -0.4L5.2 13a4 4 0 0 0 5.7 5.7L12.3 17.3")
+
     // Reading aloud
     val ReadAloud = lineIcon("read-aloud", "M4 9.5H7.5L12 5.5V18.5L7.5 14.5H4Z M15 9a4.2 4.2 0 0 1 0 6 M17.6 6.4a8 8 0 0 1 0 11.2")
     val Play = lineIcon("play", PLAY, solid = PLAY)
