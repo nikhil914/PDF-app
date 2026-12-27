@@ -47,9 +47,8 @@ def offline():
     sh("cmd connectivity airplane-mode enable"); time.sleep(3); begin(); wait("speaks without a network",playing); time.sleep(8); ok("still speaks",playing()); shot("offline"); sh("cmd connectivity airplane-mode disable")
 @test("aloud")
 def swiped_away():
-    begin(L); wait("speaks",playing); back(); see("Back to page"); shot("home"); sh("input keyevent KEYCODE_APP_SWITCH"); time.sleep(2); shot("recents"); swipe(.5,.5,.5,.05,150); time.sleep(2)
-    if session()[0]: swipe(.5,.5,.5,.05,150)
-    time.sleep(3); ok("stops when swiped away",session()[0] is None); say("  ",svc()); shot("gone")
+    begin(L); wait("speaks",playing); time.sleep(2); back(); see("Back to page"); shot("home"); sh("input keyevent KEYCODE_HOME"); time.sleep(2)
+    m=re.search(r"taskId=(\d+)[^\n]*"+PKG.replace(".","\\."),sh("am stack list")); say("   task",m and m[1]); say("  ",sh(f"am stack remove {m[1]}") if m else sh("am stack list")[:600]); time.sleep(4); ok("stops when swiped away",session()[0] is None); say("  ",svc()); shot("gone")
 @test("aloud")
 def scans():
     fresh(); view("Locked statement.pdf"); typ("open123"); sh("input keyevent 66"); see("1 of",12); tap("More",exact=True); tap("Read aloud"); wait("reads a locked file",playing); shot("locked"); tap("Stop reading")
