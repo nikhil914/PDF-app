@@ -299,6 +299,9 @@ def recognise_and_leave():
     fresh(); scanned(); menu("Recognize text in scans"); time.sleep(1); back(); shot("home-while"); see("Continue reading"); rotate(1); time.sleep(3); rotate(0); shot("home-after-turn"); time.sleep(20); tap("Continue reading"); time.sleep(2); shot("back-in"); say("  ",texts()[:300]); until("finished in the background",lambda: find("OK",exact=True),120); shot("finished")
 @test("together")
 def size_and_memory():
+    p=sh(f"pm path {PKG} | head -1 | cut -d: -f2").strip(); adb("pull",p,"/tmp/app.apk",t=120); import zipfile,collections; c=collections.Counter()
+    for i in zipfile.ZipFile("/tmp/app.apk").infolist(): c["/".join(i.filename.split("/")[:2]) if i.filename.startswith("lib/") else i.filename.split("/")[0].split(".")[-1]]+=i.compress_size
+    say("  MB:",{k:round(v/1048576,1) for k,v in c.most_common(9)},"all",round(os.path.getsize("/tmp/app.apk")/1048576,1))
     say(sh(f"dumpsys package {PKG} | grep -E 'codePath|versionName|primaryCpuAbi'")); say(sh(f"du -sh $(dirname $(pm path {PKG} | head -1 | cut -d: -f2))")); fresh(); guide(); m=re.search(r"TOTAL PSS:\s+(\d+)",sh(f"dumpsys meminfo {PKG}")); say("  memory with a document",m and int(m[1])//1024,"MB")
 import side_scenes, aloud_scenes
 if __name__=="__main__": run(sys.argv[1],sys.argv[2].split(",") if len(sys.argv)>2 and sys.argv[2] else None)
