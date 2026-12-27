@@ -100,7 +100,7 @@ internal fun RasterImage.clarify(paper: Paper, clarity: Clarity): RasterImage {
             // Bold print can be as wide as a patch, and must not come out paler than it was.
             val solid = (before - level) * ((before - 0.25f) / 0.25f).coerceIn(0f, 1f)
             var result = before + (max(after, solid) * min(inside, 1f) - before) * cover[x]
-            if (clarity.twoTone) result = ((result - 0.4f) / 0.14f).coerceIn(0f, 1f)
+            if (clarity.twoTone) result = ((result - 0.35f) / 0.14f).coerceIn(0f, 1f)
             store(out, at, gains, x * 3, before, result, clarity, cover[x])
             at += 4
         }

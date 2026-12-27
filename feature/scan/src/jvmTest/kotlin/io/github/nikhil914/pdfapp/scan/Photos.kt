@@ -10,6 +10,7 @@ import org.jetbrains.skia.ColorType
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.FilterTileMode
 import org.jetbrains.skia.Font
+import org.jetbrains.skia.FontHinting
 import org.jetbrains.skia.FontMgr
 import org.jetbrains.skia.Gradient
 import org.jetbrains.skia.Image
@@ -18,6 +19,7 @@ import org.jetbrains.skia.Matrix33
 import org.jetbrains.skia.Paint
 import org.jetbrains.skia.Rect
 import org.jetbrains.skia.Shader
+import org.jetbrains.skia.Typeface
 import java.io.File
 import kotlin.math.abs
 import kotlin.random.Random
@@ -71,12 +73,19 @@ internal object Photos {
     internal val regular by lazy { typeface("manrope_regular") }
     internal val bold by lazy { typeface("manrope_bold") }
 
-    internal fun typeface(name: String) =
+    /** Letters are drawn in millimetres, so nothing may be rounded to whole ones. */
+    internal fun font(typeface: Typeface, size: Float) = Font(typeface, size).apply {
+        isSubpixel = true
+        isLinearMetrics = true
+        hinting = FontHinting.NONE
+    }
+
+    private fun typeface(name: String) =
         checkNotNull(FontMgr.default.makeFromFile("../../core/designsystem/src/commonMain/composeResources/font/$name.ttf"))
 
     private fun writeLetter(canvas: Canvas) {
         fun line(text: String, x: Float, y: Float, size: Float, color: Int = 0xFF1C1C1C.toInt(), heavy: Boolean = false) =
-            canvas.drawString(text, x, y, Font(if (heavy) bold else regular, size), Paint().apply { this.color = color; isAntiAlias = true })
+            canvas.drawString(text, x, y, font(if (heavy) bold else regular, size), Paint().apply { this.color = color; isAntiAlias = true })
         fun box(left: Float, top: Float, width: Float, height: Float, color: Int) =
             canvas.drawRect(Rect.makeXYWH(left, top, width, height), Paint().apply { this.color = color })
         box(0f, 0f, 210f, 297f, 0xFFF6F3EC.toInt())

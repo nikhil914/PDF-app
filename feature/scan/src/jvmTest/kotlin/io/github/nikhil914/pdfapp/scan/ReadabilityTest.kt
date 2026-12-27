@@ -74,7 +74,7 @@ class ReadabilityTest {
                 if (filter == ScanFilter.Auto || filter == ScanFilter.BlackAndWhite) shown += clean
                 val after = read(clean, print)
                 println("%-14s %-14s %s, was %.2f".format(page, filter, after, before))
-                val good = after.contrast > 0.8f && after.contrast > before * 1.5f && after.kept > 0.99f && after.dirt < 0.01f && after.filled < 0.1f
+                val good = after.contrast > 0.8f && after.contrast > before * 1.5f && after.kept > 0.995f && after.dirt < 0.005f && after.filled < 0.08f
                 if (!good) faults += "$page in $filter: $after"
             }
             Photos.save("read-${page.name.lowercase()}", strip(shown))
