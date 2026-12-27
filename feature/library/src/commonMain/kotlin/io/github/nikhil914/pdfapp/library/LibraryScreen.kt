@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -164,6 +165,8 @@ fun LibraryScreen(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val width = WidthClass.of(maxWidth)
         val compact = width == WidthClass.Compact
+        // Large letters need wider tiles, or long words are cut in two.
+        val toolColumns = if (!compact) 6 else if (LocalDensity.current.fontScale > LARGE_LETTERS) 2 else 3
         val margin = maxOf(if (compact) Space.Large else Space.XLarge, (maxWidth - CONTENT_WIDTH) / 2)
         LazyVerticalGrid(
             columns = GridCells.Adaptive(if (settings.asList) minOf(LIST_WIDTH, maxWidth - margin * 2) else CARD_WIDTH),
@@ -174,7 +177,7 @@ fun LibraryScreen(
             wide("header") { Header(withButton = files.isNotEmpty(), actions) }
             if (files.isEmpty()) {
                 wide("empty") { NoFiles(welcome, actions, withSample = welcome == null) }
-                wide("tools") { ToolGrid(actions.onTool, columns = if (compact) 3 else 6) }
+                wide("tools") { ToolGrid(actions.onTool, toolColumns) }
                 return@LazyVerticalGrid
             }
             val last = files.maxBy { it.openedAt }
@@ -187,7 +190,7 @@ fun LibraryScreen(
                 }
             } else {
                 wide("last") { ContinueCard(last, summary(last), actions, Modifier.fillMaxWidth()) }
-                wide("tools") { ToolGrid(actions.onTool, columns = if (compact) 3 else 6) }
+                wide("tools") { ToolGrid(actions.onTool, toolColumns) }
             }
             // A single file is already on the card above.
             if (files.size > 1) {
@@ -459,3 +462,4 @@ internal fun List<RecentFile>.matching(query: String, favouritesOnly: Boolean, o
 private val CONTENT_WIDTH: Dp = 1080.dp
 private val CARD_WIDTH: Dp = 156.dp
 private val LIST_WIDTH: Dp = 380.dp
+private const val LARGE_LETTERS = 1.3f

@@ -90,7 +90,14 @@ fun ToolButton(
     ) {
         val content = if (selected) colors.content else MaterialTheme.colorScheme.onSurface
         Icon(icon, null, Modifier.size(24.dp), tint = content)
-        Text(label, color = content, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+        Text(
+            label,
+            color = content,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.labelMedium,
+        )
     }
 }
 
