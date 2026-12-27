@@ -20,7 +20,7 @@
     <string name="no_voice">This device has no voice that can read aloud.</string>
     <string name="online_voices_only">The only voices here work over the internet. PDF App does not use them, so that your document stays on this device.</string>
     <string name="no_voice_for_language">This device has no voice for the language of this text. Add one, or choose another voice.</string>
-    <string name="no_text">There is no text to read from here on. Pages that are pictures, such as scans, cannot be read aloud yet.</string>
+    <string name="no_text">There is no text to read from here on. Pages that are pictures, such as scans, need text recognition first.</string>
     <string name="sound_taken">Something else is using the sound, such as a call. Press play when it is over.</string>
     <string name="choose_voice">Choose a voice</string>
     <string name="add_voices">Add voices</string>
