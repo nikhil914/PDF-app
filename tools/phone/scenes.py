@@ -250,4 +250,51 @@ def scan_camera():
 @test("smoke")
 def smoke():
     fresh(False); see("Next",40); shot("intro"); tap("Skip"); shot("home"); tap("Try the sample"); time.sleep(3); see("1 of"); shot("sample"); tap("Mark up"); tap("Pen"); draw(scribble(.5,.45,.5,.1)); shot("pen"); back(); back(); tap("Sign",exact=True); time.sleep(1); shot("sign"); back(); tap("Pages",exact=True); time.sleep(2); shot("pages"); back(); tap("Contents"); time.sleep(1); shot("contents"); back(); menu("Save as"); time.sleep(3); shot("save-as"); tap("Save",must=False); time.sleep(3); shot("saved"); say("  ",texts()[:250]); back(); see("Continue reading"); shot("home2"); tap("Settings"); shot("settings"); back(); tap("Open PDF"); time.sleep(3); shot("picker"); back(); time.sleep(1); back() if not inapp() else None; menu("Ask AI") if find("More",exact=True) else None; back(); back(); say("  in app:",inapp())
+def aloud():
+    o=sh("dumpsys media_session"); i=o.find("read-aloud"); m=re.search(r"state=PlaybackState \{state=(\w+)",o[i:i+2500] if i>=0 else ""); return m[1] if m else None
+def until(name,f,t=20):
+    e=time.time()+t
+    while time.time()<e:
+        if f(): return ok(name,True)
+        time.sleep(.8)
+    return ok(name,False)
+def scanned():
+    """Two photographed letters as an open PDF."""
+    tap("Scan to PDF"); time.sleep(3)
+    if find("Something went wrong"): tap("Cancel"); time.sleep(2)
+    elif not inapp(): back(); time.sleep(2)
+    if not find("Choose photos") and find("Scan to PDF"): tap("Scan to PDF"); time.sleep(3)
+    tap("Choose photos",4,must=False) or tap("Add photos"); time.sleep(2); pick("Letter 1.jpg","Letter 2.jpg"); see("2 pages",20); tap("Save PDF"); time.sleep(3); tap("Save",5); see("1 of 2",20)
+def recognised():
+    menu("Recognize text in scans"); time.sleep(.5); shot("recognising"); say("  ",texts()[:200]); t=time.time()
+    until("text recognised",lambda: find("OK",exact=True),150); say(f"  after {time.time()-t:.0f}s",texts()[:300]); shot("recognised"); tap("OK",exact=True)
+@test("together")
+def paper_to_voice():
+    fresh(); scanned(); shot("scanned"); recognised()
+    tap("Find"); typ("bridges"); sh("input keyevent 66"); time.sleep(3); shot("found"); say("  ",texts()[:200]); ok("finds a word of the paper",bool(re.search(r"\d+ of \d+",texts()))); back(); back() if find("Next result") else None
+    see("Contents"); menu("Read aloud"); until("reads the paper aloud",lambda: aloud() in ("PLAYING","3")); time.sleep(3); shot("reading"); say("  ",texts()[:300])
+    menu("Side by side view"); shot("choices"); tap("This document, another place"); time.sleep(2); shot("both"); see("Swap sides"); ok("still reading aloud",aloud() in ("PLAYING","3")); say("  ",texts()[:400])
+    press(.5,.3); tap("Sign",exact=True,wait=4); time.sleep(1); n=has("Draw your signature here"); x0,y0,x1,y1=n.b; cy=(y0+y1)//2; draw([(int(x0+(x1-x0)*(.2+.6*i/20)),cy+(60 if i%2 else -60)) for i in range(21)]); tap("Place on the page"); time.sleep(1.5); shot("placing"); tap("Place",exact=True); time.sleep(3); shot("signed"); say("  ",texts()[:300])
+    menu("Save"); time.sleep(3); shot("saved"); gone("Not saved",name="saved in place"); gone("changed on disk")
+    back(); gone("Swap sides",name="Back leaves side by side"); ok("still in the document",inapp() and has("1 of 2",3)); shot("one-again")
+    back(); see("Continue reading",name="Back goes Home"); shot("home"); say("  aloud at home:",aloud(),texts()[:300]); tap("Stop reading",3,must=False); time.sleep(1)
+    back(); ok("Back on Home leaves",not inapp()); sh(f"am force-stop {PKG}"); start(); tap("Continue reading"); see("of 2",15); shot("reopened"); tap("Find"); typ("bridges"); sh("input keyevent 66"); time.sleep(3); ok("text is still there",bool(re.search(r"\d+ of \d+",texts()))); shot("found-again")
+@test("together")
+def back_levels():
+    fresh(); guide(); menu("Side by side view"); tap("This document, another place"); time.sleep(2); see("Swap sides")
+    tap("Mark up"); tap("Pen"); back(); see("Pick a tool",name="Back puts the pen down"); back(); see("Contents",name="Back closes mark-up"); see("Swap sides",name="both sides still there")
+    tap("Contents"); time.sleep(1); back(); see("Swap sides",name="Back closes the contents first"); tap("Display"); back(); see("Swap sides",name="Back closes Display first")
+    menu("Read aloud"); time.sleep(3); tap("Voice and speed",4); time.sleep(1); shot("voices"); back(); see("Swap sides",name="Back closes the voices first"); shot("reading-both")
+    rotate(1); shot("turned"); say("  ",texts()[:400]); see("Swap sides",name="both sides after turning"); back(); shot("turned-one"); gone("Swap sides",name="Back leaves side by side, turned"); see("Mark up",name="bars after leaving"); rotate(0); shot("upright"); back(); see("Continue reading"); shot("home-reading"); back(); ok("leaves",not inapp())
+@test("together")
+def save_as():
+    fresh(); guide(); tap("Mark up"); tap("Pen"); draw(scribble(.5,.45,.5,.1)); tap("Done"); menu("Save as"); time.sleep(3); tap("Save",exact=False); time.sleep(3); shot("saved-as"); see("Travel guide (1).pdf",name="the new name shows at once")
+    tap("Mark up"); tap("Pen"); draw(scribble(.5,.6,.4,.06)); tap("Done"); menu("Save"); time.sleep(3); shot("saved"); gone("changed on disk",name="no question about the disk"); gone("Not saved",name="saves in place")
+@test("together")
+def recognise_and_leave():
+    fresh(); scanned(); menu("Recognize text in scans"); time.sleep(1); back(); shot("home-while"); see("Continue reading"); rotate(1); time.sleep(3); rotate(0); shot("home-after-turn"); time.sleep(20); tap("Continue reading"); time.sleep(2); shot("back-in"); say("  ",texts()[:300]); until("finished in the background",lambda: find("OK",exact=True),120); shot("finished")
+@test("together")
+def size_and_memory():
+    say(sh(f"dumpsys package {PKG} | grep -E 'codePath|versionName|primaryCpuAbi'")); say(sh(f"du -sh $(dirname $(pm path {PKG} | head -1 | cut -d: -f2))")); fresh(); guide(); m=re.search(r"TOTAL PSS:\s+(\d+)",sh(f"dumpsys meminfo {PKG}")); say("  memory with a document",m and int(m[1])//1024,"MB")
+import side_scenes, aloud_scenes
 if __name__=="__main__": run(sys.argv[1],sys.argv[2].split(",") if len(sys.argv)>2 and sys.argv[2] else None)
