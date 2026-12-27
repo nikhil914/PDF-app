@@ -303,6 +303,30 @@ def size_and_memory():
     for i in zipfile.ZipFile("/tmp/app.apk").infolist(): c["/".join(i.filename.split("/")[:2]) if i.filename.startswith("lib/") else i.filename.split("/")[0].split(".")[-1]]+=i.compress_size
     say("  MB:",{k:round(v/1048576,1) for k,v in c.most_common(9)},"all",round(os.path.getsize("/tmp/app.apk")/1048576,1))
     say(sh(f"dumpsys package {PKG} | grep -E 'codePath|versionName|primaryCpuAbi'")); say(sh(f"du -sh $(dirname $(pm path {PKG} | head -1 | cut -d: -f2))")); fresh(); guide(); m=re.search(r"TOTAL PSS:\s+(\d+)",sh(f"dumpsys meminfo {PKG}")); say("  memory with a document",m and int(m[1])//1024,"MB")
+@test("release")
+def certificate():
+    fresh(); guide(); tap("Sign",exact=True); swipe(.5,.8,.5,.4); tap("Sign with a certificate"); time.sleep(1.5); shot("cert"); say("  ",texts()[:500]); tap("Choose",4,must=False); time.sleep(2); shot("cert-picker"); pick("Sam.p12"); time.sleep(2); shot("cert-chosen"); say("  ",texts()[:500])
+    tap("Password of the file"); typ("test123"); time.sleep(3); shot("cert-typed"); say("  ",texts()[:700]); 
+    if kb(): back()
+    say("  ",texts()[:700]); n=[m for m in tree() if m.t in("Sign","Sign and save","Sign document","Next","Open","Continue") and m.on]
+    if n: x,y=n[-1].mid(); sh(f"input tap {x} {y}"); time.sleep(4); shot("cert-next"); say("  ",texts()[:700])
+    n=[m for m in tree() if m.t in("Sign","Sign and save","Sign document","Save") and m.on]
+    if n: x,y=n[-1].mid(); sh(f"input tap {x} {y}"); time.sleep(4); shot("cert-next2"); say("  ",texts()[:700])
+@test("release")
+def password():
+    fresh(); guide(); tap("More",exact=True); tap("Protect"); time.sleep(.7); shot("menu"); tap("password"); time.sleep(1); tap("Password to open"); typ("abc123"); tap("The same password again"); typ("abc123"); 
+    if kb(): back()
+    shot("protect"); say("  ",texts()[:400]); n=[m for m in tree() if m.t in("Protect","Save","OK","Set password") and m.on]
+    if n: x,y=n[-1].mid(); sh(f"input tap {x} {y}"); time.sleep(4); shot("protected"); say("  ",texts()[:400])
+    menu("Save as"); time.sleep(3); tap("Save"); time.sleep(4); shot("saved"); say("  ",texts()[:300]); sh(f"am force-stop {PKG}"); start(); tap("Continue reading"); time.sleep(3); see("Password needed"); typ("abc123"); sh("input keyevent 66"); see("1 of 12",12); shot("opened-again")
+@test("release")
+def ai_key():
+    fresh(); guide(); menu("Ask AI"); time.sleep(1); tap("Set up"); time.sleep(1); tap("OpenAI",3,must=False); tap("Your key"); typ("not-a-real-key"); 
+    if kb(): back()
+    shot("key"); say("  ",texts()[:500]); swipe(.5,.7,.5,.3); tap("Save",exact=True,must=False); time.sleep(2); shot("key-saved"); say("  ",texts()[:500]); sh(f"am force-stop {PKG}"); start(); tap("Continue reading"); see("1 of 12",10); menu("Ask AI"); time.sleep(1.5); shot("ask-again"); say("  ",texts()[:500]); tap("AI settings",3,must=False); tap("Set up",2,must=False); time.sleep(1); shot("settings-again"); say("  ",texts()[:500])
+@test("release")
+def print_and_text():
+    fresh(); guide(); menu("Print"); time.sleep(8); shot("print"); say("  ",top(),texts()[:300]); back(); time.sleep(1); tap("Contents"); tap("Comments",exact=True,must=False); time.sleep(1); shot("comments"); say("  ",texts()[:300])
 @test("net")
 def usage_figures():
     adb("root"); time.sleep(3); sh("pm clear "+PKG); start(); time.sleep(5); say("  ",sh("logcat -d -v brief -s ORTTelemetry onnxruntime | head -60")); say(sh(f"cat /proc/$(pidof {PKG})/maps | grep -oE '[^/]*\\.so' | grep -E 'onnx|pdfium' | sort | uniq -c"))
