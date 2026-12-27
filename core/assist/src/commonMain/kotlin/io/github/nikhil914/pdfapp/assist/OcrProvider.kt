@@ -8,8 +8,8 @@ import io.github.nikhil914.pdfapp.domain.ViewRect
 import io.github.nikhil914.pdfapp.engine.RasterImage
 
 /**
- * Reads text from a picture of a page. No provider ships with the app yet; one plugs in here without
- * the engine or the screens knowing which it is.
+ * Reads text from a picture of a page. The app comes with one that works offline; others plug in here
+ * without the engine or the screens knowing which it is.
  */
 interface OcrProvider {
     val name: String
@@ -26,6 +26,9 @@ interface OcrProvider {
      * @throws AssistException when it cannot be read
      */
     suspend fun read(image: RasterImage, pixelsPerPoint: Float, languages: List<String>): RecognizedPage
+
+    /** Frees the memory held for reading. The next [read] takes it again. */
+    suspend fun release() = Unit
 }
 
 /** Lines in reading order. */

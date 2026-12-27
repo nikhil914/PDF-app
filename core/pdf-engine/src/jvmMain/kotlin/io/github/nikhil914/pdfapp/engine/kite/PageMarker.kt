@@ -8,6 +8,7 @@ import io.github.nikhil914.pdfapp.domain.PageGeometry
 import io.github.nikhil914.pdfapp.domain.PageMark
 import io.github.nikhil914.pdfapp.domain.PageRotation
 import io.github.nikhil914.pdfapp.domain.PdfPageSize
+import io.github.nikhil914.pdfapp.engine.HiddenLine
 import io.github.nikhil914.pdfapp.engine.MarkKind
 import io.github.nikhil914.pdfapp.engine.PlacedMark
 import io.github.yuroyami.kitepdf.PdfDocument
@@ -67,6 +68,22 @@ internal class PageMarker(private val document: PdfDocument) {
         return editor.saveRewritten(useObjectStreams = true)
     }
 
+    /** Hidden text is written into the page itself, where every program looks for text. */
+    fun addHiddenText(pages: Map<Int, List<HiddenLine>>): ByteArray {
+        val font = HiddenText.addFont(editor)
+        for ((index, lines) in pages) {
+            val page = document.pages[index]
+            val entries = document.completePage(page)
+            val name = entries.addResource("Font", "Hidden", font)
+            val text = HiddenText.content(lines, name, page.geometry.displaySize.height)
+            val matrix = page.geometry.shownToPage().items.joinToString(" ") { (it as PdfReal).value.toString() }
+            val content = editor.addObject(PdfStreams.flate("q $matrix cm\n${text}Q\n".encodeToByteArray()))
+            entries["Contents"] = PdfArray(guarded(page, entries) + content)
+            editor.updateObject(page.requireReference(), PdfDictionary(entries))
+        }
+        return editor.saveRewritten(useObjectStreams = true)
+    }
+
     fun list(): List<PlacedMark> {
         val found = LinkedHashMap<String, Pair<PdfDictionary, ArrayList<Int>>>()
         for (page in document.pages) {
@@ -106,17 +123,26 @@ internal class PageMarker(private val document: PdfDocument) {
 
     private fun place(page: PdfPage, form: PdfReference, behind: Boolean) {
         val entries = document.completePage(page)
-        val resources = document.read(entries["Resources"]) as? PdfDictionary ?: PdfDictionary(emptyMap())
-        val objects = document.read(resources["XObject"]) as? PdfDictionary ?: PdfDictionary(emptyMap())
-        val name = generateSequence(1) { it + 1 }.map { "Mark$it" }.first { it !in objects }
-        entries["Resources"] = resources.with("XObject", objects.with(name, form))
-
+        val name = entries.addResource("XObject", "Mark", form)
         val call = editor.addObject(PdfStreams.raw("q /$name Do Q\n".encodeToByteArray(), mapOf(CALL to PdfName(name))))
-        val own = contentsOf(entries)
-        val guarded = own.any { (document.read(it) as? PdfStream)?.dict?.containsKey(GUARD) == true }
-        val inside = if (guarded) own else guard(page, own)
+        val inside = guarded(page, entries)
         entries["Contents"] = PdfArray(if (behind) listOf(call) + inside else inside + call)
         editor.updateObject(page.requireReference(), PdfDictionary(entries))
+    }
+
+    /** Lists [value] among the page's resources and returns the name it got. */
+    private fun MutableMap<String, PdfObject>.addResource(kind: String, prefix: String, value: PdfReference): String {
+        val resources = document.read(this["Resources"]) as? PdfDictionary ?: PdfDictionary(emptyMap())
+        val listed = document.read(resources[kind]) as? PdfDictionary ?: PdfDictionary(emptyMap())
+        val name = generateSequence(1) { it + 1 }.map { "$prefix$it" }.first { it !in listed }
+        this["Resources"] = resources.with(kind, listed.with(name, value))
+        return name
+    }
+
+    private fun guarded(page: PdfPage, entries: Map<String, PdfObject>): List<PdfObject> {
+        val own = contentsOf(entries)
+        val isGuarded = own.any { (document.read(it) as? PdfStream)?.dict?.containsKey(GUARD) == true }
+        return if (isGuarded) own else guard(page, own)
     }
 
     /** Encloses the page's content so that whatever state it ends in, marks start from a clean one. */

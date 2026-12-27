@@ -9,6 +9,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            api(project(":core:editing"))
             api(project(":core:pdf-engine"))
             api(libs.coroutines.core)
         }
