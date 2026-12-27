@@ -21,7 +21,7 @@ class ScrollLinkTest {
             val viewport = viewport(12, LayoutOptions(mode, rightToLeft = rightToLeft))
             viewport.zoomTo(2f)
             for (along in listOf(0f, 3.25f, 7f, 8.5f)) {
-                viewport.goTo(Place(along, 0.5f))
+                viewport.goTo(ReadingPlace(along, 0.5f))
                 val place = viewport.place
                 assertEquals(along, place.along, 0.01f, "$mode, right to left: $rightToLeft")
                 assertEquals(0.5f, place.across, 0.01f)

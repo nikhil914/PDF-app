@@ -22,10 +22,10 @@ enum class FitMode { Width, Page }
  * A place that means the same at any zoom and layout. [along] counts pages in the direction of reading, so 2.5 is
  * halfway down page 3, and [across] is where the middle of the screen is in the width, from 0 to 1.
  */
-data class Place(val along: Float, val across: Float) {
-    operator fun plus(other: Place) = Place(along + other.along, across + other.across)
+data class ReadingPlace(val along: Float, val across: Float) {
+    operator fun plus(other: ReadingPlace) = ReadingPlace(along + other.along, across + other.across)
 
-    operator fun minus(other: Place) = Place(along - other.along, across - other.across)
+    operator fun minus(other: ReadingPlace) = ReadingPlace(along - other.along, across - other.across)
 }
 
 /** Pages that are scrolled past together, from [start] pixels on and [length] pixels long with the gap after them. */
@@ -130,20 +130,20 @@ class Viewport(private val sizes: List<PdfPageSize>, initialPage: Int, options: 
     }
 
     /** What is at the start of the screen. */
-    val place: Place
+    val place: ReadingPlace
         get() {
             val at = when {
                 !sideways -> offset.y + coveredTop
                 options.rightToLeft -> layout.width - offset.x - size.width
                 else -> offset.x
             }
-            val row = rows.lastOrNull { it.start <= at } ?: rows.firstOrNull() ?: return Place(0f, 0.5f)
+            val row = rows.lastOrNull { it.start <= at } ?: rows.firstOrNull() ?: return ReadingPlace(0f, 0.5f)
             val across = if (sideways) (offset.y + size.height / 2) / layout.height else (offset.x + size.width / 2) / layout.width
-            return Place(row.first + (at - row.start) / row.length * row.count, if (across.isNaN()) 0.5f else across)
+            return ReadingPlace(row.first + (at - row.start) / row.length * row.count, if (across.isNaN()) 0.5f else across)
         }
 
     /** Scrolls to [place], or as near to it as the document reaches. */
-    fun goTo(place: Place) {
+    fun goTo(place: ReadingPlace) {
         if (sizes.isEmpty()) return
         if (options.mode == LayoutMode.SinglePage) anchorPage = place.along.toInt().coerceIn(sizes.indices)
         val row = rows.lastOrNull { it.first <= place.along } ?: rows.firstOrNull() ?: return
