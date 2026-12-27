@@ -264,15 +264,15 @@ def save_as():
     menu("Save as"); time.sleep(3); keep_dismissed(); tap("Save",exact=False); time.sleep(3)
 def open_picked(name):
     tap("Open PDF"); time.sleep(3); keep_dismissed()
-    if not find(name) and find("Show roots"): tap("Show roots"); tap("Downloads",4,must=False); time.sleep(1.5)
-    for _ in range(4):
+    if not find("Downloads",exact=True): tap("Show roots"); tap("Downloads",4,must=False); time.sleep(1.5)
+    for _ in range(5):
         if has(name,2): break
-        swipe(.5,.75,.5,.4)
+        swipe(.5,.75,.5,.5)
     tap(name); see("1 of",12)
 def scan():
     if API<29:
-        for n in ("Travel guide","Long report","Rental form"): sh("am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d 'file:///storage/emulated/0/Download/"+n.replace(" ","%20")+".pdf'")
-        time.sleep(4)
+        for n in ("Travel guide.pdf","Long report.pdf","Rental form.pdf"):
+            if not uri(n): say("  insert",sh(f"content insert --uri content://media/external/file --bind _data:s:'/storage/emulated/0/Download/{n}' --bind _display_name:s:'{n}' --bind mime_type:s:application/pdf").strip()[:200])
 
 @test("savefix")
 def as_then_save():
