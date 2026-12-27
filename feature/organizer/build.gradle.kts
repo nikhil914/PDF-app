@@ -24,6 +24,7 @@ kotlin {
         }
         minSdk = libs.versions.android.minSdk.get().toInt()
         compilerOptions { jvmTarget = JvmTarget.JVM_21 }
+        androidResources { enable = true }
     }
 
     sourceSets {
@@ -31,6 +32,7 @@ kotlin {
             implementation(project(":core:designsystem"))
             implementation(project(":core:pdf-engine"))
             implementation(project(":feature:reader"))
+            implementation(libs.compose.resources)
             implementation(libs.coroutines.core)
         }
         jvmTest.dependencies {
@@ -40,4 +42,8 @@ kotlin {
             implementation(compose.desktop.currentOs)
         }
     }
+}
+
+compose.resources {
+    packageOfResClass = "io.github.nikhil914.pdfapp.organizer.resources"
 }

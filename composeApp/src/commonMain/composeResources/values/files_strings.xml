@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="file_open">Open</string>
+    <string name="file_open_pdf">Open PDF</string>
+    <string name="file_save_kind">Save %1$s</string>
+    <string name="file_replace">%1$s already exists. Replace it?</string>
+    <string name="file_choose">Choose</string>
+    <string name="file_choose_folder">Choose a folder</string>
+    <string name="file_choose_picture">Choose a picture</string>
+    <string name="file_choose_pictures">Choose pictures</string>
+    <string name="file_choose_certificate">Choose a certificate</string>
+    <string name="file_gone">%1$s is no longer there.</string>
+    <string name="file_too_large">%1$s is larger than 2 GB, which this app cannot open.</string>
+    <string name="file_too_large_for_device">The file is too large for the memory on this device.</string>
+    <string name="file_unreadable">The file could not be read.</string>
+    <string name="file_unreadable_named">%1$s could not be read.</string>
+    <string name="file_moved">The file could not be read. It may have been moved or deleted.</string>
+    <string name="file_access_ended">Access to this file has ended. Open it again from its folder.</string>
+    <string name="file_read_only">This file can only be read. Use Save as to keep your changes in another file.</string>
+    <string name="file_read_only_named">%1$s is read-only. Use Save as to keep your changes in another file.</string>
+    <string name="file_not_saved">The file could not be saved. Use Save as to keep your changes in another file.</string>
+    <string name="file_not_saved_named">%1$s could not be saved. Another program may have it open, or the folder may be full or read-only.</string>
+    <string name="file_save_incomplete">Saving failed and the file may be incomplete. Use Save as before you close it.</string>
+    <string name="file_no_room">The device has no room left.</string>
+    <string name="file_not_created">%1$s could not be created in that folder.</string>
+    <string name="file_not_shared">The file could not be shared. The device may be out of space.</string>
+    <string name="print_title">Printing</string>
+    <string name="print_page">Sending page %1$d to the printer.</string>
+    <string name="print_cancel">Cancel</string>
+    <string name="print_not_prepared">%1$s could not be prepared for printing.</string>
+    <string name="print_password">Android cannot print password-protected files.</string>
+</resources>

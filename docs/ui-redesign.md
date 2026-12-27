@@ -21,7 +21,7 @@ The reader, the mark-up tools and signing have an audit of their own with the ph
 | G3 | Everywhere | Filled Material icons beside thin line icons of our own | One line icon set, `AppIcons` | 1 |
 | G4 | Everywhere | Dialogs and menus are a pinkish grey that looks disabled | Raised surfaces are white by day and a lighter grey by night | 1 |
 | G5 | Everywhere | One accent for everything, so tools are hard to tell apart | A quiet colour for each family: mark up, sign, organize, protect. Always with a label | 1 |
-| G6 | Everywhere | Texts are written in the code and cannot be translated | Compose resources. Done for the start page, settings and shared parts; the other screens follow | 1 to 7 |
+| G6 | Everywhere | Texts are written in the code and cannot be translated | Compose resources. Done for every screen; the questions the app asks when closing, saving and opening, and the menu bar on computers follow | 1 to 7 |
 | H1 | Home | A plain text list: no previews, search, sort or favourites | Cards or a list with first pages, search, two orders and favourites | 2 |
 | H2 | Home | Only "Open PDF" and "Combine files" show. Signing, pictures to PDF, making smaller and protecting are found only inside a document | Six tools. Each asks for a file and opens straight into the tool | 2 |
 | H3 | Home | The empty page is one line of text | An introduction of three panels, a sample to practise on, and an empty state with two buttons | 2 |

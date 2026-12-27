@@ -135,7 +135,7 @@ class OrganizerStoreTest {
         store.selectAll()
         store.delete()
         assertEquals(4, state.plan.size)
-        assertNotNull(state.message)
+        withTimeout(20_000) { store.state.first { it.message != null } }
     }
 
     @Test

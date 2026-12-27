@@ -64,7 +64,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.nikhil914.pdfapp.designsystem.Motion
 import io.github.nikhil914.pdfapp.domain.PlannedPage
+import io.github.nikhil914.pdfapp.organizer.resources.Res
+import io.github.nikhil914.pdfapp.organizer.resources.page_number
 import kotlin.math.roundToInt
+import org.jetbrains.compose.resources.stringResource
 
 /** Pages being dragged by [held], and where they would land. */
 private data class PageDrag(val ids: Set<Long>, val held: PlannedPage, val position: Offset, val target: Int)
@@ -150,6 +153,7 @@ private fun PageCell(
     modifier: Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    val name = stringResource(Res.string.page_number, number)
     val presence by animateFloatAsState(if (dragged) 0.35f else 1f, Motion.quick(), label = "presence")
     Column(
         modifier
@@ -164,7 +168,7 @@ private fun PageCell(
             .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
             .semantics {
-                contentDescription = "Page $number"
+                contentDescription = name
                 this.selected = selected
             }
             .padding(8.dp),
@@ -230,7 +234,7 @@ private fun DropMarker(drag: PageDrag, grid: LazyGridState, thumbnails: Thumbnai
         }
         if (drag.ids.size > 1) {
             Text(
-                "${drag.ids.size} pages",
+                pageCount(drag.ids.size),
                 Modifier.padding(6.dp).background(colors.primary, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 4.dp),
                 color = colors.onPrimary,
                 style = MaterialTheme.typography.labelLarge,

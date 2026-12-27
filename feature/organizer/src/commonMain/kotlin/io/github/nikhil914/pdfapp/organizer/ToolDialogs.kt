@@ -25,6 +25,39 @@ import io.github.nikhil914.pdfapp.domain.PageSplit
 import io.github.nikhil914.pdfapp.engine.Compression
 import io.github.nikhil914.pdfapp.engine.MarkKind
 import io.github.nikhil914.pdfapp.engine.PlacedMark
+import io.github.nikhil914.pdfapp.organizer.resources.Res
+import io.github.nikhil914.pdfapp.organizer.resources.added_items
+import io.github.nikhil914.pdfapp.organizer.resources.cancel
+import io.github.nikhil914.pdfapp.organizer.resources.close
+import io.github.nikhil914.pdfapp.organizer.resources.compress_title
+import io.github.nikhil914.pdfapp.organizer.resources.edit
+import io.github.nikhil914.pdfapp.organizer.resources.kind_header
+import io.github.nikhil914.pdfapp.organizer.resources.kind_picture
+import io.github.nikhil914.pdfapp.organizer.resources.kind_watermark
+import io.github.nikhil914.pdfapp.organizer.resources.make_smaller
+import io.github.nikhil914.pdfapp.organizer.resources.on_pages
+import io.github.nikhil914.pdfapp.organizer.resources.page_number
+import io.github.nikhil914.pdfapp.organizer.resources.quality_dpi
+import io.github.nikhil914.pdfapp.organizer.resources.quality_high
+import io.github.nikhil914.pdfapp.organizer.resources.quality_medium
+import io.github.nikhil914.pdfapp.organizer.resources.quality_repack
+import io.github.nikhil914.pdfapp.organizer.resources.quality_same
+import io.github.nikhil914.pdfapp.organizer.resources.quality_small
+import io.github.nikhil914.pdfapp.organizer.resources.remove
+import io.github.nikhil914.pdfapp.organizer.resources.split
+import io.github.nikhil914.pdfapp.organizer.resources.split_chapters
+import io.github.nikhil914.pdfapp.organizer.resources.split_count
+import io.github.nikhil914.pdfapp.organizer.resources.split_count_label
+import io.github.nikhil914.pdfapp.organizer.resources.split_makes
+import io.github.nikhil914.pdfapp.organizer.resources.split_more
+import io.github.nikhil914.pdfapp.organizer.resources.split_no_chapters
+import io.github.nikhil914.pdfapp.organizer.resources.split_range_help
+import io.github.nikhil914.pdfapp.organizer.resources.split_ranges
+import io.github.nikhil914.pdfapp.organizer.resources.split_ranges_label
+import io.github.nikhil914.pdfapp.organizer.resources.split_title
+import io.github.nikhil914.pdfapp.organizer.resources.text
+import org.jetbrains.compose.resources.pluralStringResource
+import org.jetbrains.compose.resources.stringResource
 
 private enum class SplitBy { Count, Ranges, Chapters }
 
@@ -43,36 +76,36 @@ internal fun SplitDialog(store: OrganizerStore, state: OrganizerState, onDismiss
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Split into files") },
+        title = { Text(stringResource(Res.string.split_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 ChoiceRow(
-                    "By chapter",
+                    stringResource(Res.string.split_chapters),
                     by == SplitBy.Chapters,
-                    if (chapters.isEmpty()) "This document has no table of contents." else null,
+                    if (chapters.isEmpty()) stringResource(Res.string.split_no_chapters) else null,
                     enabled = chapters.isNotEmpty(),
                 ) { by = SplitBy.Chapters }
-                ChoiceRow("Every few pages", by == SplitBy.Count) { by = SplitBy.Count }
+                ChoiceRow(stringResource(Res.string.split_count), by == SplitBy.Count) { by = SplitBy.Count }
                 if (by == SplitBy.Count) {
-                    NumberField("Pages in each file", count, Modifier.fillMaxWidth().padding(start = 40.dp), min = 1) { count = it }
+                    NumberField(stringResource(Res.string.split_count_label), count, Modifier.fillMaxWidth().padding(start = 40.dp), min = 1) { count = it }
                 }
-                ChoiceRow("By page range", by == SplitBy.Ranges) { by = SplitBy.Ranges }
+                ChoiceRow(stringResource(Res.string.split_ranges), by == SplitBy.Ranges) { by = SplitBy.Ranges }
                 if (by == SplitBy.Ranges) {
                     OutlinedTextField(
                         ranges,
                         { ranges = it },
                         Modifier.fillMaxWidth().padding(start = 40.dp),
-                        label = { Text("Such as 1-3, 5, 8-") },
-                        supportingText = { Text("Each range becomes one file. The document has ${pageCount(pages)}.") },
+                        label = { Text(stringResource(Res.string.split_ranges_label)) },
+                        supportingText = { Text(stringResource(Res.string.split_range_help, pageCount(pages))) },
                         isError = ranges.isNotBlank() && parts.isEmpty(),
                         singleLine = true,
                     )
                 }
                 if (parts.isNotEmpty()) {
-                    val names = parts.take(SHOWN_NAMES).joinToString("\n") { "${it.name} (${pageCount(it.pages.size)})" }
-                    val more = if (parts.size > SHOWN_NAMES) "\nand ${parts.size - SHOWN_NAMES} more" else ""
-                    Text(if (parts.size == 1) "Makes 1 file:" else "Makes ${parts.size} files:", Modifier.padding(top = 12.dp))
-                    Hint(names + more)
+                    val names = parts.take(SHOWN_NAMES).map { "${it.name} (${pageCount(it.pages.size)})" }
+                    val more = if (parts.size > SHOWN_NAMES) stringResource(Res.string.split_more, parts.size - SHOWN_NAMES) else null
+                    Text(pluralStringResource(Res.plurals.split_makes, parts.size, parts.size), Modifier.padding(top = 12.dp))
+                    Hint((names + listOfNotNull(more)).joinToString("\n"))
                 }
             }
         },
@@ -83,9 +116,9 @@ internal fun SplitDialog(store: OrganizerStore, state: OrganizerState, onDismiss
                     onDismiss()
                 },
                 enabled = parts.isNotEmpty(),
-            ) { Text("Split") }
+            ) { Text(stringResource(Res.string.split)) }
         },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 
@@ -94,7 +127,7 @@ internal fun CompressDialog(store: OrganizerStore, onDismiss: () -> Unit) {
     var level by remember { mutableStateOf(Compression.Medium) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Make the file smaller") },
+        title = { Text(stringResource(Res.string.compress_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 for (each in Compression.entries) ChoiceRow(each.label, level == each, each.detail) { level = each }
@@ -104,9 +137,9 @@ internal fun CompressDialog(store: OrganizerStore, onDismiss: () -> Unit) {
             Button({
                 store.compress(level)
                 onDismiss()
-            }) { Text("Make smaller") }
+            }) { Text(stringResource(Res.string.make_smaller)) }
         },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
+        dismissButton = { TextButton(onDismiss) { Text(stringResource(Res.string.cancel)) } },
     )
 }
 
@@ -115,7 +148,7 @@ internal fun CompressDialog(store: OrganizerStore, onDismiss: () -> Unit) {
 internal fun MarksDialog(store: OrganizerStore, state: OrganizerState, onEdit: (PlacedMark) -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Added items") },
+        title = { Text(stringResource(Res.string.added_items)) },
         text = {
             Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 for (mark in state.marks) {
@@ -123,38 +156,38 @@ internal fun MarksDialog(store: OrganizerStore, state: OrganizerState, onEdit: (
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(mark.textBox?.text ?: mark.kind.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Hint(if (mark.pages.size == 1) "Page ${mark.pages.first() + 1}" else "On ${mark.pages.size} pages")
+                            Hint(if (mark.pages.size == 1) stringResource(Res.string.page_number, mark.pages.first() + 1) else stringResource(Res.string.on_pages, mark.pages.size))
                         }
-                        if (mark.textBox != null && position != null) TextButton({ onEdit(mark) }) { Text("Edit") }
+                        if (mark.textBox != null && position != null) TextButton({ onEdit(mark) }) { Text(stringResource(Res.string.edit)) }
                         TextButton({
                             store.removeMark(mark)
                             onDismiss()
-                        }) { Text("Remove") }
+                        }) { Text(stringResource(Res.string.remove)) }
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onDismiss) { Text(stringResource(Res.string.close)) } },
     )
 }
 
 private val MarkKind.label: String
-    get() = when (this) {
-        MarkKind.Watermark -> "Watermark"
-        MarkKind.HeaderFooter -> "Header or footer"
-        MarkKind.TextBox -> "Text"
-        MarkKind.Picture -> "Picture"
+    @Composable get() = when (this) {
+        MarkKind.Watermark -> stringResource(Res.string.kind_watermark)
+        MarkKind.HeaderFooter -> stringResource(Res.string.kind_header)
+        MarkKind.TextBox -> stringResource(Res.string.text)
+        MarkKind.Picture -> stringResource(Res.string.kind_picture)
     }
 
 private val Compression.label: String
-    get() = when (this) {
-        Compression.Lossless -> "Same quality"
-        Compression.High -> "High quality"
-        Compression.Medium -> "Medium quality"
-        Compression.Small -> "Smallest"
+    @Composable get() = when (this) {
+        Compression.Lossless -> stringResource(Res.string.quality_same)
+        Compression.High -> stringResource(Res.string.quality_high)
+        Compression.Medium -> stringResource(Res.string.quality_medium)
+        Compression.Small -> stringResource(Res.string.quality_small)
     }
 
 private val Compression.detail: String
-    get() = imageDpi?.let { "Pictures are reduced to $it dots per inch." } ?: "Only repacks the file. Pictures stay as they are."
+    @Composable get() = imageDpi?.let { stringResource(Res.string.quality_dpi, it) } ?: stringResource(Res.string.quality_repack)
 
 private const val SHOWN_NAMES = 6

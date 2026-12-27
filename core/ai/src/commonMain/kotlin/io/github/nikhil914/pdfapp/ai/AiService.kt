@@ -1,5 +1,6 @@
 package io.github.nikhil914.pdfapp.ai
 
+import io.github.nikhil914.pdfapp.assist.AssistProblem
 import kotlinx.serialization.Serializable
 
 /** Where a model can run. Each needs a key the user brings, except models on the user's own computer. */
@@ -42,13 +43,13 @@ data class AiChoice(
     val destination: String get() = if (service.hasOwnAddress) host else "${service.label} ($host)"
 
     /** What is wrong with the address, or null when it can be used. */
-    val addressProblem: String? get() {
+    val addressProblem: AssistProblem? get() {
         val scheme = address.substringBefore("://", "").lowercase()
         return when {
             (scheme != "https" && scheme != "http") || host.isEmpty() || address.any { it.isWhitespace() } ->
-                "Enter an address that starts with https://"
-            '@' in address.substringAfter("://").substringBefore('/') -> "Enter the address without a user name."
-            scheme == "http" && !staysHere -> "Only a server on this computer can be used without https."
+                AssistProblem.AddressInvalid
+            '@' in address.substringAfter("://").substringBefore('/') -> AssistProblem.AddressWithUserName
+            scheme == "http" && !staysHere -> AssistProblem.AddressNotSecure
             else -> null
         }
     }
