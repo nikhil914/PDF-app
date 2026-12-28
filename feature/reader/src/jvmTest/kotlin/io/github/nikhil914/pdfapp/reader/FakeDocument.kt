@@ -37,5 +37,10 @@ internal class FakeDocument(private val pages: List<String>, private val broken:
 
     override suspend fun hideAnnotations(page: Int, positions: Set<Int>) = Unit
 
-    override suspend fun close() = Unit
+    var closed = 0
+        private set
+
+    override suspend fun close() {
+        closed++
+    }
 }

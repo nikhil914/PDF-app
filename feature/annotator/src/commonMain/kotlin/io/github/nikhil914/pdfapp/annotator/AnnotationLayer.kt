@@ -72,11 +72,11 @@ private class Pictures {
     }
 }
 
-/** The annotations drawn over the pages, and the dialogs that belong to them. */
+/** The annotations drawn over the pages, and with [dialogs] the ones that belong to them. */
 @Composable
-fun AnnotationOverlay(annotator: Annotator, modifier: Modifier = Modifier) {
+fun AnnotationOverlay(annotator: Annotator, modifier: Modifier = Modifier, dialogs: Boolean = true) {
     AnnotationLayer(annotator, modifier)
-    AnnotationDialogs(annotator)
+    if (dialogs) AnnotationDialogs(annotator)
 }
 
 /** Draws what the open file does not show yet, and the frame around the selected annotation. */
