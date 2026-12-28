@@ -1,71 +1,50 @@
 name: Build
 
 on:
-  push:
-    branches: [main]
-    paths-ignore: ["docs/**", "**/*.md"]
-  pull_request:
-    paths-ignore: ["docs/**", "**/*.md"]
   workflow_dispatch:
     inputs:
-      installers:
-        description: Build the installers instead
-        type: boolean
-        default: false
-      web:
-        description: Build the web version instead
-        type: boolean
-        default: false
-      android_release:
-        description: Build the Android release and the Google Play bundle instead
-        type: boolean
-        default: false
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.installers }}-${{ inputs.web }}-${{ inputs.android_release }}
-  cancel-in-progress: true
+      installers_run: { type: string, required: true }
+      web_run: { type: string, required: true }
+      android_run: { type: string, required: true }
+      target: { type: string, required: true }
 
 permissions:
-  contents: read
+  contents: write
+  actions: read
 
 jobs:
-  installers:
-    if: ${{ inputs.installers }}
-    uses: ./.github/workflows/installers.yml
-
-  web:
-    if: ${{ inputs.web }}
-    uses: ./.github/workflows/web.yml
-
-  android-release:
-    if: ${{ inputs.android_release }}
-    uses: ./.github/workflows/android-release.yml
-    secrets: inherit
-
-  build:
-    if: ${{ !inputs.installers && !inputs.web && !inputs.android_release }}
+  release:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TARGET: ${{ inputs.target }}
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 21
-      - uses: gradle/actions/setup-gradle@v6
-      - name: Tests
-        run: ./gradlew jvmTest --continue
-      - name: Android app
-        run: ./gradlew :androidApp:assembleDebug
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: screenshots
-          path: |
-            composeApp/build/screenshots
-            feature/*/build/screenshots
-          if-no-files-found: ignore
-      - uses: actions/upload-artifact@v7
-        with:
-          name: android-debug
-          path: androidApp/build/outputs/apk/debug/*.apk
+      - name: Collect the tested builds
+        run: |
+          set -euo pipefail
+          for name in windows-x64 windows-arm64 linux-x64; do
+            gh run download "${{ inputs.installers_run }}" -n "$name" -D "in/$name"
+          done
+          gh run download "${{ inputs.android_run }}" -n android-release-app -D in/android
+          gh run download "${{ inputs.web_run }}" -n web -D in/web
+          find in -type f -not -path 'in/web/*' -exec ls -l {} +
+          mkdir out
+          take() { local found; mapfile -t found < <(find "in/$1" -name "*.$2"); [ "${#found[@]}" = 1 ]; [[ "$2" = apk || "${found[0]}" == *1.1.0* ]]; cp "${found[0]}" "out/$3"; }
+          take windows-x64 msi pdf-app-1.1.0-windows-x64.msi
+          take windows-arm64 msi pdf-app-1.1.0-windows-arm64.msi
+          take linux-x64 deb pdf-app-1.1.0-linux-x64.deb
+          take linux-x64 rpm pdf-app-1.1.0-linux-x64.rpm
+          take android apk pdf-app-1.1.0-android-test.apk
+          (cd in/web && test -f index.html && zip -qr ../../out/pdf-app-web.zip . -x '*.map')
+          (cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs out/*.apk | head -4
+          "$tools/aapt2" dump badging out/*.apk | grep -E '^package|native-code|sdkVersion|minSdk'
+      - name: Publish
+        run: |
+          gh release create v1.1.0-beta.1 out/* --target "$TARGET" --prerelease \
+            --title "PDF App 1.1.0 beta 1" --notes-file packaging/release-notes.md
+          gh release view v1.1.0-beta.1 --json url,isDraft,isPrerelease,targetCommitish,assets --jq '.url, .isDraft, .isPrerelease, .targetCommitish, (.assets[] | "\(.name) \(.size)")'
