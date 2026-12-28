@@ -34,7 +34,7 @@ Documents stay on the device unless you send them somewhere yourself. The [READM
 
 ## What has and has not been tried
 
-- The Windows and Debian installers were installed on build machines, where the app opened PDFs. Its automated tests passed.
+- The Windows and Debian installers were installed on build machines, where the app opened PDFs. The automated tests passed on Linux. On Windows one of them failed: in the black and white filter for scans, very small print came out a little heavier than allowed.
 - The Fedora package was built but not installed.
 - The Android app was tried on virtual phones only, not on a real one.
 - The web version opened PDFs in Chrome only.
