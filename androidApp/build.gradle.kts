@@ -28,8 +28,8 @@ android {
         applicationId = "io.github.nikhil914.pdfapp"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "1.1.0"
         // Only old emulators still need 32-bit x86, and text recognition would add 43 MB for them.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }

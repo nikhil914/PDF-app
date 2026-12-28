@@ -80,7 +80,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Dmg, TargetFormat.Deb, TargetFormat.Rpm)
             packageName = "PDF App"
-            packageVersion = "1.0.0"
+            packageVersion = "1.1.0"
             description = "PDF reader"
             vendor = "nikhil914"
             // Screen readers on Windows need the accessibility bridge.
