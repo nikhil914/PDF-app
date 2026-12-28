@@ -61,6 +61,7 @@ import io.github.nikhil914.pdfapp.data.FileOrder
 import io.github.nikhil914.pdfapp.data.HomeSettings
 import io.github.nikhil914.pdfapp.data.RecentFile
 import io.github.nikhil914.pdfapp.designsystem.AppIcons
+import io.github.nikhil914.pdfapp.designsystem.Artwork
 import io.github.nikhil914.pdfapp.designsystem.AppMenu
 import io.github.nikhil914.pdfapp.designsystem.AppSnackbarHost
 import io.github.nikhil914.pdfapp.designsystem.EmptyState
@@ -293,7 +294,7 @@ private fun NoFiles(welcome: String?, actions: LibraryActions, withSample: Boole
         contentAlignment = Alignment.Center,
     ) {
         EmptyState(
-            AppIcons.Document,
+            Artwork.Empty,
             stringResource(if (withSample) Res.string.no_files_title else Res.string.open_pdf),
             welcome ?: stringResource(Res.string.no_files_text),
         ) {
@@ -448,13 +449,25 @@ private fun FileMenu(file: RecentFile, actions: LibraryActions) {
 @Composable
 private fun NothingFound(query: String, onShowAll: () -> Unit) {
     val searching = query.isNotBlank()
-    EmptyState(
-        if (searching) AppIcons.Search else AppIcons.Star,
-        stringResource(if (searching) Res.string.nothing_found_title else Res.string.no_favourites_title),
-        if (searching) stringResource(Res.string.nothing_found_text, query.trim()) else stringResource(Res.string.no_favourites_text),
-        Modifier.fillMaxWidth(),
-        ToolFamily.Sign,
-    ) { OutlinedButton(onShowAll) { Text(stringResource(Res.string.show_all)) } }
+    val showAll = @Composable { OutlinedButton(onShowAll) { Text(stringResource(Res.string.show_all)) } }
+    if (searching) {
+        EmptyState(
+            Artwork.NothingFound,
+            stringResource(Res.string.nothing_found_title),
+            stringResource(Res.string.nothing_found_text, query.trim()),
+            Modifier.fillMaxWidth(),
+            showAll,
+        )
+    } else {
+        EmptyState(
+            AppIcons.Star,
+            stringResource(Res.string.no_favourites_title),
+            stringResource(Res.string.no_favourites_text),
+            Modifier.fillMaxWidth(),
+            ToolFamily.Sign,
+            showAll,
+        )
+    }
 }
 
 /** Every file here is a PDF, so its ending only takes room. */

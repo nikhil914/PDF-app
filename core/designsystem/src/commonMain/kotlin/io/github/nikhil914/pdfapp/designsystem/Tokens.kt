@@ -53,7 +53,7 @@ fun isPhone(width: Dp): Boolean {
     return with(LocalDensity.current) { WidthClass.of(window.width.toDp()) == WidthClass.Compact || window.height.toDp() < LOW }
 }
 
-private val LOW = 480.dp
+internal val LOW = 480.dp
 
 val LocalReduceMotion = staticCompositionLocalOf { false }
 

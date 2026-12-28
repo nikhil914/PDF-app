@@ -494,6 +494,27 @@ class AppTest {
     }
 
     @Test
+    fun damagedAndLockedFilesAreExplained() {
+        for (dark in listOf(false, true)) {
+            val theme = if (dark) "dark" else "light"
+            run(width = 1080, height = 2340, density = 2.625f, dark = dark) {
+                files["Broken.pdf"] = "This is not a PDF.".encodeToByteArray()
+                store.open("Broken.pdf")
+                until("the problem") { store.state.value.problem != null }
+                assertTrue(store.state.value.problem!!.damaged)
+                capture("problem-damaged-$theme")
+                store.dismissError()
+
+                files["Payslip.pdf"] = KiteSecurity().protect(DocumentFile(testPdf(2)), ProtectionSettings("open", "owner"))
+                store.open("Payslip.pdf")
+                until("the password question") { store.state.value.password != null }
+                capture("password-$theme")
+                store.cancelPassword()
+            }
+        }
+    }
+
+    @Test
     fun protectingAsksForOnePasswordFirst() = run(width = 1080, height = 2340, density = 2.625f) {
         files["Survey.pdf"] = testPdf(3)
         open("Survey.pdf")

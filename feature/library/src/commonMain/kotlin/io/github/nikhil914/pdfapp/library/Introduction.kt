@@ -34,6 +34,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.github.nikhil914.pdfapp.designsystem.Artwork
+import io.github.nikhil914.pdfapp.designsystem.Illustration
 import io.github.nikhil914.pdfapp.designsystem.Motion
 import io.github.nikhil914.pdfapp.designsystem.OnBack
 import io.github.nikhil914.pdfapp.designsystem.Space
@@ -53,10 +55,10 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-private enum class Panel(val scene: Scene, val title: StringResource, val text: StringResource) {
-    Read(Scene.Reading, Res.string.intro_read_title, Res.string.intro_read_text),
-    MarkUp(Scene.MarkingUp, Res.string.intro_mark_title, Res.string.intro_mark_text),
-    Private(Scene.Private, Res.string.intro_private_title, Res.string.intro_private_text),
+private enum class Panel(val artwork: Artwork, val title: StringResource, val text: StringResource) {
+    Read(Artwork.Reading, Res.string.intro_read_title, Res.string.intro_read_text),
+    MarkUp(Artwork.Marking, Res.string.intro_mark_title, Res.string.intro_mark_text),
+    Private(Artwork.Private, Res.string.intro_private_title, Res.string.intro_private_text),
 }
 
 /** Three panels for the first start. The last one leads straight into a document. */
@@ -108,12 +110,12 @@ private fun PanelContent(panel: Panel) = BoxWithConstraints(Modifier.fillMaxSize
             horizontalArrangement = Arrangement.spacedBy(Space.XLarge, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Illustration(panel.scene, Modifier.size(picture))
+            Illustration(panel.artwork, picture)
             Column(Modifier.widthIn(max = 420.dp).weight(1f, fill = false)) { Words(panel, TextAlign.Start) }
         }
     } else {
         Column(scrolling.padding(Space.Large), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Illustration(panel.scene, Modifier.padding(bottom = Space.Large).size(picture))
+            Illustration(panel.artwork, picture, Modifier.padding(bottom = Space.Large))
             Words(panel, TextAlign.Center)
         }
     }
